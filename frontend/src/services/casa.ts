@@ -21,7 +21,17 @@ export interface Perfil {
   inclMax: number
   diasSemana: 2 | 3 | 4 | 5
   enTabla: boolean
-  entreno: { nivel: Nivel; objetivo: Objetivo; minutos: number; corre: boolean; cribado: RespuestasCribado }
+  entreno: {
+    nivel: Nivel
+    objetivo: Objetivo
+    minutos: number
+    corre: boolean
+    cribado: RespuestasCribado
+    /** km/h, dichos por la persona. Sin ellos se estiman. */
+    ritmoCaminar?: number
+    ritmoTrotar?: number
+    ritmo5k?: number
+  }
   plan?: MiPlan | null
   casa?: Casa | null
 }
@@ -88,7 +98,7 @@ export interface SesionServidor {
   sensacion: Sensacion | null
   muestras: Muestra[] | null
 }
-export type Sensacion = 'bien' | 'cansancio' | 'dolor'
+export type Sensacion = 'facil' | 'bien' | 'cansancio' | 'dolor'
 export interface Pagina<T> {
   content: T[]
   page: number

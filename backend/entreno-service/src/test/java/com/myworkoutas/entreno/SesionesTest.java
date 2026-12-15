@@ -53,6 +53,8 @@ class SesionesTest extends PostgresDeVerdad {
         String id = entrenar(ANA, "2026-03-03", 20).get("id").asText();
         assertThat(bien(ANA, "/v1/sesion/sensacion/" + id, Map.of("sensacion", "dolor")).get("sensacion").asText())
                 .isEqualTo("dolor");
+        assertThat(bien(ANA, "/v1/sesion/sensacion/" + id, Map.of("sensacion", "facil")).get("sensacion").asText())
+                .isEqualTo("facil");
         assertThat(error(ANA, "/v1/sesion/sensacion/" + id, Map.of("sensacion", "genial"))).isEqualTo(120);
         bien(ANA, "/v1/sesion/delete/" + id, null);
         assertThat(error(ANA, "/v1/sesion/delete/" + id, null)).isEqualTo(102);

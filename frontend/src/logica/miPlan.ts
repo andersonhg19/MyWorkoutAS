@@ -43,18 +43,27 @@ const SEMANAS_GUARDADAS = 8
 const PARTE_MINIMA = 0.6
 const DIA_MS = 86400000
 
+/** El trote cómodo siempre va por debajo del ritmo de 5 km. */
+const troteCreible = ({ ritmoTrotar, ritmo5k }: Perfil['entreno']): number | undefined =>
+  ritmoTrotar && ritmo5k ? Math.min(ritmoTrotar, ritmo5k / 1.05) : ritmoTrotar
+
+const DIFERENCIA: Record<Sensacion, number> = { facil: -2, bien: 0, cansancio: 2, dolor: 0 }
+
 export const perfilDeEntreno = (p: Perfil, hoy = new Date()): PerfilDeEntreno => ({
   edad: hoy.getFullYear() - p.nacimiento,
   sexo: p.sexo,
   pesoKg: p.pesoKg,
   alturaCm: p.alturaCm,
-  nivel: p.entreno.nivel,
+  nivel: p.entreno.nivel === 'nada' && p.plan?.terminado ? 'poco' : p.entreno.nivel,
   objetivo: p.entreno.objetivo,
   diasPorSemana: p.diasSemana,
   minutosPorSesion: p.entreno.minutos,
   correPermitido: p.entreno.corre && !p.entreno.cribado.lesion,
   betabloqueante: !!p.entreno.cribado.medicina_pulso,
   embarazo: !!p.entreno.cribado.embarazo,
+  ritmoCaminar: p.entreno.ritmoCaminar,
+  ritmoTrotar: troteCreible(p.entreno),
+  ritmo5k: p.entreno.ritmo5k,
 })
 
 export const empezarPlan = (id: IdPlan, hoy: string): MiPlan => ({
@@ -123,7 +132,7 @@ const cerrarSemana = (m: MiPlan): MiPlan => {
   }
 }
 
-/** Sin respuesta cuenta como "bien". Cansancio = 2 puntos más de esfuerzo; dolor = 5 de 10, que obliga a bajar. */
+/** Sin respuesta cuenta como "bien". Fácil y cansancio = 2 puntos menos o más de esfuerzo; dolor = 5 de 10, que obliga a bajar. */
 export const registrar = (
   m: MiPlan,
   s: SesionDePlan,
@@ -139,7 +148,7 @@ export const registrar = (
     previstos: s.minutosPrevistos,
     minutos: Math.round(minutos),
     km: Number((s.kmCarrera * Math.min(1, parte)).toFixed(2)),
-    diferencia: sensacion === 'cansancio' ? 2 : 0,
+    diferencia: sensacion ? DIFERENCIA[sensacion] : 0,
     dolor: sensacion === 'dolor' ? 5 : 0,
   }
   const otras = m.hechas.filter((h) => h.sesion !== hecha.sesion)

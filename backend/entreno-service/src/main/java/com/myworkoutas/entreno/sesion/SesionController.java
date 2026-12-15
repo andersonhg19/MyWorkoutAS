@@ -45,7 +45,7 @@ public class SesionController {
         return ResponseEntity.ok(new ResultDTO(sesiones.ver(usuarioActual(), id)));
     }
 
-    @Operation(summary = "Como sento: bien, cansancio o dolor")
+    @Operation(summary = "Como sento: facil, bien, cansancio o dolor")
     @PostMapping(value = "/sensacion/{id}", produces = "application/json")
     public ResponseEntity<ResultDTO> sensacion(@PathVariable UUID id, @Valid @RequestBody SensacionDTO dto) {
         return ResponseEntity.ok(new ResultDTO(sesiones.sensacion(usuarioActual(), id, dto.sensacion())));

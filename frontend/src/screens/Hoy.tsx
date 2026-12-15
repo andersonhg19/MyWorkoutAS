@@ -12,7 +12,7 @@ import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
-import { ENTRENOS } from '@logica/entrenos'
+import { sueltasDe } from '@logica/entrenos'
 import { aFecha, aHora } from '@logica/formato'
 import { propuestaDe } from '@logica/propuesta'
 import type { MiSemana } from '@servicios/casa'
@@ -151,17 +151,19 @@ const Propuesta: React.FC<Comun> = (p) => {
   if (!perfil) {
     return (
       <Panel titulo={t('hoy.para_empezar', 'Entrenos para empezar')}>
-        {ENTRENOS.map((x) => (
-          <FilaEntreno
-            key={x.id}
-            entreno={x}
-            limites={e.cinta?.limites}
-            topes={ajustes}
-            accion={t('hoy.elegir', 'Elegir')}
-            inactivo={!puede}
-            alTocar={() => void e.empezar(x)}
-          />
-        ))}
+        {sueltasDe(null, ajustes, e.cinta?.limites)
+          .slice(0, 3)
+          .map(({ entreno: x }) => (
+            <FilaEntreno
+              key={x.id}
+              entreno={x}
+              limites={e.cinta?.limites}
+              topes={ajustes}
+              accion={t('hoy.elegir', 'Elegir')}
+              inactivo={!puede}
+              alTocar={() => void e.empezar(x)}
+            />
+          ))}
       </Panel>
     )
   }

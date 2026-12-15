@@ -1,8 +1,10 @@
 import type { Entreno } from '@sesion/plan'
 
-export type IdPlan = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'P8'
+type Cifra = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+export type IdPlan = `P${Cifra}` | `P1${0 | Cifra}` | 'P20'
 export type Nivel = 'nada' | 'poco' | 'regular' | 'activo'
-export type Objetivo = 'habito' | 'peso' | 'resistencia' | 'cinco_k' | 'vo2' | 'mantener'
+export type Objetivo =
+  'habito' | 'peso' | 'resistencia' | 'cinco_k' | 'diez_k' | 'vo2' | 'montana' | 'poco_tiempo' | 'mantener'
 export type Zona = 1 | 2 | 3 | 4 | 5
 
 export interface PerfilDeEntreno {
@@ -31,6 +33,25 @@ export interface LimitesDeUso {
   inclMax: number
 }
 
+/** Lo que hay que tener antes de empezar un plan. */
+export interface Requisitos {
+  /** Moverse algo cada semana, o entrenar bastante. */
+  nivel?: 'poco' | 'activo'
+  /** 3 meses de actividad regular, según las preguntas de salud. */
+  activo?: boolean
+  /** Poder aprender a trotar: menos de 65 años e IMC menor de 30, o trotar ya. */
+  puedeTrotar?: boolean
+  trota?: boolean
+  cincoK?: boolean
+  minutos?: number
+  /** Reemplaza a `trota` si la persona lo hará caminando. */
+  minutosCaminando?: number
+  dias?: number
+  edadMenorDe?: number
+  planDePeso?: boolean
+  pulsoNormal?: boolean
+}
+
 export interface Plan {
   id: IdPlan
   nombre: string
@@ -47,6 +68,23 @@ export interface Plan {
   nivelMinimo: Nivel
   /** Pendiente de que un profesional del ejercicio lo revise. */
   requiereRevision: boolean
+  /** 1 muy suave, 4 exigente. */
+  dureza: 1 | 2 | 3 | 4
+  pide: Requisitos
+  /** Plan al que se baja si falta un requisito; el segundo, si no puede trotar. */
+  masSuave: IdPlan
+  masSuaveCaminando?: IdPlan
+  /** Al terminarlo, el primero de estos que pueda seguir. */
+  sigue: IdPlan[]
+  /** Desde dónde se retoma tras 8 semanas o más sin entrenar. */
+  alVolver: IdPlan
+  /** Tras 4 semanas sin entrenar, primero pasa por la base de P4. */
+  conBase?: boolean
+  calentar: 'corto' | 'largo' | 'trote'
+  /** La sesión obligatoria más larga, con calentamiento y enfriamiento. */
+  minutosMax: number
+  /** De dónde sale y qué tan firme es. */
+  respaldo: string
   origen: 'propio' | 'adaptado'
   url?: string
 }

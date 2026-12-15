@@ -1,5 +1,14 @@
 # Bitácora — MyWorkoutAS
 
+## 2026-12-15 — De 8 a 20 planes
+
+- **12 planes nuevos** y 24 entrenos sueltos a la medida de cada persona. Cada ficha dice en qué se basa y qué parte es progresión propia.
+- **Planes que nadie podía seguir**: «Mejorar tus 5 km» e «Intervalos 4×4» pedían ritmos que la app no preguntaba. Ahora los pregunta en «Mis datos».
+- **El plan nunca subía el ritmo**: faltaba la respuesta «Muy fácil».
+- Al terminar un plan se propone el siguiente, no el mismo. En Planes se ve qué falta para cada uno.
+
+Pendiente: revisión profesional de los planes marcados como exigentes; probar con la cinta real.
+
 ## 2026-12-15 — Servidor, planes, racha y pantallas (Olas 1 a 5)
 
 - **Arranque a 0,8 con 3,0 pedidos** (lo vio Anderson con StrideFree): si la banda recién arrancada se queda en su mínimo, se repite la orden. Probado en simulador.

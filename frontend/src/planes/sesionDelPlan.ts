@@ -1,12 +1,13 @@
-import type { Intencion, Paso, PasoFijo } from '@sesion/plan'
+import type { Entreno, Intencion, Paso, PasoFijo } from '@sesion/plan'
 
 import { TABLAS, esDescarga, filaDe, planDe } from './catalogo'
 import { adaptar, normalizarLimites } from './costo'
 import { soloSuave } from './cribado'
 import { CAMINAR_MAX_KMH, TROTE_MIN_KMH, imc, ritmosIniciales } from './fisiologia'
 import { Bloque, Dosis, Referencia, leerBloques, leerDosis } from './notacion'
+import type { FichaSuelta } from './sueltas'
 import { bajarAlTope, caminando, prueba5k } from './sustituciones'
-import type { Ajuste, IdPlan, LimitesDeUso, PerfilDeEntreno, SesionDePlan, Zona } from './tipos'
+import type { Ajuste, IdPlan, LimitesDeUso, PerfilDeEntreno, Plan, SesionDePlan, Zona } from './tipos'
 
 const CALENTAR_CORTO = "3' 60C 0% Z1 + 2' 80C 0% Z1"
 const CALENTAR_P5 = "5' 90C 0% Z1"
@@ -41,11 +42,19 @@ interface Hecho {
   fuerte: boolean
 }
 
-const contextoDe = (id: IdPlan, semana: number, p: PerfilDeEntreno, l: LimitesDeUso, a: Ajuste): Contexto => {
+/** Lo que cambia entre una sesión de plan y una suelta. */
+interface Receta {
+  id?: IdPlan
+  usaCarrera: boolean
+  calentar: Plan['calentar']
+  primeraSemana: boolean
+}
+
+const contextoDe = (receta: Receta, p: PerfilDeEntreno, l: LimitesDeUso, a: Ajuste): Contexto => {
   const lim = normalizarLimites(l)
   if (p.embarazo) lim.inclMax = Math.min(lim.inclMax, INCL_MAX_EMBARAZO)
-  const prudencia = id === 'P2' && imc(p.pesoKg, p.alturaCm) >= 35 ? FACTOR_P2_IMC_35 : 1
-  const factor = (semana === 1 ? FACTOR_SEMANA_1 : 1) * prudencia * (a.ritmo ?? 1)
+  const prudencia = receta.id === 'P2' && imc(p.pesoKg, p.alturaCm) >= 35 ? FACTOR_P2_IMC_35 : 1
+  const factor = (receta.primeraSemana ? FACTOR_SEMANA_1 : 1) * prudencia * (a.ritmo ?? 1)
   const r = ritmosIniciales(p)
   return {
     ritmos: {
@@ -54,7 +63,7 @@ const contextoDe = (id: IdPlan, semana: number, p: PerfilDeEntreno, l: LimitesDe
       V: (r.cincoK ?? 0) * factor,
     },
     corre: r.trotar !== null && lim.velMax > TROTE_MIN_KMH,
-    cintaSinTrote: r.trotar !== null && lim.velMax <= TROTE_MIN_KMH && planDe(id).usaCarrera,
+    cintaSinTrote: r.trotar !== null && lim.velMax <= TROTE_MIN_KMH && receta.usaCarrera,
     lim,
     tope: Math.min(a.topeZona ?? 5, soloSuave(p) ? 2 : 5) as Zona,
     arranqueMax: p.edad >= 65 ? ARRANQUE_MAX_65 : Infinity,
@@ -64,9 +73,14 @@ const contextoDe = (id: IdPlan, semana: number, p: PerfilDeEntreno, l: LimitesDe
 const ajustarBloques = (bloques: Bloque[], c: Contexto): Bloque[] =>
   bajarAlTope(c.corre ? bloques : bloques.map(caminando), c.tope)
 
-const calentamientoDe = (id: IdPlan, edad: number): Bloque[] => {
-  const texto = id === 'P5' ? CALENTAR_P5 : id === 'P6' || id === 'P7' ? CALENTAR_LARGO : CALENTAR_CORTO
-  const bloques = leerBloques(texto)
+const CALENTAR: Record<Plan['calentar'], string> = {
+  corto: CALENTAR_CORTO,
+  largo: CALENTAR_LARGO,
+  trote: CALENTAR_P5,
+}
+
+const calentamientoDe = (tipo: Plan['calentar'], edad: number): Bloque[] => {
+  const bloques = leerBloques(CALENTAR[tipo])
   const falta = edad >= 65 ? Math.max(0, CALENTAR_MIN_65 - minutosDe(bloques)) : 0
   return bloques.map((b, i) => (i === 0 ? { ...b, min: b.min + falta } : b))
 }
@@ -152,9 +166,12 @@ interface Partes {
   minutos: number
 }
 
-const armar = (id: IdPlan, edad: number, dosis: Dosis, c: Contexto, a: Ajuste): Partes => {
-  const deCalentar = ajustarBloques(calentamientoDe(id, edad), c)
-  const deEnfriar = ajustarBloques(leerBloques(dosis.prueba5k ? ENFRIAR_PRUEBA : id === 'P5' ? ENFRIAR_P5 : ENFRIAR), c)
+const armar = ({ id, calentar: tipo }: Receta, edad: number, dosis: Dosis, c: Contexto, a: Ajuste): Partes => {
+  const deCalentar = ajustarBloques(calentamientoDe(tipo, edad), c)
+  const deEnfriar = ajustarBloques(
+    leerBloques(dosis.prueba5k ? ENFRIAR_PRUEBA : tipo === 'trote' ? ENFRIAR_P5 : ENFRIAR),
+    c,
+  )
   const bloques = ajustarBloques(dosis.bloques, c)
   const calentar = deCalentar.map((b) => hacerPaso(b, 'calentar', c))
   const enfriar = deEnfriar.map((b) => hacerPaso(b, 'enfriar', c))
@@ -185,7 +202,7 @@ const esfuerzoDe = (bloques: Bloque[]): number => {
   return zona === 3 ? 6 : zona === 2 ? 5 : 3
 }
 
-const avisosDe = (id: IdPlan, p: PerfilDeEntreno, c: Contexto, todos: Hecho[], a: Ajuste): string[] => {
+const avisosDe = (id: IdPlan | undefined, p: PerfilDeEntreno, c: Contexto, todos: Hecho[], a: Ajuste): string[] => {
   const v = todos.map((h) => h.paso.speed)
   const avisos: string[] = []
   if (c.cintaSinTrote) avisos.push('Con tu velocidad máxima no se puede trotar: hoy es caminando')
@@ -210,6 +227,36 @@ const avisosDe = (id: IdPlan, p: PerfilDeEntreno, c: Contexto, todos: Hecho[], a
   return avisos
 }
 
+type Generada = Omit<SesionDePlan, 'id' | 'name' | 'plan'>
+
+const generar = (
+  receta: Receta,
+  texto: string,
+  perfil: PerfilDeEntreno,
+  limites: LimitesDeUso,
+  ajuste: Ajuste,
+  url?: string,
+): Generada => {
+  const c = contextoDe(receta, perfil, limites, ajuste)
+  const leida = leerDosis(texto)
+  const dosis = leida.prueba5k ? prueba5k(c.corre ? Math.min(c.ritmos.V, c.lim.velMax) : null) : leida
+  const { calentar, principal, enfriar, minutos } = armar(receta, perfil.edad, dosis, c, ajuste)
+  const todos = [...calentar, ...repetir(principal, dosis.veces), ...enfriar]
+  const pasos = (hechos: Hecho[]): Paso[] => hechos.map((h) => h.paso)
+  const centro: Paso[] =
+    dosis.veces > 1 ? [{ type: 'repeat', times: dosis.veces, steps: pasos(principal) }] : pasos(principal)
+  return {
+    schema: 'treadmill-workout/1',
+    steps: [...pasos(calentar), ...centro, ...pasos(enfriar)],
+    source: { name: 'MyWorkoutAS', license: 'MIT', ...(url && { url }) },
+    minutosPrevistos: Number(minutos.toFixed(1)),
+    esfuerzoPrevisto: esfuerzoDe(ajustarBloques(dosis.bloques, c)),
+    kmCarrera: Number(kmDe(todos).toFixed(2)),
+    limitadaPorCinta: todos.some((h) => h.limitado),
+    avisos: avisosDe(receta.id, perfil, c, todos, ajuste),
+  }
+}
+
 /** `semana` y `sesion` empiezan en 1. Lanza RangeError si no existen o si los límites no son válidos. */
 export const sesionDelPlan = (
   planId: IdPlan,
@@ -219,28 +266,37 @@ export const sesionDelPlan = (
   limites: LimitesDeUso,
   ajuste: Ajuste = {},
 ): SesionDePlan => {
-  const plan = planDe(planId)
+  const { nombre, usaCarrera, calentar, url } = planDe(planId)
   const texto = TABLAS[planId][filaDe(planId, semana)][sesion - 1]
   if (!texto) throw new RangeError(`La semana ${semana} del plan ${planId} no tiene sesión ${sesion}`)
-  const c = contextoDe(planId, semana, perfil, limites, ajuste)
-  const leida = leerDosis(texto)
-  const dosis = leida.prueba5k ? prueba5k(c.corre ? Math.min(c.ritmos.V, c.lim.velMax) : null) : leida
-  const { calentar, principal, enfriar, minutos } = armar(planId, perfil.edad, dosis, c, ajuste)
-  const todos = [...calentar, ...repetir(principal, dosis.veces), ...enfriar]
-  const pasos = (hechos: Hecho[]): Paso[] => hechos.map((h) => h.paso)
-  const centro: Paso[] =
-    dosis.veces > 1 ? [{ type: 'repeat', times: dosis.veces, steps: pasos(principal) }] : pasos(principal)
+  const receta = { id: planId, usaCarrera, calentar, primeraSemana: semana === 1 }
   return {
-    schema: 'treadmill-workout/1',
+    ...generar(receta, texto, perfil, limites, ajuste, url),
     id: `${planId}-s${semana}-${sesion}`.toLowerCase(),
-    name: `${plan.nombre}, semana ${semana}, sesión ${sesion}`,
-    steps: [...pasos(calentar), ...centro, ...pasos(enfriar)],
-    source: { name: 'MyWorkoutAS', license: 'MIT', ...(plan.url && { url: plan.url }) },
-    plan: { id: planId, semana, sesion, descarga: esDescarga(planId, semana), opcional: dosis.opcional },
-    minutosPrevistos: Number(minutos.toFixed(1)),
-    esfuerzoPrevisto: esfuerzoDe(ajustarBloques(dosis.bloques, c)),
-    kmCarrera: Number(kmDe(todos).toFixed(2)),
-    limitadaPorCinta: todos.some((h) => h.limitado),
-    avisos: avisosDe(planId, perfil, c, todos, ajuste),
+    name: `${nombre}, semana ${semana}, sesión ${sesion}`,
+    plan: { id: planId, semana, sesion, descarga: esDescarga(planId, semana), opcional: leerDosis(texto).opcional },
   }
 }
+
+/** Una sesión fuera de plan, también a la medida de la persona. */
+export const sesionSuelta = (
+  ficha: FichaSuelta,
+  perfil: PerfilDeEntreno,
+  limites: LimitesDeUso,
+  ajuste: Ajuste = {},
+): Entreno & Generada => ({
+  ...generar(
+    {
+      usaCarrera: ficha.tipo === 'correr',
+      calentar: ficha.pide === 'cincoK' ? 'largo' : 'corto',
+      primeraSemana: false,
+    },
+    ficha.bloques,
+    perfil,
+    limites,
+    ajuste,
+    ficha.url,
+  ),
+  id: `suelta-${ficha.id}`,
+  name: ficha.nombre,
+})

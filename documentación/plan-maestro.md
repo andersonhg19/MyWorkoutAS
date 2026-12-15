@@ -523,6 +523,8 @@ Esta sección manda sobre lo anterior cuando se contradigan.
 | E8 | Comodín mensual | Uno cada 4 semanas cumplidas, máximo 2 | Se gana con constancia |
 | E9 | Kcal con el reposo incluido | Kcal activas: se restan 3,5 ml/kg/min | Es lo que dice el rótulo |
 | E10 | Entrenos inventados por la app | Ocho planes con fuentes, por perfil y objetivo | `planes-entrenamiento.md` |
+| E11 | Ocho planes; tres pedían ritmos que nadie preguntaba | 20 planes y 24 entrenos sueltos; la app pregunta los ritmos y dice qué falta para cada plan | Había planes imposibles de seguir. Las tabatas de 20 segundos no entran: la cinta no acelera tan rápido |
+| E12 | «Bien», «Cansancio» o «Dolor» | También «Muy fácil» | Sin esa respuesta el plan nunca subía el ritmo |
 
 **Decisiones cerradas:** D1 copia propia del auth de Biblioteca · D3 caras sin PIN y PIN para arrancar · D4 la tablet controla ·
 D5 America/Bogota · D6 sin Strava · D7 Band 10 o 10 Pro · D8 MyWorkoutAS · D9 repo público en la cuenta personal.

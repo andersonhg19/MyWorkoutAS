@@ -77,6 +77,7 @@ export const Resumen: React.FC<Props> = ({ terminado, sinCalorias, mensaje, alSe
           rotulo={t('resumen.sento', '¿Cómo te sentó?')}
           valor={sensacion}
           opciones={[
+            ['facil', t('resumen.facil', 'Muy fácil')],
             ['bien', t('resumen.bien', 'Bien')],
             ['cansancio', t('resumen.cansancio', 'Cansancio')],
             ['dolor', t('resumen.dolor', 'Dolor')],

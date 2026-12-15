@@ -18,7 +18,7 @@ Esto no es consejo médico.
 ## Qué hace
 
 - Maneja la cinta: velocidad, inclinación, pausa y STOP, con entrenos guiados por tramos y voz.
-- 8 planes de caminar y correr que se ajustan a edad, peso, altura, nivel, límites y salud declarada.
+- 20 planes de caminar y correr y 24 entrenos sueltos, que se ajustan a edad, peso, altura, ritmo, nivel, límites y salud declarada.
 - Racha semanal con comodines, pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
 - Varias personas en la misma tablet: "¿Quién entrena?".
 - Funciona sin conexión: el entreno se guarda en el dispositivo y sube después, sin duplicarse.

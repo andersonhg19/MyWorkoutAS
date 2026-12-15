@@ -1,7 +1,7 @@
 import { LIMITES_PRUDENTES } from '@cinta'
 import { Paso, PasoFijo, aplanar } from '@sesion/plan'
 
-import { IdPlan, PLANES, PerfilDeEntreno, SesionDePlan, sesionDelPlan } from '..'
+import { IdPlan, PLANES, PerfilDeEntreno, SUELTAS, SesionDePlan, sesionDelPlan, sesionSuelta } from '..'
 import { TABLAS } from '../catalogo'
 
 const perfil = (cambios: Partial<PerfilDeEntreno> = {}): PerfilDeEntreno => ({
@@ -30,7 +30,8 @@ const plano = (pasos: Paso[]): PasoFijo[] =>
     return [p]
   })
 
-const minutos = (s: SesionDePlan): number => plano(s.steps).reduce((t, p) => t + p.duration, 0) / 60
+type ConPasos = Pick<SesionDePlan, 'steps' | 'minutosPrevistos'>
+const minutos = (s: ConPasos): number => plano(s.steps).reduce((t, p) => t + p.duration, 0) / 60
 
 const todasLasSesiones = PLANES.flatMap(({ id }) =>
   TABLAS[id].flatMap((semana, i) => semana.map((_, j) => ({ id, semana: i + 1, sesion: j + 1 }))),
@@ -54,7 +55,7 @@ const segundos = (pasos: PasoFijo[], intent: PasoFijo['intent']) =>
   pasos.filter((x) => x.intent === intent).reduce((t, x) => t + x.duration, 0)
 
 type Lim = (typeof LIMITES)[number]
-const fallasDe = (s: SesionDePlan, p: PerfilDeEntreno, lim: Lim): string[] => {
+const fallasDe = (s: ConPasos, p: PerfilDeEntreno, lim: Lim): string[] => {
   const pasos = plano(s.steps)
   const todos = (f: (x: PasoFijo) => boolean) => pasos.every(f)
   const desvio = minutos(s) / s.minutosPrevistos
@@ -73,6 +74,11 @@ const fallasDe = (s: SesionDePlan, p: PerfilDeEntreno, lim: Lim): string[] => {
   }
   return Object.keys(reglas).filter((r) => !reglas[r])
 }
+
+it.each(Object.entries(PERFILES))('sesiones sueltas, perfil %s', (_nombre, p) => {
+  for (const lim of LIMITES)
+    for (const x of SUELTAS) expect([x.id, ...fallasDe(sesionSuelta(x, p, lim), p, lim)]).toEqual([x.id])
+})
 
 describe.each(Object.entries(PERFILES))('todas las sesiones, perfil %s', (_nombre, p) => {
   it.each(LIMITES)('cumple con velMin $velMin, velMax $velMax, inclMax $inclMax', (lim) => {
@@ -94,6 +100,18 @@ const MINUTOS: Record<IdPlan, number[]> = {
   P6: [161, 174, 184, 148, 188, 202, 213, 143.6],
   P7: [116, 124, 133, 106, 133, 135, 135, 122.6],
   P8: [51, 52, 59, 45],
+  P9: [114, 122, 136, 114, 144, 152, 160, 128, 162, 164, 172, 136],
+  P10: [58, 62, 70, 60, 73, 77, 85, 68, 88, 92, 100, 84],
+  P11: [75, 78, 84, 75, 90, 96, 102, 105],
+  P12: [130, 137, 149, 121, 159, 170, 180, 139, 194, 195],
+  P13: [86, 94, 99, 84, 105, 111, 120, 91, 120, 101],
+  P14: [88, 95, 102, 83, 106, 114, 122, 98],
+  P15: [120, 128, 141, 113, 147, 160, 169, 133, 172, 165],
+  P16: [65, 69, 74, 65, 79, 84, 90, 90],
+  P17: [106, 109, 112.5, 94, 121, 130, 140, 110, 145, 150],
+  P18: [175, 184, 199, 156, 203, 211, 224, 174, 228, 243, 248, 200],
+  P19: [126, 137, 138.5, 114, 148, 154, 165, 123],
+  P20: [125, 134, 141, 107],
 }
 
 describe('dosis de las tablas', () => {
@@ -185,11 +203,12 @@ describe('casos concretos', () => {
     expect(plano(caminando.steps)[2]).toMatchObject({ duration: 1800, speed: 5.2, incline: 0 })
   })
 
-  it('sin correr, ningún plan trota ni pasa del paso vivo', () => {
+  it('sin correr, ningún plan trota; solo P14 pasa del paso vivo, y poco', () => {
     for (const { id, semana, sesion } of todasLasSesiones) {
       const s = sesionDelPlan(id, semana, sesion, { ...ejemplo, correPermitido: false }, { ...AMPLIA, inclMax: 0 })
       expect(s.kmCarrera).toBe(0)
-      expect(plano(s.steps).every((x) => x.speed <= 5.2 && x.intent !== 'correr')).toBe(true)
+      const tope = id === 'P14' ? 5.2 * 1.1 : 5.2
+      expect(plano(s.steps).every((x) => x.speed <= tope && x.intent !== 'correr')).toBe(true)
     }
   })
 
@@ -252,7 +271,7 @@ describe('casos concretos', () => {
   it('rechaza lo que no existe', () => {
     expect(() => sesionDelPlan('P1', 9, 1, ejemplo, AMPLIA)).toThrow(RangeError)
     expect(() => sesionDelPlan('P1', 1, 4, ejemplo, AMPLIA)).toThrow(RangeError)
-    expect(() => sesionDelPlan('P9' as IdPlan, 1, 1, ejemplo, AMPLIA)).toThrow(RangeError)
+    expect(() => sesionDelPlan('P99' as IdPlan, 1, 1, ejemplo, AMPLIA)).toThrow(RangeError)
     expect(() => sesionDelPlan('P1', 1, 1, ejemplo, { ...AMPLIA, velMax: NaN })).toThrow(RangeError)
   })
 

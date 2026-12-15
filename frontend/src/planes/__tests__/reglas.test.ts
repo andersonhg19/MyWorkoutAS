@@ -5,16 +5,19 @@ import {
   PLANES,
   PerfilDeEntreno,
   RespuestasCribado,
+  SUELTAS,
   SemanaHecha,
   evaluarCribado,
   fcMaxima,
   imc,
   planDe,
   recomendarPlan,
+  requisitosQueFaltan,
   ritmosIniciales,
   semanaTrasAusencia,
   sesionesDeLaSemana,
   siguienteAjuste,
+  sueltasPara,
   zonasDePulso,
 } from '..'
 import { TABLAS } from '../catalogo'
@@ -166,7 +169,7 @@ describe('recomendar', () => {
     const suave = evaluarCribado(respuestas({ lesion: true, vistoBueno: true }))
     expect(recomendarPlan(perfil({ objetivo: 'vo2', ...corre }), suave)).toMatchObject({
       planId: 'P1',
-      alternativas: [],
+      alternativas: ['P10', 'P11'],
     })
     expect(plan({ objetivo: 'peso', embarazo: true })).toBe('P1')
     expect(plan({ objetivo: 'peso', edad: 15 })).toBe('P1')
@@ -177,10 +180,69 @@ describe('recomendar', () => {
     ])
   })
 
-  it('explica y ofrece alternativas no más duras', () => {
+  it('cada objetivo nuevo llega a su plan con la base que pide', () => {
+    expect(plan({ objetivo: 'diez_k', ...corre, minutosPorSesion: 90, diasPorSemana: 4 })).toBe('P18')
+    expect(plan({ objetivo: 'diez_k', ...corre, minutosPorSesion: 30 })).not.toBe('P18')
+    expect(plan({ objetivo: 'montana', nivel: 'regular', minutosPorSesion: 45 })).toBe('P12')
+    expect(plan({ objetivo: 'poco_tiempo', nivel: 'regular' })).toBe('P16')
+    expect(plan({ objetivo: 'poco_tiempo', nivel: 'nada' })).toBe('P11')
+    expect(plan({ objetivo: 'habito', nivel: 'nada', edad: 70 })).toBe('P10')
+  })
+
+  it('todo plan se puede alcanzar, y dice qué falta cuando no', () => {
+    const fuerte = perfil({ nivel: 'activo', ...corre, minutosPorSesion: 90, diasPorSemana: 5 })
+    expect(PLANES.filter((p) => requisitosQueFaltan(p.id, fuerte, verde).length).map((p) => p.id)).toEqual([])
+    expect(requisitosQueFaltan('P6', perfil({ nivel: 'regular' }), verde)).toEqual(['correr ya 5 km'])
+    expect(requisitosQueFaltan('P13', perfil({ nivel: 'nada', edad: 70 }), verde)).toHaveLength(2)
+    expect(requisitosQueFaltan('P9', perfil({ embarazo: true }), verde)).toHaveLength(1)
+    expect(requisitosQueFaltan('P1', perfil({ edad: 13 }), verde)).toHaveLength(1)
+  })
+
+  it('con cualquier mezcla de datos, lo recomendado se puede seguir y tras terminarlo no se repite si hay otro', () => {
+    const objetivos = [
+      'habito',
+      'peso',
+      'resistencia',
+      'cinco_k',
+      'diez_k',
+      'vo2',
+      'montana',
+      'poco_tiempo',
+      'mantener',
+    ] as const
+    for (const objetivo of objetivos)
+      for (const nivel of ['nada', 'poco', 'regular', 'activo'] as const)
+        for (const edad of [16, 30, 70])
+          for (const correPermitido of [true, false])
+            for (const ritmos of [{}, corre]) {
+              const p = perfil({ objetivo, nivel, edad, correPermitido, ...ritmos })
+              const { planId } = recomendarPlan(p, verde)
+              expect(requisitosQueFaltan(planId!, p, verde)).toEqual([])
+              const luego = recomendarPlan(p, verde, planId!)
+              expect(requisitosQueFaltan(luego.planId!, p, verde)).toEqual([])
+              const hayOtro = planDe(planId!).sigue.some((x) => !requisitosQueFaltan(x, p, verde).length)
+              expect(luego.planId !== planId).toBe(hayOtro)
+            }
+  })
+
+  it('las sesiones sueltas respetan salud, edad y base', () => {
+    const ids = (...a: Parameters<typeof sueltasPara>) => sueltasPara(...a).map((x) => x.id)
+    const fuerte = perfil({ nivel: 'activo', ...corre })
+    expect(ids(fuerte, verde)).toHaveLength(SUELTAS.length)
+    expect(new Set(SUELTAS.map((x) => x.id)).size).toBe(SUELTAS.length)
+    expect(ids(fuerte, { resultado: 'consulta', motivos: [] })).toEqual([])
+    expect(ids(perfil({ nivel: 'poco' }), verde)).not.toContain('doce-tres-treinta')
+    expect(ids({ ...fuerte, edad: 70 }, verde)).not.toContain('minuto')
+    expect(
+      sueltasPara({ ...fuerte, embarazo: true }, verde).every((x) => x.tipo === 'cortas' || x.tipo === 'suaves'),
+    ).toBe(true)
+    expect(ids(fuerte, null).length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('explica y ofrece los demás que puede seguir', () => {
     const r = recomendarPlan(perfil({ objetivo: 'peso', diasPorSemana: 2, correPermitido: false }), verde)
     expect(r.planId).toBe('P2')
-    expect(r.alternativas).toEqual(['P1', 'P3', 'P4', 'P8'])
+    expect(r.alternativas).toEqual(['P1', 'P3', 'P4', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P16'])
     expect(r.razones.join(' ')).toMatch(/sin trote.*4 sesiones por semana y tienes 2 días/)
   })
 
@@ -283,7 +345,7 @@ describe('semana y catálogo', () => {
       for (let n = 1; n <= semanas; n += 1) {
         const s = sesionesDeLaSemana(id, n, 5)
         expect({ id, n, seguidas: s.some((x, i) => i > 0 && x.fuerte && s[i - 1].fuerte) }).toMatchObject({
-          seguidas: ['P8'].includes(id) && s.filter((x) => x.fuerte).length > 2,
+          seguidas: ['P8', 'P9'].includes(id) && s.filter((x) => x.fuerte).length > 2,
         })
       }
     }
@@ -300,8 +362,29 @@ describe('semana y catálogo', () => {
       'P6 8x4+0',
       'P7 8x3+1',
       'P8 4x2+1',
+      'P9 12x4+0',
+      'P10 12x3+0',
+      'P11 8x5+0',
+      'P12 10x4+0',
+      'P13 10x3+0',
+      'P14 8x3+0',
+      'P15 10x4+0',
+      'P16 8x3+0',
+      'P17 10x3+0',
+      'P18 12x4+0',
+      'P19 8x3+0',
+      'P20 4x3+0',
     ])
-    expect(PLANES.filter((p) => p.requiereRevision).map((p) => p.id)).toEqual(['P5', 'P6', 'P7'])
+    expect(PLANES.filter((p) => p.requiereRevision).map((p) => p.id)).toEqual([
+      'P5',
+      'P6',
+      'P7',
+      'P13',
+      'P17',
+      'P18',
+      'P19',
+      'P20',
+    ])
     expect(planDe('P5').origen).toBe('propio')
   })
 

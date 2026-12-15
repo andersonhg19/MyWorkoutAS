@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { urlApi } from '@config'
 import { ErrorApi, SIN_RED } from '@servicios/api'
-import { ApiCasa, Perfil, aServidor } from '@servicios/casa'
+import { ApiCasa, Perfil, Sensacion, aServidor } from '@servicios/casa'
 import { aplanar, duracionDe, kcalActivasPorMinuto, vaCorriendo } from '@sesion'
 
 import { CRIBADO, RespuestasCribado, sesionDelPlan } from '../../planes'
 import { SesionGuardada, cambiarSesion, guardarSesion, leerSesiones } from '../almacen'
 import { subirPendientes } from '../cola'
-import { LIMITES_VISTA } from '../entrenos'
+import { LIMITES_VISTA, sueltasDe } from '../entrenos'
 import { aFecha, uuid } from '../formato'
 import { importarEntreno } from '../importar'
 import { MiPlan, alVolver, empezarPlan, perfilDeEntreno, proximaSesion, registrar, sesionQueToca } from '../miPlan'
@@ -158,11 +158,11 @@ describe('cola de entrenos', () => {
 describe('mi plan', () => {
   const p = perfil()
   const limites = limitesDeUso(p, undefined)
-  const hacer = (m: MiPlan, parte = 1, sensacion?: 'bien' | 'cansancio' | 'dolor') => {
+  const hacer = (m: MiPlan, parte = 1, sensacion?: Sensacion) => {
     const s = sesionDelPlan(m.id, m.semana, sesionQueToca(m, 3) ?? 1, perfilDeEntreno(p), limites, m.ajuste)
     return registrar(m, s, { segundos: s.minutosPrevistos * 60 * parte, hoy: '2026-03-04' }, sensacion, 3)
   }
-  const semana = (m: MiPlan, sensacion?: 'bien' | 'cansancio' | 'dolor') => {
+  const semana = (m: MiPlan, sensacion?: Sensacion) => {
     let x = m
     for (let i = 0; i < 7 && x.semana === m.semana && x.historial.length === m.historial.length; i += 1) {
       x = hacer(x, 1, sensacion)
@@ -178,6 +178,7 @@ describe('mi plan', () => {
     expect(dos.mensaje).toMatch(/Vas bien/)
     expect(semana(dos, 'dolor').semana).toBe(1)
     expect(semana(dos, 'cansancio').semana).toBe(2)
+    expect(semana(semana(m, 'facil'), 'facil').ajuste.ritmo).toBe(1.02)
   })
   it('una sesión cortada antes de la mitad sigue pendiente', () => {
     const m = empezarPlan('P1', '2026-03-02')
@@ -231,12 +232,18 @@ describe('propuesta de hoy', () => {
   })
   it('plan terminado: propone el siguiente; sin inclinación no pide cuesta', () => {
     const x = de(perfil({ plan: { ...empezarPlan('P1', hoy), terminado: true, mensaje: 'Terminaste' } }))
-    expect(x).toMatchObject({ tipo: 'recomendado', mensaje: 'Terminaste' })
+    expect(x).toMatchObject({ tipo: 'recomendado', mensaje: 'Terminaste', plan: { id: 'P9' } })
     expect(limitesDeUso(perfil(), { ...LIMITES_VISTA, velMax: 6, admiteInclinacion: false })).toMatchObject({
       velMax: 6,
       inclMax: 0,
     })
   })
+})
+
+it('los ritmos que dice la persona llegan al plan, y el trote nunca supera al de 5 km', () => {
+  const p = perfil({ entreno: { ...perfil().entreno, corre: true, ritmoCaminar: 5.5, ritmoTrotar: 9, ritmo5k: 8.4 } })
+  expect(perfilDeEntreno(p)).toMatchObject({ ritmoCaminar: 5.5, ritmoTrotar: 8, ritmo5k: 8.4 })
+  expect(sueltasDe(p, p, undefined).length).toBeGreaterThan(sueltasDe(null, p, undefined).length)
 })
 
 describe('importar', () => {

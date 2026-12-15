@@ -119,17 +119,6 @@ export interface Regreso {
   mensaje: string
 }
 
-const UN_NIVEL_MENOS: Record<IdPlan, IdPlan> = {
-  P1: 'P1',
-  P2: 'P1',
-  P3: 'P2',
-  P4: 'P1',
-  P5: 'P1',
-  P6: 'P4',
-  P7: 'P4',
-  P8: 'P1',
-}
-
 const regresoPorDias = ({ planId, semana, ultimaCompletada, dias }: Ausencia): Regreso => {
   const base = { planId, recalibrar: false, cribadoNuevo: false, restoDeSemana: {} }
   if (dias < 7) return { ...base, semana, primeraSesion: {}, mensaje: 'Sigue donde ibas. No hay que reponer sesiones.' }
@@ -150,7 +139,7 @@ const regresoPorDias = ({ planId, semana, ultimaCompletada, dias }: Ausencia): R
     }
   }
   if (dias < 56) {
-    const conBase = planId === 'P6' || planId === 'P7'
+    const { conBase } = planDe(planId)
     const bloqueAnterior = Math.max(0, Math.ceil(semana / 4) - 2) * 4 + 1
     return {
       ...base,
@@ -162,7 +151,15 @@ const regresoPorDias = ({ planId, semana, ultimaCompletada, dias }: Ausencia): R
     }
   }
   const mensaje = 'Pasó bastante tiempo: responde las preguntas de salud y empezamos de nuevo, más suave.'
-  return { ...base, ...suave, planId: UN_NIVEL_MENOS[planId], semana: 1, recalibrar: true, cribadoNuevo: true, mensaje }
+  return {
+    ...base,
+    ...suave,
+    planId: planDe(planId).alVolver,
+    semana: 1,
+    recalibrar: true,
+    cribadoNuevo: true,
+    mensaje,
+  }
 }
 
 /** El descanso no se castiga ni se recupera con sesiones extra. */

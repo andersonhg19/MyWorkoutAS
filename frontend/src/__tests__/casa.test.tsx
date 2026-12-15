@@ -237,6 +237,30 @@ it('llena sus datos, recibe un plan, entrena la sesión y queda en el servidor y
   expect(screen.getByText(/semana 1, sesión 2/)).toBeTruthy()
 })
 
+it('dice cuánto corre y en Planes ve qué puede seguir y qué le falta', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  expect(screen.getByRole('button', { name: 'Crear el hábito: Recomendado' })).toBeTruthy()
+  expect(screen.queryByText(/Te falta/)).toBeNull()
+  await tocar('Todos')
+  expect(screen.getAllByText(/Te falta: .*correr ya 5 km/).length).toBeGreaterThan(1)
+  expect(screen.queryByRole('button', { name: 'Correr: Trote fácil' })).toBeNull()
+
+  await pestana('Perfil')
+  await tocar(/Mis datos y mi meta/)
+  await tocar('¿Cuánto te mueves hoy?: Cada semana')
+  await tocar('¿Qué buscas?: Correr 10 km')
+  await tocar('Tiempo por sesión: 90 min')
+  await tocar('¿Quieres tramos corriendo?: Sí')
+  await tocar('¿Cuánto corres hoy?: 5 km o más')
+  expect(screen.getByText(/menor que tu ritmo/)).toBeTruthy()
+  await tocar('Subir tu tiempo en 5 km')
+  await tocar('Guardar')
+  expect(de('/perfil/save')[1].cuerpo).toMatchObject({
+    entreno: { corre: true, objetivo: 'diez_k', ritmoTrotar: 8, ritmo5k: 8.33 },
+  })
+})
+
 it('la cinta de prueba no sube, no cuenta y no despierta al reloj', async () => {
   await conPerfil()
   await tocar('Probar sin cinta')

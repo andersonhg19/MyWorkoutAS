@@ -8,11 +8,11 @@ import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { aFecha } from '@logica/formato'
-import { alVolver } from '@logica/miPlan'
+import { alVolver, perfilDeEntreno } from '@logica/miPlan'
 import type { Perfil } from '@servicios/casa'
 import { useColores } from '@tema'
 
-import { CRIBADO, RespuestasCribado, evaluarCribado } from '../planes'
+import { CRIBADO, RespuestasCribado, evaluarCribado, ritmosIniciales } from '../planes'
 
 const NUEVO: Omit<Perfil, 'nombre'> = {
   nacimiento: 1990,
@@ -25,6 +25,10 @@ const NUEVO: Omit<Perfil, 'nombre'> = {
   enTabla: true,
   entreno: { nivel: 'poco', objetivo: 'habito', minutos: 30, corre: false, cribado: {} },
 }
+
+const TROTE = 8
+const MINUTOS_5K = 35
+const aRitmo = (minutos: number) => Number((300 / minutos).toFixed(2))
 
 const numero = (texto: string) => Number(texto.replace(',', '.'))
 
@@ -44,6 +48,9 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
   const ponerEntreno = (x: Partial<Perfil['entreno']>) => setP((a) => ({ ...a, entreno: { ...a.entreno, ...x } }))
   const { cribado } = p.entreno
   const responder = (x: RespuestasCribado) => ponerEntreno({ cribado: { ...cribado, ...x } })
+  const { corre, ritmoTrotar, ritmo5k } = p.entreno
+  const base = ritmo5k ? 'cincoK' : ritmoTrotar ? 'trota' : 'nada'
+  const { caminar } = ritmosIniciales(perfilDeEntreno({ ...p, nacimiento: numero(textos.nacimiento) || p.nacimiento }))
   const contestadas = CRIBADO.every((q) => cribado[q.id] !== undefined)
   const resultado = contestadas ? evaluarCribado(cribado) : null
   const pideVistoBueno = CRIBADO.some((q) => q.efecto === 'ambar' && cribado[q.id])
@@ -78,7 +85,7 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
   }
 
   const dias = ([2, 3, 4, 5] as const).map((n) => [n, String(n)] as const)
-  const minutos = [10, 15, 20, 30, 45, 60].map((n) => [n, `${n} min`] as const)
+  const minutos = [10, 15, 20, 30, 45, 60, 75, 90].map((n) => [n, `${n} min`] as const)
   const siNo = [
     [true, t('comun.si', 'Sí')],
     [false, t('comun.no', 'No')],
@@ -155,6 +162,9 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
             ['peso', t('objetivo.peso', 'Cuidar el peso')],
             ['resistencia', t('objetivo.resistencia', 'Aguantar más')],
             ['cinco_k', t('objetivo.cinco_k', 'Correr 5 km')],
+            ['diez_k', t('objetivo.diez_k', 'Correr 10 km')],
+            ['montana', t('objetivo.montana', 'Subir una montaña')],
+            ['poco_tiempo', t('objetivo.poco_tiempo', 'Tengo poco tiempo')],
             ['vo2', t('objetivo.vo2', 'Mejorar mi capacidad')],
             ['mantener', t('objetivo.mantener', 'Mantenerme')],
           ]}
@@ -176,8 +186,66 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
           rotulo={t('datos.correr', '¿Quieres tramos corriendo?')}
           valor={p.entreno.corre}
           opciones={siNo}
-          alElegir={(corre) => ponerEntreno({ corre })}
+          alElegir={(x) => ponerEntreno({ corre: x })}
         />
+        {corre && (
+          <Opciones
+            rotulo={t('datos.base', '¿Cuánto corres hoy?')}
+            valor={base}
+            opciones={[
+              ['nada', t('datos.base_nada', 'Todavía no corro')],
+              ['trota', t('datos.base_trota', '20 minutos seguidos')],
+              ['cincoK', t('datos.base_5k', '5 km o más')],
+            ]}
+            alElegir={(x) =>
+              ponerEntreno({
+                ritmoTrotar: x === 'nada' ? undefined : (ritmoTrotar ?? TROTE),
+                ritmo5k: x === 'cincoK' ? (ritmo5k ?? aRitmo(MINUTOS_5K)) : undefined,
+              })
+            }
+          />
+        )}
+        {corre && ritmoTrotar && (
+          <Contador
+            rotulo={t('datos.trote', 'Tu trote cómodo')}
+            valor={ritmoTrotar}
+            unidad="km/h"
+            min={6}
+            max={16}
+            paso={0.5}
+            alCambiar={(x) => ponerEntreno({ ritmoTrotar: x })}
+          />
+        )}
+        {corre && ritmo5k && (
+          <Contador
+            rotulo={t('datos.cinco_k', 'Tu tiempo en 5 km')}
+            valor={Math.round(300 / ritmo5k)}
+            unidad="min"
+            min={15}
+            max={50}
+            alCambiar={(x) => ponerEntreno({ ritmo5k: aRitmo(x) })}
+          />
+        )}
+        {corre && Math.max(ritmo5k ?? 0, ritmoTrotar ?? 0) > p.velMax && (
+          <Aviso
+            texto={t(
+              'datos.vel_baja',
+              'Tu velocidad máxima, más abajo, es menor que tu ritmo. Súbela si te sientes bien.',
+            )}
+          />
+        )}
+        <Contador
+          rotulo={t('datos.paso', 'Tu paso rápido al caminar')}
+          valor={Number(caminar.toFixed(1))}
+          unidad="km/h"
+          min={2}
+          max={6.5}
+          paso={0.5}
+          alCambiar={(x) => ponerEntreno({ ritmoCaminar: x })}
+        />
+        <Texto tam={15} color={c.tinta2}>
+          {t('datos.paso_nota', 'Es el paso en el que puedes hablar, pero no cantar. Si no lo sabes, deja el que ves.')}
+        </Texto>
         {perfil && (
           <Texto tam={15} color={c.tinta2}>
             {t('datos.lunes', 'Los días nuevos cuentan desde el próximo lunes.')}

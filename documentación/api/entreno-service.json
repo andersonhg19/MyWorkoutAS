@@ -218,7 +218,7 @@
       "SensacionDTO" : {
         "properties" : {
           "sensacion" : {
-            "pattern" : "bien|cansancio|dolor",
+            "pattern" : "facil|bien|cansancio|dolor",
             "type" : "string"
           }
         },
@@ -297,7 +297,7 @@
             "type" : "integer"
           },
           "sensacion" : {
-            "pattern" : "bien|cansancio|dolor",
+            "pattern" : "facil|bien|cansancio|dolor",
             "type" : "string"
           }
         },
@@ -925,7 +925,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Como sento: bien, cansancio o dolor",
+        "summary" : "Como sento: facil, bien, cansancio o dolor",
         "tags" : [ "Entrenos" ]
       }
     }

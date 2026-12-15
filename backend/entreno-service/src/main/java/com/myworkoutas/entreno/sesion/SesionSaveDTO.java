@@ -24,5 +24,5 @@ public record SesionSaveDTO(
         @NotBlank @Size(max = 120) String nombre,
         @Size(max = 60) String planRef,
         @NotNull Boolean manual,
-        @Pattern(regexp = "bien|cansancio|dolor") String sensacion,
+        @Pattern(regexp = "facil|bien|cansancio|dolor") String sensacion,
         @NotNull @Size(max = 20000) List<Muestra> muestras) { }

@@ -35,7 +35,7 @@ export interface SesionGuardada {
   usuario?: number
   planRef?: string
   manual?: boolean
-  sensacion?: 'bien' | 'cansancio' | 'dolor'
+  sensacion?: 'facil' | 'bien' | 'cansancio' | 'dolor'
   /** Con la cinta de prueba: nunca sube ni cuenta. */
   prueba?: boolean
   estado?: 'pendiente' | 'subida' | 'rechazada'

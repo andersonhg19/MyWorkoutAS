@@ -37,7 +37,7 @@ export const propuestaDe = (perfil: Perfil, topes: Topes, cinta: Limites | undef
     })
     if (sesion) return { tipo: 'sesion', sesion, miPlan: plan, mensaje: plan.mensaje }
   }
-  const r = recomendarPlan(persona, cribado)
+  const r = recomendarPlan(persona, cribado, plan?.terminado ? plan.id : undefined)
   if (!r.planId) return { tipo: 'consulta', motivos: r.razones }
   return {
     tipo: 'recomendado',
