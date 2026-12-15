@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 
 import App from '../../../App'
 import { leerPulso } from '../../sensores/pulso'
@@ -63,8 +63,12 @@ describe('piezas', () => {
 })
 
 describe('recorrido completo con la cinta de prueba', () => {
-  beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
+  /* `setImmediate` real: si es falso, React se queda girando al cerrar la prueba en Node 22. */
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['setImmediate'] }))
+  afterEach(() => {
+    cleanup()
+    jest.useRealTimers()
+  })
 
   it('conecta, entrena, para y guarda', async () => {
     render(<App />)
