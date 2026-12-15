@@ -1,0 +1,189 @@
+package com.myworkoutas.entreno.semana;
+
+import com.myworkoutas.entreno.motivacion.Reglas;
+import com.myworkoutas.entreno.motivacion.Reglas.Entreno;
+import com.myworkoutas.entreno.motivacion.Reglas.Meta;
+import com.myworkoutas.entreno.motivacion.Reglas.Pausa;
+import com.myworkoutas.entreno.motivacion.Reglas.Semana;
+import com.myworkoutas.entreno.perfil.Perfil;
+import com.myworkoutas.entreno.perfil.PerfilService;
+import com.myworkoutas.entreno.sesion.SesionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.IntStream;
+
+@Service
+public class SemanaService {
+
+    private static final int SEMANAS_A_LA_VISTA = 8;
+    /** Hasta el lunes a mediodia se espera lo que un dispositivo sin red aun no subio. */
+    private static final int HORA_DE_CIERRE = 12;
+    private static final int PAUSA_LARGA = 14;
+
+    private final SesionRepository sesiones;
+    private final MetaRepository metas;
+    private final PausaRepository pausas;
+    private final PerfilService perfiles;
+    private final Clock reloj;
+
+    public SemanaService(SesionRepository sesiones, MetaRepository metas, PausaRepository pausas,
+                         PerfilService perfiles, Clock reloj) {
+        this.sesiones = sesiones;
+        this.metas = metas;
+        this.pausas = pausas;
+        this.perfiles = perfiles;
+        this.reloj = reloj;
+    }
+
+    /** Todo lo de una persona, ya calculado. {@code semanas} va de la primera a la actual. */
+    record Historia(LocalDateTime ahora, Map<LocalDate, Integer> minutos, List<Semana> semanas,
+                    List<PausaDeRacha> pausas) {
+
+        Semana actual() {
+            return semanas.get(semanas.size() - 1);
+        }
+
+        boolean enPausaHoy() {
+            return pausas.stream().anyMatch(p -> p.regla().incluye(ahora.toLocalDate()));
+        }
+    }
+
+    @Transactional
+    public MiSemanaDTO mia(Long usuario) {
+        Historia h = historia(perfiles.exigir(usuario), true);
+        Semana actual = h.actual();
+        List<Integer> dias = IntStream.range(0, 7)
+                .mapToObj(d -> h.minutos().getOrDefault(actual.lunes().plusDays(d), 0)).toList();
+        List<Semana> anteriores = h.semanas().subList(
+                Math.max(0, h.semanas().size() - 1 - SEMANAS_A_LA_VISTA), h.semanas().size() - 1);
+        LocalDate hoy = h.ahora().toLocalDate();
+        PausaDTO pausa = h.pausas().stream().filter(p -> !p.getHasta().isBefore(hoy)).findFirst()
+                .map(p -> new PausaDTO(p.getDesde(), p.getHasta(), p.getMotivo())).orElse(null);
+        return new MiSemanaDTO(hoy, actual, dias, Reglas.racha(paraLaRacha(h)), pausa, anteriores);
+    }
+
+    @Transactional
+    public CasaSemanaDTO casa(Long usuario) {
+        Perfil yo = perfiles.exigir(usuario);
+        if (yo.getHogar() == null) return null;
+        List<Semana> activas = new ArrayList<>();
+        List<CasaSemanaDTO.Fila> filas = new ArrayList<>();
+        LocalDate lunes = null;
+        for (Perfil p : perfiles.deLaCasa(yo)) {
+            /* Lo apuntado a mano vale para la racha propia, no para compararse. */
+            Historia h = historia(p, false);
+            Semana s = h.actual();
+            lunes = s.lunes();
+            boolean enPausa = h.enPausaHoy();
+            if (!enPausa && !s.primera()) activas.add(s);
+            if (Boolean.TRUE.equals(p.getEnTabla())) filas.add(fila(p, s, enPausa, p.getUsuarioId().equals(usuario)));
+        }
+        CasaSemanaDTO.Reto reto = null;
+        if (activas.size() >= 2) {
+            int meta = Reglas.metaDelReto(activas);
+            int avance = Reglas.avanceDelReto(activas);
+            reto = new CasaSemanaDTO.Reto(meta, avance, avance >= meta);
+        }
+        long comparables = filas.stream().filter(f -> "ACTIVA".equals(f.estado())).count();
+        return new CasaSemanaDTO(yo.getHogar().getNombre(), yo.getHogar().getCodigo(), lunes, reto,
+                comparables >= 2 ? conLugar(filas) : filas);
+    }
+
+    private static CasaSemanaDTO.Fila fila(Perfil p, Semana s, boolean enPausa, boolean yo) {
+        String estado = enPausa ? "EN_PAUSA" : s.primera() ? "PRIMERA_SEMANA" : "ACTIVA";
+        return new CasaSemanaDTO.Fila(p.getNombre(), yo, estado, null,
+                "ACTIVA".equals(estado) ? s.puntos() : null, s.dias(), s.meta());
+    }
+
+    /** Empate = mismo lugar, sin desempate: 100, 100 y 77 son 1, 1 y 3. */
+    private static List<CasaSemanaDTO.Fila> conLugar(List<CasaSemanaDTO.Fila> filas) {
+        return filas.stream()
+                .sorted(Comparator.comparing((CasaSemanaDTO.Fila f) -> f.puntos() == null)
+                        .thenComparing(f -> f.puntos() == null ? 0 : -f.puntos())
+                        .thenComparing(CasaSemanaDTO.Fila::nombre))
+                .map(f -> f.puntos() == null ? f : new CasaSemanaDTO.Fila(f.nombre(), f.yo(), f.estado(),
+                        1 + (int) filas.stream().filter(o -> o.puntos() != null && o.puntos() > f.puntos()).count(),
+                        f.puntos(), f.dias(), f.meta()))
+                .toList();
+    }
+
+    /** La semana pasada sin cumplir no cuenta hasta su cierre, y la actual solo cuando ya se cumplio. */
+    private static List<Semana> paraLaRacha(Historia h) {
+        List<Semana> lista = new ArrayList<>(h.semanas());
+        if (!h.actual().cumplida()) {
+            lista.remove(lista.size() - 1);
+            boolean sinCerrar = h.ahora().toLocalDate().equals(h.actual().lunes())
+                    && h.ahora().getHour() < HORA_DE_CIERRE;
+            if (sinCerrar && !lista.isEmpty() && !lista.get(lista.size() - 1).cumplida()) {
+                lista.remove(lista.size() - 1);
+            }
+        }
+        return lista;
+    }
+
+    Historia historia(Perfil p, boolean conManuales) {
+        LocalDateTime ahora = LocalDateTime.ofInstant(reloj.instant(), p.zona());
+        LocalDate primerLunes = Reglas.lunesDe(p.getLlegada());
+        List<Entreno> entrenos = sesiones.paraReglas(p.getUsuarioId(), primerLunes);
+        List<PausaDeRacha> misPausas = pausas.findByUsuarioIdOrderByDesdeAsc(p.getUsuarioId());
+        List<Pausa> reglasDePausa = misPausas.stream().map(PausaDeRacha::regla).toList();
+        LocalDate lunesActual = Reglas.lunesDe(ahora.toLocalDate());
+        Map<LocalDate, Integer> todos = Reglas.minutosPorDia(entrenos);
+        TreeMap<LocalDate, Meta> porLunes = metasHasta(p, lunesActual, todos, reglasDePausa);
+
+        Map<LocalDate, Integer> minutos = conManuales ? todos
+                : Reglas.minutosPorDia(entrenos.stream().filter(e -> !e.manual()).toList());
+        List<Semana> semanas = new ArrayList<>();
+        for (LocalDate l = primerLunes; !l.isAfter(lunesActual); l = l.plusWeeks(1)) {
+            semanas.add(Reglas.semana(l, minutos, porLunes.floorEntry(l).getValue(), reglasDePausa, p.getLlegada()));
+        }
+        return new Historia(ahora, minutos, semanas, misPausas);
+    }
+
+    /** Las metas guardadas mas las que falten: cada lunes nuevo fija la suya la primera vez que alguien mira. */
+    private TreeMap<LocalDate, Meta> metasHasta(Perfil p, LocalDate lunesActual, Map<LocalDate, Integer> minutos,
+                                                List<Pausa> pausasDelPerfil) {
+        TreeMap<LocalDate, Meta> porLunes = new TreeMap<>();
+        metas.findByUsuarioIdOrderByVigenteDesdeAsc(p.getUsuarioId())
+                .forEach(m -> porLunes.put(m.getVigenteDesde(), new Meta(m.getDias(), m.getMinutos())));
+        LocalDate l = porLunes.isEmpty() ? Reglas.lunesDe(p.getLlegada()) : porLunes.lastKey().plusWeeks(1);
+        for (; !l.isAfter(lunesActual); l = l.plusWeeks(1)) {
+            Meta nueva = porLunes.isEmpty() ? Reglas.metaInicial(p.getDiasSemana())
+                    : siguiente(p, l, porLunes, minutos, pausasDelPerfil);
+            porLunes.put(l, nueva);
+            metas.fijar(p.getUsuarioId(), l, nueva.dias(), nueva.minutos());
+        }
+        return porLunes;
+    }
+
+    private static Meta siguiente(Perfil p, LocalDate lunes, TreeMap<LocalDate, Meta> porLunes,
+                                  Map<LocalDate, Integer> minutos, List<Pausa> pausasDelPerfil) {
+        Meta anterior = porLunes.lastEntry().getValue();
+        for (Pausa x : pausasDelPerfil) {
+            /* El lunes siguiente al fin de la pausa y el otro: dos semanas suaves. */
+            LocalDate vuelta = Reglas.lunesDe(x.hasta()).plusWeeks(1);
+            if (x.lesion() && x.dias() >= PAUSA_LARGA) {
+                if (lunes.equals(vuelta)) return Reglas.metaDeRegreso(anterior);
+                if (lunes.equals(vuelta.plusWeeks(1))) return anterior;
+            }
+        }
+        List<Integer> ultimas = new ArrayList<>();
+        for (LocalDate l = lunes.minusWeeks(1); ultimas.size() < 4 && !l.isBefore(p.getLlegada()); l = l.minusWeeks(1)) {
+            LocalDate deEsaSemana = l;
+            if (pausasDelPerfil.stream().anyMatch(x -> x.toca(deEsaSemana))) continue;
+            ultimas.add(IntStream.range(0, 7).map(d -> minutos.getOrDefault(deEsaSemana.plusDays(d), 0)).sum());
+        }
+        Map.Entry<LocalDate, Meta> antepenultima = porLunes.lowerEntry(porLunes.lastKey());
+        boolean acabaDeSubir = antepenultima != null && anterior.minutos() > antepenultima.getValue().minutos();
+        return Reglas.metaNueva(anterior, p.getDiasSemana(), ultimas, acabaDeSubir);
+    }
+}

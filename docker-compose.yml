@@ -1,13 +1,111 @@
+# MyWorkoutAS completo:  docker compose up -d --build   (con .env a partir de .env.ejemplo)
+# Todo escucha en 127.0.0.1; a la casa se sale con `tailscale serve` (7060 web, 7061 API).
 name: myworkoutas
 
+x-seguro: &seguro
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    options: { max-size: "10m", max-file: "3" }
+
+x-java: &java
+  <<: *seguro
+  cpus: ${CPUS_JAVA:-1.5}
+  environment: &java-env
+    JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -Xss512k -XX:+UseSerialGC -Duser.timezone=America/Bogota"
+    TZ: America/Bogota
+    EUREKA_URL: http://discovery-service:8960/eureka
+
 services:
+  postgres:
+    <<: *seguro
+    image: mwas/postgres:${TAG:-latest}
+    build: ./backend/init-db
+    # Lo justo para que la entrada oficial ajuste el dueño de PGDATA y pase de root a "postgres".
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-myworkoutas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      TZ: America/Bogota
+      PGTZ: America/Bogota
+    ports: ["127.0.0.1:${PUERTO_POSTGRES:-5444}:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  discovery-service:
+    <<: *java
+    image: mwas/discovery-service:${TAG:-latest}
+    build: { context: ./backend, dockerfile: discovery-service/Dockerfile }
+    # Sin puerto en el host: publicado, cualquier proceso local podria registrar una instancia falsa.
+    mem_limit: 320m
+
+  gateway-service:
+    <<: *java
+    image: mwas/gateway-service:${TAG:-latest}
+    build: { context: ./backend, dockerfile: gateway-service/Dockerfile }
+    environment:
+      <<: *java-env
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Define CORS_ALLOWED_ORIGINS en .env}
+    ports: ["127.0.0.1:${PUERTO_GATEWAY:-8961}:8961"]
+    mem_limit: 320m
+    depends_on:
+      discovery-service: { condition: service_healthy }
+
+  auth-service:
+    <<: *java
+    image: mwas/auth-service:${TAG:-latest}
+    build: { context: ./backend, dockerfile: auth-service/Dockerfile }
+    environment:
+      <<: *java-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-myworkoutas}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SECRET: ${SECRET:?Define SECRET en .env}
+      EXP_TIME: ${EXP_TIME:-86400000}
+      RENOVAR_GRACIA_DIAS: ${RENOVAR_GRACIA_DIAS:-60}
+      REGISTRO_PUBLICO: ${REGISTRO_PUBLICO:-false}
+      LOGIN_PROXIES_CONFIABLES: ${LOGIN_PROXIES_CONFIABLES:-2}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_USUARIOS: ${SEED_USUARIOS:-}
+    mem_limit: 448m
+    depends_on:
+      postgres: { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+
+  entreno-service:
+    <<: *java
+    image: mwas/entreno-service:${TAG:-latest}
+    build: { context: ./backend, dockerfile: entreno-service/Dockerfile }
+    environment:
+      <<: *java-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/entreno_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-myworkoutas}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SECRET: ${SECRET}
+      AUTH_URL: http://auth-service:8962
+      NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
+      AVISOS_HABILITADOS: ${AVISOS_HABILITADOS:-true}
+      URL_PUBLICA_API: ${URL_PUBLICA_API:-http://localhost:8961}
+      ATAJO_URL: ${ATAJO_URL:-}
+    mem_limit: 448m
+    depends_on:
+      postgres: { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+
   web:
+    <<: *seguro
+    image: mwas/web:${TAG:-latest}
     build: ./frontend
-    image: myworkoutas-web:0.1.0
-    restart: unless-stopped
-    ports: ["127.0.0.1:3150:3150"]
+    ports: ["127.0.0.1:${PUERTO_WEB:-3150}:3150"]
     read_only: true
     tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
+
+volumes:
+  postgres-data:

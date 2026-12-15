@@ -1,0 +1,936 @@
+{
+  "components" : {
+    "schemas" : {
+      "CasaDTO" : {
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "zona" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CasaNuevaDTO" : {
+        "properties" : {
+          "nombre" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "nombre" ],
+        "type" : "object"
+      },
+      "CodigoDTO" : {
+        "properties" : {
+          "codigo" : {
+            "maxLength" : 12,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "codigo" ],
+        "type" : "object"
+      },
+      "EmpezarDTO" : {
+        "properties" : {
+          "tipo" : {
+            "pattern" : "caminar|correr|prueba",
+            "type" : "string"
+          }
+        },
+        "required" : [ "tipo" ],
+        "type" : "object"
+      },
+      "JsonNode" : { },
+      "Muestra" : {
+        "properties" : {
+          "i" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "p" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "s" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "v" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaDTO" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PausaDTO" : {
+        "properties" : {
+          "desde" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "hasta" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "motivo" : {
+            "pattern" : "lesion|viaje|descanso|otro",
+            "type" : "string"
+          }
+        },
+        "required" : [ "desde", "hasta" ],
+        "type" : "object"
+      },
+      "PerfilDTO" : {
+        "properties" : {
+          "alturaCm" : {
+            "format" : "int32",
+            "maximum" : 250,
+            "minimum" : 100,
+            "type" : "integer"
+          },
+          "casa" : {
+            "$ref" : "#/components/schemas/CasaDTO"
+          },
+          "diasSemana" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 2,
+            "type" : "integer"
+          },
+          "enTabla" : {
+            "type" : "boolean"
+          },
+          "entreno" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "inclMax" : {
+            "maximum" : 25,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "nacimiento" : {
+            "format" : "int32",
+            "maximum" : 2015,
+            "minimum" : 1920,
+            "type" : "integer"
+          },
+          "nombre" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "pesoKg" : {
+            "maximum" : 300,
+            "minimum" : 25,
+            "type" : "number"
+          },
+          "plan" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "sexo" : {
+            "pattern" : "[MFX]",
+            "type" : "string"
+          },
+          "velMax" : {
+            "maximum" : 25,
+            "minimum" : 1,
+            "type" : "number"
+          }
+        },
+        "required" : [ "alturaCm", "diasSemana", "enTabla", "entreno", "inclMax", "nacimiento", "nombre", "pesoKg", "sexo", "velMax" ],
+        "type" : "object"
+      },
+      "RecordatorioDTO" : {
+        "properties" : {
+          "activo" : {
+            "type" : "boolean"
+          },
+          "apagadoSolo" : {
+            "type" : "boolean"
+          },
+          "dias" : {
+            "items" : {
+              "format" : "int32",
+              "maximum" : 7,
+              "minimum" : 1,
+              "type" : "integer"
+            },
+            "maxItems" : 7,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "hora" : {
+            "type" : "string"
+          },
+          "planB" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "que" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "activo", "dias", "hora", "planB", "que" ],
+        "type" : "object"
+      },
+      "ResultDTO" : {
+        "properties" : {
+          "correct" : {
+            "type" : "boolean"
+          },
+          "errorCode" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "object" : { }
+        },
+        "type" : "object"
+      },
+      "SensacionDTO" : {
+        "properties" : {
+          "sensacion" : {
+            "pattern" : "bien|cansancio|dolor",
+            "type" : "string"
+          }
+        },
+        "required" : [ "sensacion" ],
+        "type" : "object"
+      },
+      "SesionSaveDTO" : {
+        "properties" : {
+          "desnivelM" : {
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "distanciaM" : {
+            "format" : "int32",
+            "maximum" : 200000,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "fin" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "inicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "kcal" : {
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "muestras" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Muestra"
+            },
+            "maxItems" : 20000,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "nombre" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "planRef" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "pulsoMax" : {
+            "format" : "int32",
+            "maximum" : 230,
+            "minimum" : 30,
+            "type" : "integer"
+          },
+          "pulsoMedio" : {
+            "format" : "int32",
+            "maximum" : 230,
+            "minimum" : 30,
+            "type" : "integer"
+          },
+          "segundos" : {
+            "format" : "int32",
+            "maximum" : 43200,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "sensacion" : {
+            "pattern" : "bien|cansancio|dolor",
+            "type" : "string"
+          }
+        },
+        "required" : [ "desnivelM", "distanciaM", "fin", "id", "inicio", "kcal", "manual", "muestras", "nombre", "segundos" ],
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "description" : "Perfil, casa, entrenos, semana, racha, reloj y avisos. Todo POST con ResultDTO.",
+    "title" : "MyWorkoutAS — entreno-service",
+    "version" : "1.0.0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/v1/atajo/{token}/inicio" : {
+      "post" : {
+        "operationId" : "inicio",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "El reloj ya esta grabando",
+        "tags" : [ "Atajo" ]
+      }
+    },
+    "/v1/atajo/{token}/pulso" : {
+      "post" : {
+        "operationId" : "pulso",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "text/plain" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Pulso del entreno: una linea 'fecha ISO,latidos' por muestra",
+        "tags" : [ "Atajo" ]
+      }
+    },
+    "/v1/casa/codigo" : {
+      "post" : {
+        "operationId" : "codigo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cambia el codigo de invitacion",
+        "tags" : [ "Casa" ]
+      }
+    },
+    "/v1/casa/salir" : {
+      "post" : {
+        "operationId" : "salir",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sale de la casa; el historial queda con la persona",
+        "tags" : [ "Casa" ]
+      }
+    },
+    "/v1/casa/save" : {
+      "post" : {
+        "operationId" : "crear",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CasaNuevaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Crea una casa",
+        "tags" : [ "Casa" ]
+      }
+    },
+    "/v1/casa/unirse" : {
+      "post" : {
+        "operationId" : "unirse",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CodigoDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Entra a una casa con su codigo",
+        "tags" : [ "Casa" ]
+      }
+    },
+    "/v1/pausa/save" : {
+      "post" : {
+        "operationId" : "guardar_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PausaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Pausa la racha de 1 a 90 dias, hasta 7 dias atras",
+        "tags" : [ "Pausa" ]
+      }
+    },
+    "/v1/pausa/terminar" : {
+      "post" : {
+        "operationId" : "terminar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Termina hoy la pausa activa",
+        "tags" : [ "Pausa" ]
+      }
+    },
+    "/v1/perfil/mio" : {
+      "post" : {
+        "operationId" : "mio_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mi perfil (null si falta)",
+        "tags" : [ "Perfil" ]
+      }
+    },
+    "/v1/perfil/plan" : {
+      "post" : {
+        "operationId" : "plan",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Guarda en que punto del plan voy; {} lo suelta",
+        "tags" : [ "Perfil" ]
+      }
+    },
+    "/v1/perfil/save" : {
+      "post" : {
+        "operationId" : "guardar_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PerfilDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Crea o cambia mi perfil. Los dias de meta rigen desde el lunes",
+        "tags" : [ "Perfil" ]
+      }
+    },
+    "/v1/recordatorio/mio" : {
+      "post" : {
+        "operationId" : "mio",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mi recordatorio (null si nunca lo puse)",
+        "tags" : [ "Recordatorio" ]
+      }
+    },
+    "/v1/recordatorio/save" : {
+      "post" : {
+        "operationId" : "guardar_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecordatorioDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Guarda mi recordatorio",
+        "tags" : [ "Recordatorio" ]
+      }
+    },
+    "/v1/reloj/desvincular" : {
+      "post" : {
+        "operationId" : "desvincular",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Apaga el reloj y los avisos",
+        "tags" : [ "Reloj" ]
+      }
+    },
+    "/v1/reloj/empezar" : {
+      "post" : {
+        "operationId" : "empezar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmpezarDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Pide al reloj que empiece a grabar",
+        "tags" : [ "Reloj" ]
+      }
+    },
+    "/v1/reloj/estado" : {
+      "post" : {
+        "operationId" : "estado",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Si el reloj esta vinculado y cuando arranco por ultima vez",
+        "tags" : [ "Reloj" ]
+      }
+    },
+    "/v1/reloj/vincular" : {
+      "post" : {
+        "operationId" : "vincular",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Crea (o renueva) el canal privado de esta persona",
+        "tags" : [ "Reloj" ]
+      }
+    },
+    "/v1/semana/casa" : {
+      "post" : {
+        "operationId" : "casa",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Tabla de la casa y reto juntos",
+        "tags" : [ "Semana" ]
+      }
+    },
+    "/v1/semana/mia" : {
+      "post" : {
+        "operationId" : "mia",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mi semana, racha y ultimas semanas",
+        "tags" : [ "Semana" ]
+      }
+    },
+    "/v1/sesion/all" : {
+      "post" : {
+        "operationId" : "historial",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaginaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mi historial, del mas reciente al mas viejo",
+        "tags" : [ "Entrenos" ]
+      }
+    },
+    "/v1/sesion/delete/{id}" : {
+      "post" : {
+        "operationId" : "borrar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Borra un entreno",
+        "tags" : [ "Entrenos" ]
+      }
+    },
+    "/v1/sesion/get/{id}" : {
+      "post" : {
+        "operationId" : "ver",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Un entreno con sus muestras",
+        "tags" : [ "Entrenos" ]
+      }
+    },
+    "/v1/sesion/save" : {
+      "post" : {
+        "operationId" : "guardar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SesionSaveDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Guarda un entreno. Reenviar el mismo id no lo duplica",
+        "tags" : [ "Entrenos" ]
+      }
+    },
+    "/v1/sesion/sensacion/{id}" : {
+      "post" : {
+        "operationId" : "sensacion",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SensacionDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Como sento: bien, cansancio o dolor",
+        "tags" : [ "Entrenos" ]
+      }
+    }
+  },
+  "security" : [ {
+    "bearerAuth" : [ ]
+  } ]
+}

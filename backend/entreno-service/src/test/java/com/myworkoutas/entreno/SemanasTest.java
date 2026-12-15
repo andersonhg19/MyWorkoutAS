@@ -1,0 +1,205 @@
+package com.myworkoutas.entreno;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DisplayName("Semana, racha, pausa, tabla y reto de punta a punta")
+class SemanasTest extends PostgresDeVerdad {
+
+    @BeforeEach
+    void laCasa() throws Exception {
+        bien(ANA, "/v1/perfil/save", perfil("Ana", 3));
+        bien(BETO, "/v1/perfil/save", perfil("Beto", 2));
+        bien(ANA, "/v1/casa/save", Map.of("nombre", "Casa"));
+        /* Directo a la base: el freno de intentos de /unirse recuerda entre pruebas. */
+        jdbc.update("UPDATE mwas_perfil SET hogar_id = (SELECT id FROM mwas_hogar)");
+    }
+
+    private JsonNode mia(long usuario) throws Exception {
+        return bien(usuario, "/v1/semana/mia", null);
+    }
+
+    private void cumplir(long usuario, String... dias) throws Exception {
+        for (String d : dias) entrenar(usuario, d, 20);
+    }
+
+    @Test
+    @DisplayName("la semana se llena, cumple y la racha suma en el momento")
+    void cumple() throws Exception {
+        JsonNode s = mia(ANA);
+        assertThat(s.at("/semana/meta").asInt()).isEqualTo(3);
+        assertThat(s.at("/racha/semanas").asInt()).isZero();
+
+        cumplir(ANA, "2026-03-02", "2026-03-04", "2026-03-06");
+        s = mia(ANA);
+        assertThat(s.get("minutosPorDia").toString()).isEqualTo("[20,0,20,0,20,0,0]");
+        assertThat(s.at("/semana/puntos").asInt()).isEqualTo(100);
+        assertThat(s.at("/semana/cumplida").asBoolean()).isTrue();
+        assertThat(s.at("/racha/semanas").asInt()).isEqualTo(1);
+        assertThat(s.at("/racha/comodines").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("el lunes por la manana la semana fallada aun no gasta el comodin; a mediodia si")
+    void cierreDelLunes() throws Exception {
+        cumplir(ANA, "2026-03-02", "2026-03-04", "2026-03-06");
+        reloj.ir("2026-03-16T13:00:00Z");
+        assertThat(mia(ANA).at("/racha/comodines").asInt()).isEqualTo(1);
+        reloj.ir("2026-03-16T17:30:00Z");
+        JsonNode s = mia(ANA);
+        assertThat(s.at("/racha/ultimoPaso").asText()).isEqualTo("COMODIN");
+        assertThat(s.at("/racha/semanas").asInt()).isEqualTo(1);
+        assertThat(s.get("ultimas").size()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("una pausa con fecha atras devuelve el comodin")
+    void pausaTardia() throws Exception {
+        cumplir(ANA, "2026-03-02", "2026-03-04", "2026-03-06");
+        reloj.ir("2026-03-16T18:00:00Z");
+        assertThat(mia(ANA).at("/racha/comodines").asInt()).isZero();
+
+        bien(ANA, "/v1/pausa/save", Map.of("desde", "2026-03-10", "hasta", "2026-03-20", "motivo", "viaje"));
+        JsonNode s = mia(ANA);
+        assertThat(s.at("/racha/comodines").asInt()).isEqualTo(1);
+        assertThat(s.at("/pausa/hasta").asText()).isEqualTo("2026-03-20");
+
+        bien(ANA, "/v1/pausa/terminar", null);
+        assertThat(mia(ANA).get("pausa").isNull()).isTrue();
+        assertThat(error(ANA, "/v1/pausa/terminar", null)).isEqualTo(102);
+    }
+
+    @Test
+    @DisplayName("pausas: limites, la nueva reemplaza a la abierta y la futura se cancela")
+    void pausas() throws Exception {
+        assertThat(error(ANA, "/v1/pausa/save", Map.of("desde", "2026-02-10", "hasta", "2026-03-05"))).isEqualTo(120);
+        assertThat(error(ANA, "/v1/pausa/save", Map.of("desde", "2026-03-05", "hasta", "2026-03-04"))).isEqualTo(120);
+        assertThat(error(ANA, "/v1/pausa/save", Map.of("desde", "2026-03-05", "hasta", "2026-09-04"))).isEqualTo(120);
+        bien(ANA, "/v1/pausa/save", Map.of("desde", "2026-03-05", "hasta", "2026-03-06"));
+        bien(ANA, "/v1/pausa/save", Map.of("desde", "2026-03-07", "hasta", "2026-03-08"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mwas_pausa", Integer.class)).isEqualTo(1);
+        bien(ANA, "/v1/pausa/terminar", null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mwas_pausa", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("cambiar los dias rige desde el lunes: bajarlos a mitad de semana no gana nada")
+    void metaCongelada() throws Exception {
+        mia(ANA);
+        bien(ANA, "/v1/perfil/save", perfil("Ana", 2));
+        assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(3);
+        reloj.ir("2026-03-09T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("tras una lesion larga las dos primeras semanas son suaves")
+    void regresoSuave() throws Exception {
+        mia(ANA);
+        bien(ANA, "/v1/pausa/save", Map.of("desde", "2026-03-02", "hasta", "2026-03-18", "motivo", "lesion"));
+        reloj.ir("2026-03-23T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(2);
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(30);
+        reloj.ir("2026-03-30T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(2);
+        reloj.ir("2026-04-06T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("quien entrena de mas ve subir su meta despacio, no dos lunes seguidos")
+    void metaSube() throws Exception {
+        for (String d : new String[] {"2026-03-02", "2026-03-04", "2026-03-09", "2026-03-11", "2026-03-16",
+                "2026-03-18", "2026-03-23", "2026-03-25"}) {
+            entrenar(ANA, d, 50);
+        }
+        reloj.ir("2026-03-30T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(65);
+        entrenar(ANA, "2026-03-30", 50);
+        entrenar(ANA, "2026-04-01", 50);
+        reloj.ir("2026-04-06T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(65);
+    }
+
+    @Test
+    @DisplayName("la tabla: cada quien contra su meta, empate compartido y nada privado a la vista")
+    void tabla() throws Exception {
+        cumplir(ANA, "2026-03-02", "2026-03-03", "2026-03-04");
+        cumplir(BETO, "2026-03-02", "2026-03-04");
+        JsonNode c = bien(ANA, "/v1/semana/casa", null);
+
+        assertThat(c.at("/reto/meta").asInt()).isEqualTo(4);
+        assertThat(c.at("/reto/avance").asInt()).isEqualTo(5);
+        assertThat(c.at("/reto/logrado").asBoolean()).isTrue();
+        assertThat(c.at("/tabla/0/lugar").asInt()).isEqualTo(1);
+        assertThat(c.at("/tabla/1/lugar").asInt()).isEqualTo(1);
+        assertThat(c.at("/tabla/0/yo").asBoolean()).isTrue();
+        assertThat(c.toString()).doesNotContain("kcal", "peso", "pulso", "motivo", "minutos");
+    }
+
+    @Test
+    @DisplayName("lo apuntado a mano vale para mi racha, no para la tabla")
+    void manual() throws Exception {
+        for (String d : new String[] {"2026-03-02", "2026-03-03"}) {
+            reloj.ir(d + "T23:40:00Z");
+            bien(BETO, "/v1/sesion/save", entreno(d + "T23:00:00Z", 20).put("manual", true));
+        }
+        assertThat(mia(BETO).at("/semana/cumplida").asBoolean()).isTrue();
+        JsonNode c = bien(BETO, "/v1/semana/casa", null);
+        assertThat(c.at("/reto/avance").asInt()).isZero();
+        assertThat(c.at("/tabla/1/puntos").asInt()).isZero();
+    }
+
+    @Test
+    @DisplayName("en pausa sale al final sin lugar; quien llega el jueves esta en su primera semana")
+    void estados() throws Exception {
+        bien(BETO, "/v1/pausa/save", Map.of("desde", "2026-03-02", "hasta", "2026-03-08"));
+        reloj.ir("2026-03-05T18:00:00Z");
+        bien(3, "/v1/perfil/save", perfil("Cami", 3));
+        String codigo = bien(ANA, "/v1/perfil/mio", null).at("/casa/codigo").asText();
+        bien(3, "/v1/casa/unirse", Map.of("codigo", codigo));
+
+        JsonNode c = bien(ANA, "/v1/semana/casa", null);
+        assertThat(c.get("reto").isNull()).as("con una sola persona activa no hay reto").isTrue();
+        assertThat(c.get("tabla")).extracting(f -> f.get("estado").asText())
+                .containsExactly("ACTIVA", "EN_PAUSA", "PRIMERA_SEMANA");
+        assertThat(c.at("/tabla/0/lugar").isNull()).isTrue();
+        assertThat(mia(3).at("/semana/meta").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("quien sale de la tabla sigue en el reto")
+    void fueraDeLaTabla() throws Exception {
+        bien(BETO, "/v1/perfil/save", perfil("Beto", 2).put("enTabla", false));
+        JsonNode c = bien(ANA, "/v1/semana/casa", null);
+        assertThat(c.get("tabla").size()).isEqualTo(1);
+        assertThat(c.at("/reto/meta").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("la primera mirada de la semana desde dos pantallas a la vez no falla")
+    void miradasALaVez() throws Exception {
+        reloj.ir("2026-03-09T15:00:00Z");
+        java.util.List<java.util.concurrent.Callable<JsonNode>> miradas = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) miradas.add(() -> bien(ANA, "/v1/semana/mia", null));
+        try (var hilos = new Hilos(6)) {
+            for (var f : hilos.pool().invokeAll(miradas)) assertThat(f.get().at("/semana/meta").asInt()).isPositive();
+        }
+    }
+
+    private record Hilos(java.util.concurrent.ExecutorService pool) implements AutoCloseable {
+        Hilos(int n) {
+            this(java.util.concurrent.Executors.newFixedThreadPool(n));
+        }
+        @Override
+        public void close() {
+            pool.shutdownNow();
+        }
+    }
+}
