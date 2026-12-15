@@ -1,0 +1,13 @@
+name: myworkoutas
+
+services:
+  web:
+    build: ./frontend
+    image: myworkoutas-web:0.1.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:3150:3150"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m

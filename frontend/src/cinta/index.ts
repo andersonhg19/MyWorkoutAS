@@ -1,0 +1,6 @@
+export * from './tipos'
+export { redondearA } from './base'
+export { conectarCinta } from './conectar'
+export type { Preferencia } from './conectar'
+export { abrirEnlace, elegirCinta, hayBluetooth } from './enlaceWeb'
+export { SimuladorCinta } from './simulador'

@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "MyWorkoutAS",
+    "slug": "my-workout-as",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0D1E26",
+    "web": { "bundler": "metro", "output": "single", "name": "MyWorkoutAS", "lang": "es" }
+  }
+}

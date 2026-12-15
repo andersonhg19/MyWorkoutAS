@@ -1,0 +1,1 @@
+{ "name": "MyWorkoutAS", "short_name": "MyWorkoutAS", "lang": "es", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0D1E26", "theme_color": "#0D1E26", "icons": [{ "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }
