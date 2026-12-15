@@ -9,7 +9,7 @@
 2. **Terminar sin tocar nada: no encontramos forma.** Apple no ofrece una acción de fin. Queda un gesto en el reloj.
    No daña los datos: el servidor recorta el pulso con las horas reales de la cinta.
 3. El Series 7 se queda en watchOS 26, pero [sigue funcionando con un iPhone en iOS 27](https://www.macrumors.com/2026/06/19/no-watchos-27-apple-watch-still-works-ios-27/).
-4. Si una persona no tiene reloj, no se envía nada: el servidor sabe qué equipos tiene cada perfil (`mwas_dispositivo`).
+4. Si una persona no tiene reloj, no se envía nada: solo se avisa a quien vinculó el suyo (`mwas_canal`).
 
 ## La cadena
 
@@ -35,14 +35,27 @@ Si en 10 s no llega "iniciado", la tablet dice "Inícialo en el reloj". No se re
 
 Nadie lo ha resuelto del todo: Zwift pide iniciar el reloj aparte y GymKit exige una cinta compatible.
 
-## Preparación del Atajo (una vez)
+## Cómo queda para cualquier persona
 
-1. Instalar **ntfy** (gratis) en el iPhone, permitir notificaciones y suscribirse a un tema largo e imposible de adivinar.
-2. Atajos → Automatización → **Notificación** → app ntfy → el mensaje contiene `MWAS-CAMINAR`.
-3. Acción: **Iniciar entrenamiento** → Caminata en interior.
-4. Quitar "Confirmar antes de ejecutar" y permitir la ejecución con el iPhone bloqueado.
+La meta es que nadie arme un Atajo a mano. Alguien lo crea **una vez**, lo comparte por enlace de iCloud y ese enlace va en `ATAJO_URL`.
 
-El tema de ntfy es una contraseña: va en `.env`, nunca en git. El mensaje no lleva nombre ni datos de salud.
+1. En la web: Perfil → Mi reloj y mis avisos → **Vincular mi reloj**. Crea un canal privado y un enlace propio de esa persona.
+2. Instala ntfy y se suscribe a su canal.
+3. Toca **Añadir el Atajo**. Al importarlo, iOS pide el enlace propio.
+4. **Probar ahora**: la web manda un aviso y espera la respuesta del Atajo. Dice si quedó listo o qué paso falta.
+
+| Pieza | Estado |
+|---|---|
+| Compartir un Atajo por enlace, con preguntas al importar | Confirmado por Apple |
+| Servidor, canal privado, comprobación y pantalla | Hecho y probado sin un iPhone |
+| Que la automatización viaje dentro del Atajo compartido (iOS 27) | **Sin confirmar**: lo afirma un tercero |
+| Activarla y permitir que corra sin preguntar | iOS lo exige a cada persona, una vez |
+| Arrancar el reloj desde una web sin Atajo ni app nativa | No encontramos forma |
+
+El Atajo tiene tres pasos: filtrar el aviso (`MWAS-CAMINAR` o `MWAS-CORRER`), **Iniciar entrenamiento** y un `POST` a `<enlace propio>/inicio`.
+Opcional, al terminar: `POST <enlace propio>/pulso` en texto plano, con una línea `fecha ISO,latidos` por muestra.
+
+El canal es una contraseña. El mensaje no lleva nombre ni datos de salud. Del enlace, el servidor solo guarda la huella.
 
 ## Pruebas, en este orden
 

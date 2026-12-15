@@ -334,7 +334,7 @@ El aviso fijo de ayuda dirá: "La app no sustituye el consejo médico."
 
 1. Los puntos salen de los datos **leídos de la cinta**, nunca de lo que se pidió.
 2. N y M se congelan el lunes. Esto cierra el truco de bajar la meta.
-3. Dos sesiones solapadas de la misma persona se cuentan una vez, por unión de intervalos.
+3. Dos sesiones solapadas de la misma persona se cuentan una vez, por unión de intervalos. Las manuales se suman aparte: solo se conoce su día, no su hora.
 4. Una cinta no puede tener dos personas a la vez. Para cambiar, se cierra la sesión o se reasigna.
 5. Una sesión manual vale para la racha y lleva la etiqueta "manual". No vale para la tabla ni para el reto.
 6. Una sesión de más de 4 h, o con velocidad fuera del rango de la máquina, queda "por revisar" para la persona que la hizo.

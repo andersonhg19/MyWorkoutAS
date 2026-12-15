@@ -1,5 +1,32 @@
 # Bitácora — MyWorkoutAS
 
+## 2026-12-15 — Servidor, planes, racha y pantallas (Olas 1 a 5)
+
+- **Arranque a 0,8 con 3,0 pedidos** (lo vio Anderson con StrideFree): si la banda recién arrancada se queda en su mínimo, se repite la orden. Probado en simulador.
+- **Backend** con la base de La Biblioteca: discovery, gateway, auth (con administración e idiomas) y entreno.
+- **Web**: cuentas, "¿Quién entrena?", perfil con preguntas de salud, 8 planes, racha, grupo, historial, reloj, recordatorio, administración, importadores, inglés y apertura sin red.
+- Las kcal de un trote a 6–8 km/h salían como caminata: ahora decide lo que pide el plan.
+- Recorrido real en navegador contra el servidor: entrar, llenar datos, seguir un plan, entrenar con el simulador, subir un pendiente, grupo, reloj, inglés y sin red.
+
+Una revisión independiente encontró 12 fallos, ya corregidos y con prueba. Los principales:
+
+- Se podía salir de la consola con la banda por arrancar, y quedarse sin STOP. Ahora salir la para, y Hoy muestra STOP si la banda anda.
+- Un entreno rechazado una vez no se reintentaba. Ahora solo es definitivo un dato inválido.
+- Una respuesta lenta podía mostrar el perfil de una persona en la cuenta de otra.
+- Si la página se cerraba, se perdía el entreno. Ahora hay un borrador cada 20 s que pasa solo al historial.
+- El recordatorio contaba el mismo aviso ignorado varias veces y se apagaba solo.
+
+| Decisión | Elección | Motivo |
+|---|---|---|
+| Racha, puntos, tabla y reto | Se calculan, no se guardan | Una corrección se refleja sola |
+| Id del entreno | Lo pone el dispositivo | Reintentar no duplica |
+| Cinta de prueba | No sube, no cuenta, no avisa al reloj | No falsear la racha |
+| Reloj | Un Atajo compartido y comprobación automática | Debe servir a cualquier persona |
+| Navegación | Dirección en `#`, sin librería | Menos peso; el botón atrás funciona |
+
+**No probado todavía:** la cinta real con esta web, Bluefy, el Atajo con un reloj, la entrega de avisos en un teléfono.
+**Pendiente:** publicar el Atajo, traducir los textos de los planes, revisión profesional de los planes P5 a P7.
+
 ## 2026-12-15 — Plan aprobado y primera versión que maneja la cinta
 
 Hecho:

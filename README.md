@@ -15,16 +15,52 @@ Funciona con caminadoras **FTMS** (el estándar) y con módulos **FitShow**.
 El STOP de la app **no es una parada de emergencia**. Usa siempre la llave de seguridad y ten a mano el botón de la máquina.
 Esto no es consejo médico.
 
+## Qué hace
+
+- Maneja la cinta: velocidad, inclinación, pausa y STOP, con entrenos guiados por tramos y voz.
+- 8 planes de caminar y correr que se ajustan a edad, peso, altura, nivel, límites y salud declarada.
+- Racha semanal con comodines, pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
+- Varias personas en la misma tablet: "¿Quién entrena?".
+- Funciona sin conexión: el entreno se guarda en el dispositivo y sube después, sin duplicarse.
+- Importa entrenos de Zwift (`.zwo`), QZ (`.xml`) y el formato propio (`.json`).
+- Avisos al teléfono con [ntfy](https://ntfy.sh) y arranque del Apple Watch mediante un Atajo ([estado](documentación/reloj-automatico.md)).
+
+## Arquitectura
+
+| Pieza | Puerto local | Función |
+|---|---|---|
+| `frontend` | 3150 | Web (Expo + React Native Web) |
+| `gateway-service` | 8961 | Única entrada a la API |
+| `auth-service` | interno | Cuentas, roles, administración, auditoría e idiomas |
+| `entreno-service` | interno | Perfil, entrenos, racha, grupo, reloj y recordatorios |
+| `discovery-service` | interno | Registro de servicios (Eureka) |
+| PostgreSQL 14 | 5444 | Bases `auth_db` y `entreno_db` |
+
+La API es toda `POST /…/v1/…` y responde `{ correct, message, errorCode, object }`. Contratos en `documentación/api`.
+
+## Ponerla a andar
+
+```bash
+cp .env.ejemplo .env      # completa las claves: las instrucciones están dentro
+docker compose up -d --build
+```
+
+Abre `http://localhost:3150`. Para usarla desde otros equipos hace falta HTTPS (Bluetooth lo exige). Con Tailscale:
+
+```bash
+tailscale serve --bg --https=7060 http://127.0.0.1:3150
+tailscale serve --bg --https=7061 http://127.0.0.1:8961
+```
+
+La web busca la API en el mismo nombre de equipo, puerto 7061. Para otro destino, compila con `EXPO_PUBLIC_API_URL`.
+
 ## Desarrollo
 
 ```bash
-cd frontend
-npm ci
-npm run web      # http://localhost:8081 — "Probar sin cinta" usa el simulador
-npm run qa       # lint, formato, tipos y pruebas
+cd frontend && npm ci && npm run web   # "Probar sin cinta" usa el simulador
+npm run qa                             # lint, formato, tipos y pruebas
+cd ../backend && mvn clean verify      # necesita Docker: las pruebas usan un PostgreSQL de verdad
 ```
-
-Con Docker: `docker compose up -d --build` y abre `http://localhost:3150`. Para usar Bluetooth desde otro equipo hace falta HTTPS.
 
 ## Documentos
 
