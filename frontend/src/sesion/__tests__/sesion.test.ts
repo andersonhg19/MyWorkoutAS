@@ -191,4 +191,43 @@ describe('sesión', () => {
     await avanzar(12000)
     expect(sesion.estado.pulso).toBeNull()
   })
+
+  describe('nunca se queda sin STOP', () => {
+    it('desde que se pide arrancar ya está en "cuenta", y salir de la consola para la banda', async () => {
+      const { sim, sesion } = await preparar(false)
+      void sesion.empezar()
+      expect(sesion.estado.fase).toBe('cuenta')
+      await avanzar(100)
+      sesion.terminar()
+      await avanzar(15000)
+      expect(sim.velocidad).toBe(0)
+    })
+    it('STOP en la cuenta 3-2-1 vuelve a "lista" y no deja una velocidad pendiente', async () => {
+      const { sim, sesion } = await preparar(false)
+      const arranque = sesion.empezar()
+      void sesion.parar()
+      await avanzar(6000)
+      await arranque
+      expect(sesion.estado).toMatchObject({ fase: 'lista', deteniendo: false, segundos: 0 })
+      expect(sim.velocidad).toBe(0)
+    })
+    it('si la cinta no arranca, a los 15 s se puede intentar otra vez', async () => {
+      const { sim, sesion } = await preparar(false)
+      Object.assign(sim, { iniciar: () => undefined })
+      await sesion.empezar()
+      await avanzar(14000)
+      expect(sesion.estado.fase).toBe('cuenta')
+      await avanzar(2000)
+      expect(sesion.estado.fase).toBe('lista')
+    })
+  })
+
+  it('un pulso imposible de la cinta se descarta', async () => {
+    const { sesion } = await preparar(false)
+    const recibir = (sesion as unknown as { recibir: (l: object) => void }).recibir.bind(sesion)
+    recibir({ ...sesion.estado.lectura, pulso: 255 })
+    expect(sesion.estado.pulso).toBeNull()
+    recibir({ ...sesion.estado.lectura, pulso: 120 })
+    expect(sesion.estado.pulso).toBe(120)
+  })
 })

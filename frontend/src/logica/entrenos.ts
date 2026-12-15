@@ -1,5 +1,9 @@
 /* Sesiones de arranque, suaves a propósito. Los planes con respaldo van en contenido/planes. */
+import { LIMITES_PRUDENTES, Limites } from '@cinta'
 import { Entreno, Paso } from '@sesion'
+
+/** Para dibujar un entreno antes de conectar la cinta. */
+export const LIMITES_VISTA: Limites = { ...LIMITES_PRUDENTES, velMax: 25, inclMax: 15, admiteInclinacion: true }
 
 const entreno = (id: string, name: string, steps: Paso[]): Entreno => ({
   schema: 'treadmill-workout/1',

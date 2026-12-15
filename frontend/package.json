@@ -42,12 +42,19 @@
       "!src/test-utils.tsx",
       "!src/theme/**"
     ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 90,
+        "branches": 80
+      }
+    },
     "coverageReporters": [
       "text-summary",
       "lcov",
       "json-summary"
     ],
     "moduleNameMapper": {
+      "\\.woff2$": "<rootDir>/jest.fuente.js",
       "^@componentes/(.*)$": "<rootDir>/src/components/$1",
       "^@componentes$": "<rootDir>/src/components",
       "^@servicios/(.*)$": "<rootDir>/src/services/$1",
@@ -81,12 +88,7 @@
     }
   },
   "dependencies": {
-    "@expo-google-fonts/archivo": "^0.4.2",
-    "@expo-google-fonts/archivo-narrow": "^0.4.2",
     "@react-native-async-storage/async-storage": "^3.0.1",
-    "@react-navigation/native": "^7.1.33",
-    "@react-navigation/native-stack": "^7.14.5",
-    "axios": "^1.21.1",
     "expo": "~55.0.32",
     "expo-font": "~55.0.8",
     "expo-status-bar": "~55.0.6",
@@ -94,10 +96,8 @@
     "react-dom": "19.2.0",
     "react-native": "0.83.10",
     "react-native-safe-area-context": "^5.7.0",
-    "react-native-screens": "^4.24.0",
     "react-native-svg": "^15.15.3",
-    "react-native-web": "^0.21.0",
-    "zod": "^3.25.76"
+    "react-native-web": "^0.21.0"
   },
   "devDependencies": {
     "@testing-library/react-native": "^13.3.3",

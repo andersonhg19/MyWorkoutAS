@@ -12,6 +12,9 @@ export interface OpcionesSimulador {
   /** Ignora los cambios de velocidad que lleguen mientras sea > 0 (cada uno descuenta 1). */
   ordenesSordas?: number
   soloPausaVieja?: boolean
+  /** Velocidad con la que arranca la banda, y cuánto tiempo tira las órdenes mientras llega a ella. */
+  arranque?: number
+  sordaAlArrancarMs?: number
 }
 
 export class SimuladorCinta implements Enlace {
@@ -25,6 +28,7 @@ export class SimuladorCinta implements Enlace {
   distancia = 0
   ordenes: string[] = []
   private restaCuenta = 0
+  private restaSorda = 0
   private oyentes = new Map<string, (b: Uint8Array) => void>()
   private corte: (() => void) | null = null
   private reloj: ReturnType<typeof setInterval>
@@ -71,6 +75,9 @@ export class SimuladorCinta implements Enlace {
     this.cerrar()
     this.corte?.()
   }
+  arrancarDesdeLaMaquina() {
+    this.iniciar()
+  }
   tocarConsola(velocidad: number) {
     this.objetivoV = velocidad
   }
@@ -84,7 +91,8 @@ export class SimuladorCinta implements Enlace {
     if (this.estado === 3) return
     this.estado = 2
     this.restaCuenta = this.op.cuentaMs ?? 3000
-    this.objetivoV = 1
+    this.objetivoV = this.op.arranque ?? 1
+    this.restaSorda = this.op.sordaAlArrancarMs ?? 0
     this.enviar('2ada', [0x04])
   }
   private detener(pausa: boolean) {
@@ -99,7 +107,7 @@ export class SimuladorCinta implements Enlace {
       this.sordas -= 1
       return
     }
-    if (this.estado !== 3) return
+    if (this.estado !== 3 || this.restaSorda > 0) return
     if (v !== undefined) this.objetivoV = v
     if (i !== undefined) this.objetivoI = i
   }
@@ -137,9 +145,10 @@ export class SimuladorCinta implements Enlace {
       this.restaCuenta -= PASO_MS
       if (this.restaCuenta <= 0) {
         this.estado = 3
-        this.velocidad = 1
+        this.velocidad = this.op.sordaAlArrancarMs ? 0.2 : (this.op.arranque ?? 1)
       }
     } else if (this.estado === 3 || this.estado === 4) {
+      this.restaSorda -= PASO_MS
       const dif = this.objetivoV - this.velocidad
       this.velocidad = Number((this.velocidad + Math.sign(dif) * Math.min(Math.abs(dif), 0.3)).toFixed(2))
       this.inclinacion +=

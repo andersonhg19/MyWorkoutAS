@@ -1,239 +1,297 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
-import { ScrollView, View } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 
-import { Cinta, LIMITES_PRUDENTES, hayBluetooth } from '@cinta'
+import { Cinta, hayBluetooth } from '@cinta'
 import { Boton } from '@componentes/Boton'
-import { Silueta, escalonesDe } from '@componentes/Silueta'
+import { Cordillera } from '@componentes/Cordillera'
+import { FilaEntreno } from '@componentes/FilaEntreno'
+import { Aviso, Barra, Pagina, Panel } from '@componentes/Panel'
+import { Stop } from '@componentes/Stop'
 import { Texto } from '@componentes/Texto'
-import type { Ajustes, SesionGuardada } from '@logica/almacen'
+import { useCuenta } from '@contextos/Cuenta'
+import { T, useT } from '@contextos/Idioma'
+import { useDatos } from '@hooks/useDatos'
 import { ENTRENOS } from '@logica/entrenos'
-import { aKm, aReloj } from '@logica/formato'
-import { Entreno, aplanar, duracionDe } from '@sesion'
-import { RADIO, useColores } from '@tema'
+import { aFecha, aHora } from '@logica/formato'
+import { propuestaDe } from '@logica/propuesta'
+import type { MiSemana } from '@servicios/casa'
+import { useColores } from '@tema'
 
-const LIMITES_VISTA = { ...LIMITES_PRUDENTES, velMax: 14, inclMax: 15, admiteInclinacion: true }
-const PROTOCOLOS = { auto: 'Automático', ftms: 'FTMS', fitshow: 'FitShow' } as const
+import type { Comun } from './comun'
 
-interface Props {
-  cinta: Cinta | null
-  conectando: boolean
-  error: string | null
-  ajustes: Ajustes
-  sesiones: SesionGuardada[]
-  diagnostico: string[]
-  alConectar: (prueba: boolean) => void
-  alDesconectar: () => void
-  alElegir: (e: Entreno | null) => void
-  alAjustar: (a: Ajustes) => void
+const ANCHA = 900
+
+const fraseDeRacha = (s: MiSemana, t: T): string => {
+  if (s.pausa) return t('racha.pausa', 'Tu racha está en pausa.')
+  if (s.semana.cumplida) return t('racha.cumplida', 'Semana cumplida. Lo demás es por gusto.')
+  if (s.racha.enRegreso) return t('racha.regreso', 'Cumple esta semana y tu racha sigue.')
+  if (s.racha.ultimoPaso === 'COMODIN') return t('racha.comodin', 'La semana pasada usó un comodín. Tu racha sigue.')
+  if (s.semana.dias === 0) return t('racha.abierta', 'La semana está abierta.')
+  return t('racha.valles', 'Los valles también cuentan.')
 }
 
-const Panel: React.FC<React.PropsWithChildren<{ titulo?: string }>> = ({ titulo, children }) => {
+const LaSemana: React.FC = () => {
   const c = useColores()
+  const t = useT()
+  const { dato: s, deAntes } = useDatos('semana', (api) => api.miSemana())
+  if (!s) return null
+  const hoy = (new Date(`${s.hoy}T12:00:00`).getDay() + 6) % 7
   return (
-    <View style={{ backgroundColor: c.superficie, borderRadius: RADIO.panel, padding: 20, gap: 14 }}>
-      {titulo && (
-        <Texto tam={20} peso="fuerte" role="heading">
-          {titulo}
+    <Panel>
+      <Texto tam={26} peso="fuerte" role="heading">
+        {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
+      </Texto>
+      <Cordillera minutos={s.minutosPorDia} hoy={hoy} />
+      <Texto>{fraseDeRacha(s, t)}</Texto>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <Texto peso="fuerte">
+          {s.racha.semanas === 1
+            ? t('hoy.racha1', 'Racha: 1 semana')
+            : t('hoy.racha', 'Racha: {n} semanas', { n: s.racha.semanas })}
+        </Texto>
+        <Texto color={c.tinta2}>
+          {s.racha.comodines === 1
+            ? t('hoy.comodin1', '1 comodín')
+            : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
+        </Texto>
+      </View>
+      {deAntes && (
+        <Texto tam={14} color={c.tinta2}>
+          {t('comun.actualizado', 'Actualizado a las {hora}', { hora: aHora(deAntes) })}
         </Texto>
       )}
-      {children}
-    </View>
+    </Panel>
   )
 }
 
-interface PropsContador {
-  rotulo: string
-  valor: number
-  unidad: string
-  min: number
-  max: number
-  alCambiar: (v: number) => void
-}
-const Contador: React.FC<PropsContador> = ({ rotulo, valor, unidad, min, max, alCambiar }) => {
-  const boton = (texto: string, accion: string, v: number) => (
-    <Boton
-      texto={texto}
-      etiqueta={`${accion} ${rotulo.toLowerCase()}`}
-      inactivo={v < min || v > max}
-      alTocar={() => alCambiar(v)}
-      alto={48}
-      style={{ width: 48, paddingHorizontal: 0 }}
-    />
-  )
+const Juntos: React.FC = () => {
+  const t = useT()
+  const { dato } = useDatos('casa', (api) => api.semanaCasa())
+  if (!dato?.reto) return null
+  const { meta, avance, logrado } = dato.reto
+  const texto = t('hoy.juntos', 'Juntos: {a} de {m} días', { a: avance, m: meta })
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Texto style={{ flex: 1 }}>{rotulo}</Texto>
-      {boton('−', 'Bajar', valor - 1)}
-      <Texto peso="fuerte" style={{ width: 84, textAlign: 'center' }}>{`${valor} ${unidad}`}</Texto>
-      {boton('+', 'Subir', valor + 1)}
-    </View>
+    <Panel>
+      <Texto peso="fuerte">{logrado ? `${texto}. ${t('hoy.logrado', 'Logrado.')}` : texto}</Texto>
+      <Barra parte={avance / meta} descripcion={texto} />
+    </Panel>
   )
 }
 
-interface PropsFila {
-  entreno: Entreno
-  cinta: Cinta | null
-  ajustes: Ajustes
-  alElegir: () => void
+const useAndando = (cinta: Cinta | null): boolean => {
+  const [andando, setAndando] = useState(false)
+  useEffect(() => {
+    setAndando(!!cinta && cinta.ultima.velocidad > 0)
+    return cinta?.alLeer((l) => setAndando(l.velocidad > 0))
+  }, [cinta])
+  return andando
 }
-const FilaEntreno: React.FC<PropsFila> = ({ entreno, cinta, ajustes, alElegir }) => {
+
+const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
   const c = useColores()
-  const { tramos, recortado } = useMemo(
-    () => aplanar(entreno, cinta?.limites ?? LIMITES_VISTA, ajustes),
-    [entreno, cinta, ajustes],
-  )
-  const escalones = useMemo(() => escalonesDe(tramos), [tramos])
-  const velMax = Math.max(...tramos.map((t) => t.velocidad))
-  const inclMax = Math.max(...tramos.map((t) => t.inclinacion))
-  return (
-    <View style={{ gap: 10, paddingVertical: 6 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-        <Texto tam={18} peso="fuerte" style={{ flexShrink: 1 }}>
-          {entreno.name}
-        </Texto>
-        <Texto color={c.tinta2}>{`${Math.round(duracionDe(tramos) / 60)} min`}</Texto>
-      </View>
-      <Silueta escalones={escalones} total={duracionDe(tramos)} alto={44} descripcion={`Perfil de ${entreno.name}`} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <Texto tam={15} color={c.tinta2} style={{ flexShrink: 1 }}>
-          {`Hasta ${velMax.toFixed(1)} km/h y ${inclMax} %${recortado ? '. Ajustado a tus límites' : ''}`}
-        </Texto>
-        {cinta && <Boton texto="Elegir" etiqueta={`Elegir ${entreno.name}`} alTocar={alElegir} />}
-      </View>
-    </View>
-  )
-}
-
-export const Hoy: React.FC<Props> = (p) => {
-  const c = useColores()
-  const { cinta, ajustes } = p
-  const [tecnico, setTecnico] = useState(false)
-  const cambiar = (x: Partial<Ajustes>) => p.alAjustar({ ...ajustes, ...x })
-  const lim = cinta?.limites
-
-  return (
-    <ScrollView
-      style={{ backgroundColor: c.fondo }}
-      contentContainerStyle={{ padding: 16, gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
-    >
-      <Texto tam={32} peso="fuerte" role="heading">
-        MyWorkoutAS
-      </Texto>
-
-      <Panel titulo={cinta ? `${cinta.nombre} conectada` : undefined}>
-        {cinta ? (
-          <>
-            {!cinta.controlable && (
-              <Texto color={c.aviso}>Esta cinta solo deja leer. Maneja la velocidad desde la máquina.</Texto>
-            )}
-            <Boton texto="Entreno libre" clase="principal" alto={60} alTocar={() => p.alElegir(null)} />
-            <Boton texto="Desconectar" clase="plano" alTocar={p.alDesconectar} />
-          </>
-        ) : (
-          <>
-            <Texto>Enciende la cinta, pon la llave de seguridad y cierra FitShow y StrideFree.</Texto>
-            {hayBluetooth() ? (
-              <Boton
-                texto={p.conectando ? 'Conectando…' : 'Conectar cinta'}
-                clase="principal"
-                alto={60}
-                inactivo={p.conectando}
-                alTocar={() => p.alConectar(false)}
-              />
-            ) : (
-              <Texto color={c.aviso}>
-                Este navegador no puede manejar la cinta. En iPhone, ábrela en Bluefy; en Android, en Chrome.
-              </Texto>
-            )}
-            <Boton texto="Probar sin cinta" clase="plano" inactivo={p.conectando} alTocar={() => p.alConectar(true)} />
-          </>
-        )}
-        {p.error && (
-          <Texto role="alert" color={c.aviso}>
-            {p.error}
-          </Texto>
-        )}
+  const t = useT()
+  const andando = useAndando(e.cinta)
+  const { cinta } = e
+  if (cinta && andando) {
+    /* Alguien la arrancó desde la máquina: el STOP también está aquí. */
+    return (
+      <Panel titulo={t('cinta.andando', 'La banda está andando')}>
+        <Stop alto={88} deteniendo={false} quieta={false} alParar={() => void cinta.parar().catch(() => undefined)} />
+        <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => void e.empezar(null)} />
       </Panel>
-
-      <Panel titulo="Entrenos para empezar">
-        {ENTRENOS.map((e) => (
-          <FilaEntreno key={e.id} entreno={e} cinta={cinta} ajustes={ajustes} alElegir={() => p.alElegir(e)} />
-        ))}
+    )
+  }
+  if (e.cinta) {
+    return (
+      <Panel titulo={t('cinta.conectada', '{nombre} conectada', { nombre: e.cinta.nombre })}>
+        {!e.cinta.controlable && (
+          <Aviso texto={t('cinta.lectura', 'Esta cinta solo deja leer. Maneja la velocidad desde la máquina.')} />
+        )}
+        <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => void e.empezar(null)} />
+        <Boton texto={t('cinta.desconectar', 'Desconectar')} clase="plano" alTocar={e.desconectar} />
       </Panel>
-
-      <Panel titulo="Tus límites">
-        <Contador
-          rotulo="Peso"
-          valor={ajustes.pesoKg}
-          unidad="kg"
-          min={30}
-          max={200}
-          alCambiar={(pesoKg) => cambiar({ pesoKg })}
-        />
-        <Contador
-          rotulo="Velocidad máxima"
-          valor={ajustes.velMax}
-          unidad="km/h"
-          min={2}
-          max={18}
-          alCambiar={(velMax) => cambiar({ velMax })}
-        />
-        <Contador
-          rotulo="Inclinación máxima"
-          valor={ajustes.inclMax}
-          unidad="%"
-          min={0}
-          max={15}
-          alCambiar={(inclMax) => cambiar({ inclMax })}
-        />
+    )
+  }
+  return (
+    <Panel titulo={t('cinta.titulo', 'Tu cinta')}>
+      <Texto>{t('cinta.antes', 'Enciende la cinta, pon la llave de seguridad y cierra FitShow y StrideFree.')}</Texto>
+      {hayBluetooth() ? (
         <Boton
-          texto={ajustes.voz ? 'Voz encendida' : 'Voz apagada'}
-          elegido={ajustes.voz}
-          alTocar={() => cambiar({ voz: !ajustes.voz })}
+          texto={e.conectando ? t('cinta.conectando', 'Conectando…') : t('cinta.conectar', 'Conectar cinta')}
+          inactivo={e.conectando}
+          alTocar={() => void e.conectar(false)}
         />
-      </Panel>
+      ) : (
+        <Texto color={c.aviso}>
+          {t(
+            'cinta.sin_bluetooth',
+            'Este navegador no puede manejar la cinta. En iPhone, ábrela en Bluefy; en Android, en Chrome.',
+          )}
+        </Texto>
+      )}
+      <Boton
+        texto={t('cinta.probar', 'Probar sin cinta')}
+        clase="plano"
+        inactivo={e.conectando}
+        alTocar={() => void e.conectar(true)}
+      />
+    </Panel>
+  )
+}
 
-      <Panel titulo="Últimos recorridos">
-        {p.sesiones.length === 0 && <Texto color={c.tinta2}>Aquí quedarán tus recorridos.</Texto>}
-        {p.sesiones.slice(0, 5).map((s) => (
-          <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-            <Texto style={{ flexShrink: 1 }} numberOfLines={1}>
-              {s.nombre}
-            </Texto>
-            <Texto color={c.tinta2}>{`${aReloj(s.segundos)}, ${aKm(s.distanciaM)} km`}</Texto>
-          </View>
+const Propuesta: React.FC<Comun> = (p) => {
+  const { perfil, guardarPlan } = useCuenta()
+  const { entrenando: e, ajustes, ir } = p
+  const c = useColores()
+  const t = useT()
+  const [descanso, setDescanso] = useState(false)
+  const puede = !e.conectando && (!!e.cinta || hayBluetooth())
+
+  if (!perfil) {
+    return (
+      <Panel titulo={t('hoy.para_empezar', 'Entrenos para empezar')}>
+        {ENTRENOS.map((x) => (
+          <FilaEntreno
+            key={x.id}
+            entreno={x}
+            limites={e.cinta?.limites}
+            topes={ajustes}
+            accion={t('hoy.elegir', 'Elegir')}
+            inactivo={!puede}
+            alTocar={() => void e.empezar(x)}
+          />
         ))}
       </Panel>
-
-      <Boton
-        texto={tecnico ? 'Ocultar detalles técnicos' : 'Detalles técnicos'}
-        clase="plano"
-        alTocar={() => setTecnico(!tecnico)}
-      />
-      {tecnico && (
-        <Panel titulo="Idioma de la cinta">
-          <Texto>Cámbialo solo si no obedece, y vuelve a conectar después.</Texto>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {(['auto', 'ftms', 'fitshow'] as const).map((x) => (
-              <Boton
-                key={x}
-                texto={PROTOCOLOS[x]}
-                elegido={ajustes.protocolo === x}
-                alTocar={() => cambiar({ protocolo: x })}
-              />
-            ))}
-          </View>
-          {cinta && lim && (
-            <Texto tam={15} color={c.tinta2} selectable>
-              {`En uso: ${PROTOCOLOS[cinta.protocolo]}. Límites ${lim.confirmados ? 'informados por la cinta' : 'supuestos'}: ${lim.velMin} a ${lim.velMax} km/h, ${lim.inclMin} a ${lim.inclMax} %.`}
+    )
+  }
+  if (descanso) {
+    return (
+      <Panel titulo={t('hoy.descanso', 'Hoy descansas')}>
+        <Texto>{t('hoy.descanso_texto', 'Descansar es parte del plan. No gasta nada.')}</Texto>
+        <Boton texto={t('hoy.mejor_si', 'Mejor sí entreno')} clase="plano" alTocar={() => setDescanso(false)} />
+      </Panel>
+    )
+  }
+  const x = propuestaDe(perfil, ajustes, e.cinta?.limites, aFecha())
+  if (x.tipo === 'consulta') {
+    return (
+      <Panel titulo={t('hoy.consulta', 'Primero, tu salud')}>
+        <Texto>
+          {t('hoy.consulta_texto', 'Por tus respuestas, conviene consultar antes de seguir un plan: {motivos}.', {
+            motivos: x.motivos.join('; '),
+          })}
+        </Texto>
+        <Boton texto={t('hoy.revisar', 'Revisar mis respuestas')} alTocar={() => ir('perfil/datos')} />
+      </Panel>
+    )
+  }
+  return (
+    <Panel titulo={t('hoy.propongo', 'Hoy te propongo')}>
+      {x.mensaje && <Texto>{x.mensaje}</Texto>}
+      {x.tipo === 'recomendado' && (
+        <>
+          <Texto peso="fuerte">{t('hoy.tu_plan', 'Tu plan: {plan}', { plan: x.plan.nombre })}</Texto>
+          {x.razones.map((r) => (
+            <Texto key={r} color={c.tinta2}>
+              {r}
             </Texto>
-          )}
-          <Texto tam={14} color={c.tinta2} selectable>
-            {p.diagnostico.length ? p.diagnostico.join('\n') : 'Sin avisos'}
-          </Texto>
+          ))}
+          <Boton
+            texto={t('hoy.seguir_plan', 'Seguir este plan')}
+            clase="principal"
+            alto={60}
+            alTocar={() => void guardarPlan(x.nuevo)}
+          />
+        </>
+      )}
+      {x.tipo === 'sesion' && (
+        <>
+          <FilaEntreno
+            entreno={x.sesion}
+            limites={e.cinta?.limites}
+            topes={ajustes}
+            accion={e.conectando ? t('cinta.conectando', 'Conectando…') : t('hoy.empezar', 'Empezar')}
+            destacada
+            alto={64}
+            inactivo={!puede}
+            alTocar={() => void e.empezar(x.sesion)}
+          />
+          {x.sesion.avisos.map((a) => (
+            <Texto key={a} tam={15} color={c.tinta2}>
+              {a}
+            </Texto>
+          ))}
+        </>
+      )}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <Boton texto={t('hoy.otro', 'Elegir otro')} clase="plano" alTocar={() => ir('planes')} />
+        <Boton texto={t('hoy.descanso_boton', 'Hoy descanso')} clase="plano" alTocar={() => setDescanso(true)} />
+      </View>
+    </Panel>
+  )
+}
+
+export const Hoy: React.FC<Comun> = (p) => {
+  const { activa, perfil, enLinea, pendientes, vencida } = useCuenta()
+  const t = useT()
+  const c = useColores()
+  const ancha = useWindowDimensions().width >= ANCHA
+  const semana = (
+    <>
+      {activa && perfil && <LaSemana />}
+      {activa && perfil && <Juntos />}
+      <LaCinta {...p} />
+    </>
+  )
+  const plan = (
+    <>
+      {activa && perfil === null && (
+        <Panel titulo={t('hoy.hola', 'Hola, {nombre}', { nombre: activa.nombre })}>
+          <Texto>{t('hoy.primero', 'Responde unas preguntas y te proponemos un plan a tu medida.')}</Texto>
+          <Boton
+            texto={t('datos.nuevo', 'Cuéntanos de ti')}
+            clase="principal"
+            alto={60}
+            alTocar={() => p.ir('perfil/datos')}
+          />
         </Panel>
       )}
-    </ScrollView>
+      <Propuesta {...p} />
+    </>
+  )
+  return (
+    <Pagina titulo={perfil ? t('menu.hoy', 'Hoy') : 'MyWorkoutAS'} ancho={ancha ? 1160 : 720}>
+      {activa && !enLinea && (
+        <Texto color={c.aviso} role="status">
+          {t('comun.sin_red', 'Sin conexión con la casa. Puedes entrenar y ver lo guardado.')}
+        </Texto>
+      )}
+      {vencida && (
+        <Panel>
+          <Texto>{t('hoy.vencida', 'Tu sesión venció. Entra otra vez para guardar en tu cuenta.')}</Texto>
+          <Boton texto={t('entrar.entrar', 'Entrar')} alTocar={() => p.ir('entrar')} />
+        </Panel>
+      )}
+      {pendientes > 0 && (
+        <Texto tam={15} color={c.tinta2}>
+          {t('hoy.pendientes', 'Entrenos por subir: {n}. Suben solos al volver la conexión.', { n: pendientes })}
+        </Texto>
+      )}
+      <Aviso texto={p.entrenando.error} />
+      {ancha ? (
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1, gap: 16 }}>{semana}</View>
+          <View style={{ flex: 1, gap: 16 }}>{plan}</View>
+        </View>
+      ) : (
+        <>
+          {activa && perfil && <LaSemana />}
+          {plan}
+          {activa && perfil && <Juntos />}
+          <LaCinta {...p} />
+        </>
+      )}
+    </Pagina>
   )
 }

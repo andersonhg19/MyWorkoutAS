@@ -52,3 +52,27 @@ export const pitar = (agudo = false) => {
     /* sin audio */
   }
 }
+
+export const copiar = async (texto: string): Promise<boolean> => {
+  try {
+    await navigator.clipboard.writeText(texto)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** null si la persona cierra el selector sin elegir. */
+export const elegirArchivo = (acepta: string): Promise<{ nombre: string; texto: string } | null> =>
+  new Promise((resolve, reject) => {
+    const campo = document.createElement('input')
+    campo.type = 'file'
+    campo.accept = acepta
+    campo.oncancel = () => resolve(null)
+    campo.onchange = () => {
+      const archivo = campo.files?.[0]
+      if (!archivo) return resolve(null)
+      archivo.text().then((texto) => resolve({ nombre: archivo.name, texto }), reject)
+    }
+    campo.click()
+  })

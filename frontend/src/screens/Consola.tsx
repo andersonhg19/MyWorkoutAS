@@ -132,7 +132,7 @@ export const Consola: React.FC<Props> = (p) => {
         <Texto tam={ancha ? 22 : 16} peso="fuerte" numberOfLines={1} style={{ flexShrink: 1 }}>
           {baja && tramo ? `${NOMBRES[tramo.intencion]}, cambia en ${cambio}` : p.nombre}
         </Texto>
-        <Texto tam={ancha ? 20 : 15} color={c.recuperar} role="status">
+        <Texto tam={ancha ? 20 : 15} color={c.recuperar} role="status" style={{ flexShrink: 0 }}>
           ● Conectada
         </Texto>
       </View>
@@ -286,7 +286,7 @@ export const Consola: React.FC<Props> = (p) => {
           />
         </View>
       )}
-      {e.fase === 'lista' && <Boton texto="Volver" clase="plano" alTocar={p.alTerminar} />}
+      {e.fase === 'lista' && quieta && <Boton texto="Volver" clase="plano" alTocar={p.alTerminar} />}
       <Stop
         alto={ancha ? 112 : 88}
         deteniendo={e.deteniendo}

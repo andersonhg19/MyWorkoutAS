@@ -1,0 +1,261 @@
+import React, { useState } from 'react'
+
+import { View } from 'react-native'
+
+import { Boton } from '@componentes/Boton'
+import { Aviso, Campo, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Texto } from '@componentes/Texto'
+import { useCuenta } from '@contextos/Cuenta'
+import { useT } from '@contextos/Idioma'
+import { aFecha } from '@logica/formato'
+import { alVolver } from '@logica/miPlan'
+import type { Perfil } from '@servicios/casa'
+import { useColores } from '@tema'
+
+import { CRIBADO, RespuestasCribado, evaluarCribado } from '../planes'
+
+const NUEVO: Omit<Perfil, 'nombre'> = {
+  nacimiento: 1990,
+  sexo: 'X',
+  pesoKg: 70,
+  alturaCm: 168,
+  velMax: 8,
+  inclMax: 8,
+  diasSemana: 3,
+  enTabla: true,
+  entreno: { nivel: 'poco', objetivo: 'habito', minutos: 30, corre: false, cribado: {} },
+}
+
+const numero = (texto: string) => Number(texto.replace(',', '.'))
+
+export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
+  const { perfil, activa, api, ponerPerfil } = useCuenta()
+  const c = useColores()
+  const t = useT()
+  const [p, setP] = useState<Perfil>(() => perfil ?? { ...NUEVO, nombre: activa?.nombre ?? '' })
+  const [textos, setTextos] = useState({
+    nacimiento: perfil ? String(perfil.nacimiento) : '',
+    peso: perfil ? String(perfil.pesoKg) : '',
+    altura: perfil ? String(perfil.alturaCm) : '',
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const poner = (x: Partial<Perfil>) => setP((a) => ({ ...a, ...x }))
+  const ponerEntreno = (x: Partial<Perfil['entreno']>) => setP((a) => ({ ...a, entreno: { ...a.entreno, ...x } }))
+  const { cribado } = p.entreno
+  const responder = (x: RespuestasCribado) => ponerEntreno({ cribado: { ...cribado, ...x } })
+  const contestadas = CRIBADO.every((q) => cribado[q.id] !== undefined)
+  const resultado = contestadas ? evaluarCribado(cribado) : null
+  const pideVistoBueno = CRIBADO.some((q) => q.efecto === 'ambar' && cribado[q.id])
+
+  const guardar = async () => {
+    if (!api) return
+    setError(null)
+    const datos = {
+      ...p,
+      nacimiento: numero(textos.nacimiento),
+      pesoKg: numero(textos.peso),
+      alturaCm: numero(textos.altura),
+    }
+    if (![datos.nacimiento, datos.pesoKg, datos.alturaCm].every((n) => n > 0)) {
+      setError(t('datos.faltan', 'Faltan el año de nacimiento, el peso o la altura.'))
+      return
+    }
+    setGuardando(true)
+    try {
+      const { plan, casa, ...enviar } = datos
+      const guardado = await api.guardarPerfil(enviar)
+      /* Respondió otra vez las preguntas: se quita el freno que las pedía. */
+      const vigente = plan && alVolver(plan, aFecha())
+      if (vigente?.revisarSalud) ponerPerfil(await api.guardarPlan({ ...vigente, revisarSalud: false }))
+      else ponerPerfil({ ...guardado, casa: guardado.casa ?? casa })
+      alTerminar()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Algo falló')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  const dias = ([2, 3, 4, 5] as const).map((n) => [n, String(n)] as const)
+  const minutos = [10, 15, 20, 30, 45, 60].map((n) => [n, `${n} min`] as const)
+  const siNo = [
+    [true, t('comun.si', 'Sí')],
+    [false, t('comun.no', 'No')],
+  ] as const
+  return (
+    <Pagina
+      titulo={perfil ? t('datos.titulo', 'Mis datos y mi meta') : t('datos.nuevo', 'Cuéntanos de ti')}
+      alVolver={{ texto: t('comun.volver', 'Volver'), ir: alTerminar }}
+    >
+      <Panel titulo={t('datos.tu', 'Tú')}>
+        <Campo
+          rotulo={t('datos.nombre', 'Nombre')}
+          value={p.nombre}
+          onChangeText={(nombre) => poner({ nombre })}
+          maxLength={60}
+        />
+        <Campo
+          rotulo={t('datos.nacimiento', 'Año de nacimiento')}
+          value={textos.nacimiento}
+          onChangeText={(nacimiento) => setTextos({ ...textos, nacimiento })}
+          inputMode="numeric"
+          maxLength={4}
+        />
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Campo
+              rotulo={t('datos.peso', 'Peso (kg)')}
+              value={textos.peso}
+              onChangeText={(peso) => setTextos({ ...textos, peso })}
+              inputMode="decimal"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Campo
+              rotulo={t('datos.altura', 'Altura (cm)')}
+              value={textos.altura}
+              onChangeText={(altura) => setTextos({ ...textos, altura })}
+              inputMode="numeric"
+            />
+          </View>
+        </View>
+        <Opciones
+          rotulo={t('datos.sexo', 'Sexo')}
+          valor={p.sexo}
+          opciones={[
+            ['F', t('datos.f', 'Femenino')],
+            ['M', t('datos.m', 'Masculino')],
+            ['X', t('datos.x', 'Prefiero no decirlo')],
+          ]}
+          alElegir={(sexo) => poner({ sexo })}
+        />
+        <Texto tam={15} color={c.tinta2}>
+          {t('datos.privado', 'Solo lo ves tú. Sirve para calcular energía y elegir el plan.')}
+        </Texto>
+      </Panel>
+
+      <Panel titulo={t('datos.meta', 'Tu meta')}>
+        <Opciones
+          rotulo={t('datos.nivel', '¿Cuánto te mueves hoy?')}
+          valor={p.entreno.nivel}
+          opciones={[
+            ['nada', t('nivel.nada', 'Casi nada')],
+            ['poco', t('nivel.poco', 'Un poco')],
+            ['regular', t('nivel.regular', 'Cada semana')],
+            ['activo', t('nivel.activo', 'Bastante')],
+          ]}
+          alElegir={(nivel) => ponerEntreno({ nivel })}
+        />
+        <Opciones
+          rotulo={t('datos.objetivo', '¿Qué buscas?')}
+          valor={p.entreno.objetivo}
+          opciones={[
+            ['habito', t('objetivo.habito', 'Crear el hábito')],
+            ['peso', t('objetivo.peso', 'Cuidar el peso')],
+            ['resistencia', t('objetivo.resistencia', 'Aguantar más')],
+            ['cinco_k', t('objetivo.cinco_k', 'Correr 5 km')],
+            ['vo2', t('objetivo.vo2', 'Mejorar mi capacidad')],
+            ['mantener', t('objetivo.mantener', 'Mantenerme')],
+          ]}
+          alElegir={(objetivo) => ponerEntreno({ objetivo })}
+        />
+        <Opciones
+          rotulo={t('datos.dias', 'Días por semana')}
+          valor={p.diasSemana}
+          opciones={dias}
+          alElegir={(diasSemana) => poner({ diasSemana })}
+        />
+        <Opciones
+          rotulo={t('datos.minutos', 'Tiempo por sesión')}
+          valor={p.entreno.minutos}
+          opciones={minutos}
+          alElegir={(x) => ponerEntreno({ minutos: x })}
+        />
+        <Opciones
+          rotulo={t('datos.correr', '¿Quieres tramos corriendo?')}
+          valor={p.entreno.corre}
+          opciones={siNo}
+          alElegir={(corre) => ponerEntreno({ corre })}
+        />
+        {perfil && (
+          <Texto tam={15} color={c.tinta2}>
+            {t('datos.lunes', 'Los días nuevos cuentan desde el próximo lunes.')}
+          </Texto>
+        )}
+      </Panel>
+
+      <Panel titulo={t('datos.limites', 'Tus límites en la cinta')}>
+        <Contador
+          rotulo={t('datos.velmax', 'Velocidad máxima')}
+          valor={p.velMax}
+          unidad="km/h"
+          min={2}
+          max={18}
+          alCambiar={(velMax) => poner({ velMax })}
+        />
+        <Contador
+          rotulo={t('datos.inclmax', 'Inclinación máxima')}
+          valor={p.inclMax}
+          unidad="%"
+          min={0}
+          max={15}
+          alCambiar={(inclMax) => poner({ inclMax })}
+        />
+      </Panel>
+
+      <Panel titulo={t('datos.salud', 'Antes de empezar')}>
+        <Texto tam={15} color={c.tinta2}>
+          {t('datos.salud_nota', 'No es un diagnóstico: ayuda a decidir si conviene consultar primero.')}
+        </Texto>
+        {CRIBADO.map((q) => (
+          <View key={q.id} style={{ gap: 8 }}>
+            <Texto>{q.texto}</Texto>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {siNo.map(([v, texto]) => (
+                <Boton
+                  key={texto}
+                  texto={texto}
+                  etiqueta={`${texto}: ${q.texto}`}
+                  elegido={cribado[q.id] === v}
+                  alto={48}
+                  style={{ minWidth: 88 }}
+                  alTocar={() => responder({ [q.id]: v })}
+                />
+              ))}
+            </View>
+          </View>
+        ))}
+        {pideVistoBueno && (
+          <Opciones
+            rotulo={t('datos.visto', '¿Un profesional de la salud te autorizó a hacer ejercicio?')}
+            valor={cribado.vistoBueno ?? false}
+            opciones={siNo}
+            alElegir={(vistoBueno) => responder({ vistoBueno })}
+          />
+        )}
+        {resultado?.resultado === 'consulta' && (
+          <Aviso
+            texto={t('datos.consulta', 'Consulta antes de empezar un plan: {motivos}.', {
+              motivos: resultado.motivos.join('; '),
+            })}
+          />
+        )}
+      </Panel>
+
+      <Aviso texto={error} />
+      <Boton
+        texto={guardando ? t('comun.guardando', 'Guardando…') : t('comun.guardar', 'Guardar')}
+        clase="principal"
+        alto={60}
+        inactivo={guardando || !contestadas || !p.nombre.trim()}
+        alTocar={() => void guardar()}
+      />
+      {!contestadas && (
+        <Texto tam={15} color={c.tinta2}>
+          {t('datos.contesta', 'Responde todas las preguntas de salud para guardar.')}
+        </Texto>
+      )}
+    </Pagina>
+  )
+}

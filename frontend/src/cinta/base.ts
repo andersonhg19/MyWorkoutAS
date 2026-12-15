@@ -4,6 +4,8 @@ const INSISTENCIAS_PARAR = 6
 const CADA_PARAR_MS = 500
 const CADA_OBJETIVO_MS = 2500
 const REINTENTOS_OBJETIVO = 2
+/** Una cinta recién arrancada anda a su mínimo, o muy cerca. */
+const MARGEN_ARRANQUE = 0.3
 
 export const redondearA = (valor: number, paso: number, min: number, max: number): number => {
   const acotado = Math.min(max, Math.max(min, valor))
@@ -137,7 +139,7 @@ export abstract class CintaBase implements Cinta {
     if (l.estado === 'corriendo' && this.pendiente && !this.parando) {
       const p = this.pendiente
       this.pendiente = null
-      this.aplicar(p).catch((e) => this.anotar(`Objetivo falló: ${String(e)}`))
+      this.aplicar(p, true).catch((e) => this.anotar(`Objetivo falló: ${String(e)}`))
     }
   }
 
@@ -157,12 +159,22 @@ export abstract class CintaBase implements Cinta {
     return v
   }
 
-  private async aplicar(o: Objetivo) {
+  /** `recienArrancada`: la banda pasa sola de 0 a su mínimo (0,8 en la Centurfit) y en ese rato puede tirar la orden.
+      Ese movimiento no es obedecer: si se queda quieta en el mínimo, se repite. */
+  private async aplicar(o: Objetivo, recienArrancada = false) {
     this.soltarObjetivo()
     const antes = { v: this.ultima.velocidad, i: this.ultima.inclinacion }
     let intentos = 0
+    let anterior = antes.v
     this.relojObjetivo = setInterval(() => {
       const u = this.ultima
+      const estable = u.velocidad === anterior
+      anterior = u.velocidad
+      const enMinimo = u.velocidad > 0 && u.velocidad <= this.limites.velMin + MARGEN_ARRANQUE
+      if (recienArrancada && enMinimo && u.velocidad !== antes.v && o.velocidad !== u.velocidad) {
+        antes.v = u.velocidad
+        if (!estable) return
+      }
       /* Solo se repite si la cinta NO reaccionó en nada. Si se movió, o alguien tocó la consola, manda la cinta. */
       const sorda =
         u.estado === 'corriendo' &&

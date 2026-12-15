@@ -1,0 +1,529 @@
+/* Recorrido con un servidor de mentira que habla el mismo contrato (ResultDTO) que el de verdad. */
+import React from 'react'
+
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
+
+import App from '../../App'
+import { CRIBADO } from '../planes'
+
+jest.mock('expo-font', () => ({ useFonts: () => [true, null] }))
+
+/* El simulador puesto en el lugar de la cinta de Bluetooth: para la app es una cinta de verdad. */
+let cintaCerca = false
+let mockSimulada: { arrancarDesdeLaMaquina: () => void } | null = null
+const mockAbrir = jest.fn(() => (cintaCerca ? Promise.resolve() : Promise.reject(new Error('Bluetooth apagado'))))
+jest.mock('@cinta/enlaceWeb', () => ({
+  hayBluetooth: () => true,
+  elegirCinta: async () => ({}),
+  abrirEnlace: async () => {
+    await mockAbrir()
+    const { SimuladorCinta } = jest.requireActual<typeof import('../cinta/simulador')>('../cinta/simulador')
+    const s = new SimuladorCinta()
+    mockSimulada = s
+    return s
+  },
+}))
+
+const navegador = { addEventListener: jest.fn(), removeEventListener: jest.fn() }
+Object.assign(globalThis, { document: { ...navegador, visibilityState: 'visible' } })
+Object.assign(window, navegador)
+
+const memoria = new Map<string, string>()
+interface Llamada {
+  ruta: string
+  cuerpo: Record<string, unknown>
+  token: string | null
+}
+let llamadas: Llamada[] = []
+let conRed = true
+type Respuesta = unknown | ((c: Record<string, unknown>) => unknown)
+let servidor: Record<string, Respuesta> = {}
+class Fallo {
+  constructor(
+    readonly codigo: number,
+    readonly http = 200,
+  ) {}
+}
+
+const SEMANA = {
+  hoy: '2026-03-04',
+  semana: { lunes: '2026-03-02', meta: 3, metaMinutos: 60, dias: 2, minutos: 45, puntos: 69, cumplida: false },
+  minutosPorDia: [20, 25, 0, 0, 0, 0, 0],
+  racha: { semanas: 8, mejor: 14, cumplidas: 21, comodines: 1, enRegreso: false, ultimoPaso: 'SUMA' },
+  pausa: null,
+  ultimas: [],
+}
+const CASA = {
+  nombre: 'La casa',
+  codigo: 'ABCD2345',
+  lunes: '2026-03-02',
+  reto: { meta: 5, avance: 5, logrado: true },
+  tabla: [
+    { nombre: 'Ana', yo: true, estado: 'ACTIVA', lugar: 1, puntos: 100, dias: 3, meta: 3 },
+    { nombre: 'Beto', yo: false, estado: 'EN_PAUSA', lugar: null, puntos: null, dias: 0, meta: 3 },
+  ],
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+  memoria.clear()
+  llamadas = []
+  conRed = true
+  jest.mocked(AsyncStorage.getItem).mockImplementation(async (k) => memoria.get(k) ?? null)
+  jest.mocked(AsyncStorage.setItem).mockImplementation(async (k, v) => void memoria.set(k, v))
+  let perfil: Record<string, unknown> | null = null
+  const cuenta = { token: 't1', userId: 1, name: 'Ana', alias: 'ana', roles: ['USER', 'ADMIN'] }
+  servidor = {
+    '/auth/login': (c: Record<string, unknown>) => (c.password === 'buena' ? cuenta : new Fallo(101)),
+    '/auth/renovar': { ...cuenta, token: 't2' },
+    '/language/labels/es': {},
+    '/language/labels/en': { 'menu.hoy': 'Today' },
+    '/perfil/mio': () => perfil,
+    '/perfil/save': (c: Record<string, unknown>) => (perfil = { ...perfil, ...c }),
+    '/perfil/plan': (c: Record<string, unknown>) => (perfil = { ...perfil, plan: Object.keys(c).length ? c : null }),
+    '/semana/mia': SEMANA,
+    '/semana/casa': null,
+    '/casa/save': () => ((servidor['/semana/casa'] = CASA), CASA),
+    '/casa/codigo': { ...CASA, codigo: 'NUEVO234' },
+    '/casa/salir': () => ((servidor['/semana/casa'] = null), true),
+    '/pausa/save': () => (
+      (servidor['/semana/mia'] = { ...SEMANA, pausa: { desde: '2026-03-04', hasta: '2026-03-11' } }),
+      {}
+    ),
+    '/pausa/terminar': () => ((servidor['/semana/mia'] = SEMANA), true),
+    '/sesion/save': (c: Record<string, unknown>) => c,
+    '/sesion/all': (c: Record<string, unknown>) => ({
+      content: [{ id: `s${String(c.page)}`, dia: '2026-03-02', nombre: 'Cuesta', segundos: 1800, distanciaM: 2400 }],
+      page: c.page,
+      totalPages: 2,
+      totalElements: 2,
+    }),
+    '/sesion/get/s0': {
+      id: 's0',
+      dia: '2026-03-02',
+      nombre: 'Cuesta',
+      segundos: 1800,
+      distanciaM: 2400,
+      desnivelM: 12,
+      pulsoMedio: 118,
+      muestras: [
+        { s: 5, v: 4, i: 1, p: null },
+        { s: 10, v: 5, i: 2, p: null },
+      ],
+    },
+    '/sesion/delete/s0': true,
+    '/reloj/estado': { vinculado: false, tema: null, enlace: null, atajoUrl: 'https://atajo', ultimoArranque: null },
+    '/reloj/vincular': () => {
+      const r = {
+        vinculado: true,
+        tema: 'mwas-x',
+        enlace: 'https://mio',
+        atajoUrl: 'https://atajo',
+        ultimoArranque: null,
+      }
+      servidor['/reloj/estado'] = { ...r, enlace: null }
+      return r
+    },
+    '/reloj/desvincular': () => ((servidor['/reloj/estado'] = { vinculado: false }), true),
+    '/reloj/empezar': true,
+    '/recordatorio/mio': null,
+    '/recordatorio/save': (c: Record<string, unknown>) => c,
+    '/admin/users/all': {
+      list: [
+        { id: 1, name: 'Ana', alias: 'ana', active: true },
+        { id: 2, name: 'Beto', alias: 'beto', active: true },
+      ],
+    },
+    '/admin/users/save': {},
+    '/admin/users/2/deactivate': {},
+    '/admin/language/save': {},
+  }
+  globalThis.fetch = jest.fn(async (url: string, op: { body: string; headers: Record<string, string> }) => {
+    if (!conRed) throw new TypeError('sin red')
+    const ruta = url.split('/myworkoutas/v1')[1]
+    const cuerpo = JSON.parse(op.body) as Record<string, unknown>
+    llamadas.push({ ruta, cuerpo, token: op.headers.Authorization ?? null })
+    const guion = ruta.startsWith('/sesion/sensacion/') ? {} : servidor[ruta]
+    if (guion === undefined) throw new Error(`Falta ${ruta}`)
+    const r = typeof guion === 'function' ? (guion as (c: unknown) => unknown)(cuerpo) : guion
+    const fallo = r instanceof Fallo ? r : null
+    return {
+      status: fallo?.http ?? 200,
+      json: async () =>
+        fallo
+          ? { correct: false, message: `Error ${fallo.codigo}`, errorCode: fallo.codigo, object: null }
+          : { correct: true, message: 'OK', errorCode: 0, object: r },
+    }
+  }) as unknown as typeof fetch
+})
+afterEach(() => {
+  cleanup()
+  jest.useRealTimers()
+})
+
+const avanzar = (ms = 100) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)))
+const tocar = async (nombre: string | RegExp) => {
+  fireEvent.press(screen.getAllByRole('button', { name: nombre })[0])
+  await avanzar()
+}
+const pestana = async (nombre: string) => {
+  fireEvent.press(screen.getByRole('tab', { name: nombre }))
+  await avanzar()
+}
+const escribir = (rotulo: string | RegExp, texto: string) => fireEvent.changeText(screen.getByLabelText(rotulo), texto)
+const de = (ruta: string) => llamadas.filter((l) => l.ruta === ruta)
+
+const entrar = async () => {
+  render(<App />)
+  await avanzar()
+  escribir('Usuario', 'ana')
+  escribir('Clave', 'buena')
+  await tocar('Entrar')
+}
+const conPerfil = async () => {
+  await entrar()
+  await tocar('Cuéntanos de ti')
+  escribir('Año de nacimiento', '1990')
+  escribir('Peso (kg)', '70,5')
+  escribir('Altura (cm)', '170')
+  for (const q of CRIBADO) await tocar(`${q.efecto === 'base' ? 'Sí' : 'No'}: ${q.texto}`)
+  await tocar('Guardar')
+}
+
+it('con la clave mala lo dice; con la buena entra y pide los datos', async () => {
+  render(<App />)
+  await avanzar()
+  escribir('Usuario', 'ana')
+  escribir('Clave', 'mala')
+  await tocar('Entrar')
+  expect(screen.getByText('Error 101')).toBeTruthy()
+  escribir('Clave', 'buena')
+  await tocar('Entrar')
+  expect(screen.getByText('Hola, Ana')).toBeTruthy()
+  expect(de('/perfil/mio')[0].token).toBe('Bearer t2')
+})
+
+it('llena sus datos, recibe un plan, entrena la sesión y queda en el servidor y en el plan', async () => {
+  await conPerfil()
+  expect(de('/perfil/save')[0].cuerpo).toMatchObject({ nacimiento: 1990, pesoKg: 70.5, alturaCm: 170 })
+  expect(screen.getByText('Llevas 2 de 3 días')).toBeTruthy()
+  expect(screen.getByText('Racha: 8 semanas')).toBeTruthy()
+  await tocar('Seguir este plan')
+  expect(de('/perfil/plan')[0].cuerpo).toMatchObject({ id: 'P1', semana: 1 })
+
+  await tocar('Empezar')
+  expect(screen.getByText('Bluetooth apagado')).toBeTruthy()
+  cintaCerca = true
+  await tocar('Empezar')
+  await avanzar(1000)
+  await tocar('Empezar')
+  await avanzar(15 * 60_000)
+  expect(de('/reloj/empezar').map((l) => l.cuerpo)).toEqual([{ tipo: 'caminar' }])
+  fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
+  await avanzar(6000)
+  await tocar('Terminar')
+  await avanzar(500)
+  expect(screen.getByText('Guardado')).toBeTruthy()
+  const [{ cuerpo: subida }] = de('/sesion/save')
+  expect(subida).toMatchObject({ manual: false, nombre: expect.stringMatching(/semana 1, sesión 1/) })
+  expect(subida.segundos).toBeGreaterThan(800)
+  expect(de('/perfil/plan')[1].cuerpo).toMatchObject({ semana: 1, hechas: [{ sesion: 1, dolor: 0 }] })
+
+  await tocar('¿Cómo te sentó?: Dolor')
+  expect(de(`/sesion/sensacion/${String(subida.id)}`)[0].cuerpo).toEqual({ sensacion: 'dolor' })
+  expect(de('/perfil/plan')[2].cuerpo).toMatchObject({ hechas: [{ sesion: 1, dolor: 5 }] })
+  await tocar('Listo')
+  expect(screen.getByText(/semana 1, sesión 2/)).toBeTruthy()
+})
+
+it('la cinta de prueba no sube, no cuenta y no despierta al reloj', async () => {
+  await conPerfil()
+  await tocar('Probar sin cinta')
+  await avanzar(1000)
+  await tocar('Entreno libre')
+  await tocar('Empezar')
+  await avanzar(20000)
+  fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
+  await avanzar(6000)
+  await tocar('Terminar')
+  await avanzar(500)
+  expect(screen.getByText('Guardado en este dispositivo')).toBeTruthy()
+  expect([...de('/sesion/save'), ...de('/reloj/empezar')]).toEqual([])
+})
+
+it('sin conexión entrena igual y lo apuntado sube solo al volver', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar('Historial')
+  expect(screen.getByText(/Cuesta/)).toBeTruthy()
+  conRed = false
+  await tocar('Apuntar a mano')
+  await tocar('¿Cuándo?: Ayer')
+  await tocar('Subir tiempo')
+  await tocar('Guardar')
+  await avanzar(500)
+  expect(screen.getByText('Solo en este dispositivo')).toBeTruthy()
+  expect(de('/sesion/save')).toHaveLength(0)
+  await pestana('Hoy')
+  expect(screen.getByText(/Sin conexión con la casa/)).toBeTruthy()
+  conRed = true
+  await avanzar(61000)
+  expect(de('/sesion/save')[0].cuerpo).toMatchObject({ manual: true, segundos: 2100 })
+  expect(screen.queryByText(/Sin conexión con la casa/)).toBeNull()
+  const subida = llamadas.findIndex((l) => l.ruta === '/sesion/save')
+  expect(llamadas.slice(subida).some((l) => l.ruta === '/semana/mia')).toBe(true)
+})
+
+it('historial: ver más, abrir y borrar con confirmación', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar('Historial')
+  await tocar('Ver más')
+  expect(de('/sesion/all').map((l) => l.cuerpo.page)).toEqual([0, 1])
+  await tocar(/^2 .*Cuesta/)
+  expect(screen.getByLabelText('Pulso medio: 118')).toBeTruthy()
+  await tocar('Borrar este entreno')
+  expect(de('/sesion/delete/s0')).toHaveLength(0)
+  await tocar('Sí, borrarlo')
+  expect(de('/sesion/delete/s0')).toHaveLength(1)
+})
+
+it('amigos: crea el grupo, ve la tabla, invita, cambia el código y sale', async () => {
+  await conPerfil()
+  await pestana('Amigos')
+  expect(screen.getByText(/Entrenar en compañía es opcional/)).toBeTruthy()
+  escribir('Nombre del grupo', 'La casa')
+  await tocar('Crear')
+  await avanzar()
+  expect(screen.getByText('Juntos: 5 de 5 días. Logrado.')).toBeTruthy()
+  expect(screen.getByText('En pausa')).toBeTruthy()
+  await tocar('¿Cómo se cuentan los puntos?')
+  expect(screen.getByText(/contra su propia meta/)).toBeTruthy()
+  await tocar('Invitar')
+  expect(screen.getByText('ABCD2345')).toBeTruthy()
+  await tocar('Cambiar el código')
+  expect(screen.getByText('NUEVO234')).toBeTruthy()
+  await tocar('Salir del grupo')
+  await avanzar()
+  expect(screen.getByText('Tengo un código')).toBeTruthy()
+})
+
+it('planes: filtra, abre, cambia de semana, lo sigue y lo deja', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  await tocar('Correr')
+  expect(screen.queryByText('Crear el hábito')).toBeNull()
+  await tocar('Caminar')
+  await tocar(/^Crear el hábito/)
+  await tocar('Semana: 3')
+  await tocar('Seguir este plan')
+  expect(de('/perfil/plan')).toHaveLength(1)
+  await pestana('Planes')
+  await tocar(/^Crear el hábito: Semana 1/)
+  await tocar('Dejar este plan')
+  expect(de('/perfil/plan')[1].cuerpo).toEqual({})
+})
+
+it('importa un entreno de otra app, lo lista y lo quita', async () => {
+  const campo: Record<string, unknown> = {
+    click() {
+      ;(this.onchange as () => void)()
+    },
+    files: [
+      { name: 'mi_cuesta.xml', text: async () => '<rows><row duration="600" speed="5" inclination="4"/></rows>' },
+    ],
+  }
+  Object.assign(document, { createElement: () => campo })
+  await conPerfil()
+  await pestana('Planes')
+  await tocar('Importar de Zwift o QZ')
+  expect(screen.getByText('mi cuesta')).toBeTruthy()
+  campo.files = [{ name: 'foto.xml', text: async () => '<otro/>' }]
+  await tocar('Importar de Zwift o QZ')
+  expect(screen.getByText(/No reconocemos ese archivo/)).toBeTruthy()
+  campo.files = []
+  await tocar('Importar de Zwift o QZ')
+  await tocar('Quitar mi cuesta')
+  expect(screen.queryByText('mi cuesta')).toBeNull()
+})
+
+it('perfil: pausa, recordatorio, límites, idioma y cambio de persona', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar('Pausar mi racha')
+  await tocar(/Lesión/)
+  await tocar('Pausar')
+  expect(de('/pausa/save')[0].cuerpo).toMatchObject({ motivo: 'lesion' })
+  await avanzar()
+  await tocar('Terminar la pausa')
+  await avanzar()
+  expect(screen.getByRole('button', { name: 'Pausar' })).toBeTruthy()
+  await tocar(/‹ Perfil/)
+
+  await tocar('Recordatorio')
+  await tocar('Días: M')
+  await tocar('Subir hora')
+  await tocar('Guardar')
+  expect(de('/recordatorio/save')[0].cuerpo).toMatchObject({ dias: [1, 2, 3, 5], hora: '20:30' })
+  await tocar(/‹ Perfil/)
+
+  await tocar(/^Cinta y límites/)
+  await tocar('Subir velocidad máxima')
+  expect(de('/perfil/save')[1].cuerpo).toMatchObject({ velMax: 9 })
+  await tocar('FitShow')
+  await tocar(/‹ Perfil/)
+  await tocar('Idioma: English')
+  expect(screen.getByRole('tab', { name: 'Today' })).toBeTruthy()
+  await tocar('Cambiar de persona')
+  expect(screen.getByText('¿Quién entrena?')).toBeTruthy()
+  await tocar('Ana')
+  await pestana('Perfil')
+  await tocar('Cerrar sesión')
+  expect(screen.getByLabelText('Usuario')).toBeTruthy()
+})
+
+it('reloj: vincula, comprueba solo y distingue si contestó', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar('Mi reloj y mis avisos')
+  await tocar('Vincular mi reloj')
+  expect(screen.getByText('https://mio')).toBeTruthy()
+  await tocar('Probar ahora')
+  await avanzar(61000)
+  expect(screen.getByText(/el reloj no contestó/)).toBeTruthy()
+  await tocar('Probar ahora')
+  servidor['/reloj/estado'] = {
+    vinculado: true,
+    tema: 'mwas-x',
+    atajoUrl: 'https://atajo',
+    ultimoArranque: '2026-03-04T10:00:00Z',
+  }
+  await avanzar(4000)
+  expect(screen.getByText(/tu reloj contestó/)).toBeTruthy()
+  servidor['/reloj/empezar'] = false
+  await tocar('Probar ahora')
+  expect(screen.getByText(/El aviso no salió/)).toBeTruthy()
+  await tocar('Desvincular')
+  expect(screen.getByText('Vincular mi reloj')).toBeTruthy()
+})
+
+it('administra cuentas y textos', async () => {
+  await entrar()
+  await pestana('Perfil')
+  await tocar('Administrar')
+  await tocar(/^Beto/)
+  expect(de('/admin/users/2/deactivate')).toHaveLength(1)
+  escribir('Nombre', 'Cami')
+  escribir('Usuario', 'Cami')
+  escribir(/^Clave \(10/, 'clave-larga-1')
+  await tocar('Crear cuenta')
+  expect(de('/admin/users/save')[0].cuerpo).toMatchObject({ alias: 'cami', email: 'cami@myworkoutas.local' })
+  escribir('Clave del texto', 'menu.hoy')
+  escribir('Texto', 'Now')
+  await tocar('Guardar texto')
+  expect(de('/admin/language/save')[0].cuerpo).toEqual({ clave: 'menu.hoy', idioma: 'en', texto: 'Now' })
+})
+
+it('si la sesión vence pide solo la clave, y deja entrenar sin ella', async () => {
+  await conPerfil()
+  servidor['/semana/mia'] = new Fallo(401, 401)
+  await pestana('Planes')
+  await pestana('Hoy')
+  expect(screen.getByLabelText('Usuario').props.value).toBe('ana')
+  await tocar('Entrenar sin cuenta')
+  expect(screen.getByRole('tab', { name: 'Hoy' })).toBeTruthy()
+})
+
+const correrReal = async () => {
+  cintaCerca = true
+  await tocar('Conectar cinta')
+  await avanzar(1000)
+  await tocar('Entreno libre')
+  await tocar('Empezar')
+}
+
+it('si la página se cierra a mitad del entreno, al volver queda en el historial y sube una vez', async () => {
+  await conPerfil()
+  await correrReal()
+  await avanzar(5 * 60_000)
+  screen.unmount()
+  await avanzar()
+  render(<App />)
+  await avanzar(1000)
+  expect(de('/sesion/save')).toHaveLength(0)
+  await avanzar(66_000)
+  expect(de('/sesion/save')).toHaveLength(1)
+  expect(de('/sesion/save')[0].cuerpo.segundos).toBeGreaterThan(260)
+  await avanzar(120_000)
+  expect(de('/sesion/save')).toHaveLength(1)
+})
+
+it('sin datos llenos el entreno espera, y sube al completarlos', async () => {
+  await entrar()
+  servidor['/sesion/save'] = new Fallo(102)
+  await correrReal()
+  await avanzar(60_000)
+  fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
+  await avanzar(6000)
+  await tocar('Terminar')
+  await avanzar(500)
+  expect(screen.getByText('Guardado en este dispositivo')).toBeTruthy()
+  servidor['/sesion/save'] = (c: Record<string, unknown>) => c
+  await tocar('Listo')
+  await avanzar(61_000)
+  expect(de('/sesion/save').length).toBeGreaterThan(1)
+  expect(screen.queryByText(/Entrenos por subir/)).toBeNull()
+})
+
+it('un guardado lento de una persona no aparece en la pantalla de otra', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar(/^Cinta y límites/)
+  let fallar: () => void = () => undefined
+  const normal = globalThis.fetch
+  globalThis.fetch = jest.fn((url: string, op: never) =>
+    url.endsWith('/perfil/save')
+      ? new Promise((_, no) => (fallar = () => no(new TypeError('sin red'))))
+      : (normal as unknown as (u: string, o: never) => unknown)(url, op),
+  ) as unknown as typeof fetch
+  await tocar('Subir velocidad máxima')
+  await tocar(/‹ Perfil/)
+  await tocar('Cambiar de persona')
+  await tocar('Otra persona')
+  servidor['/auth/login'] = { token: 'b1', userId: 2, name: 'Beto', alias: 'beto', roles: ['USER'] }
+  servidor['/auth/renovar'] = { token: 'b2', userId: 2, name: 'Beto', alias: 'beto', roles: ['USER'] }
+  servidor['/perfil/mio'] = null
+  escribir('Usuario', 'beto')
+  escribir('Clave', 'buena')
+  await tocar('Entrar')
+  await act(async () => fallar())
+  await avanzar()
+  await pestana('Hoy')
+  expect(screen.getByText('Hola, Beto')).toBeTruthy()
+})
+
+it('un token caducado se renueva solo, sin pedir la clave', async () => {
+  await conPerfil()
+  let veces = 0
+  servidor['/semana/mia'] = () => (veces++ === 0 ? new Fallo(401, 401) : SEMANA)
+  await pestana('Planes')
+  await pestana('Hoy')
+  await avanzar()
+  expect(screen.getByText('Llevas 2 de 3 días')).toBeTruthy()
+  expect(veces).toBe(2)
+})
+
+it('si la banda anda sin entreno abierto, el STOP está en Hoy', async () => {
+  await conPerfil()
+  await correrReal()
+  fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
+  await avanzar(6000)
+  await tocar('Volver')
+  expect(screen.queryByRole('button', { name: /STOP/ })).toBeNull()
+  await act(async () => void mockSimulada?.arrancarDesdeLaMaquina())
+  await avanzar(6000)
+  fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
+  await avanzar(6000)
+  expect(screen.getByText(/conectada/)).toBeTruthy()
+})

@@ -1,8 +1,8 @@
-/* Lo que se guarda en este dispositivo hasta que exista el servidor (Ola 4). */
+/* Lo que vive en este dispositivo: ajustes, cuentas que entraron, copia de lo último visto y entrenos por subir. */
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import type { Preferencia } from '@cinta'
-import type { Muestra } from '@sesion'
+import type { Entreno, Muestra } from '@sesion'
 
 export interface Ajustes {
   pesoKg: number
@@ -10,8 +10,16 @@ export interface Ajustes {
   inclMax: number
   voz: boolean
   protocolo: Preferencia
+  idioma: string
 }
-export const AJUSTES_INICIALES: Ajustes = { pesoKg: 75, velMax: 8, inclMax: 8, voz: true, protocolo: 'auto' }
+export const AJUSTES_INICIALES: Ajustes = {
+  pesoKg: 75,
+  velMax: 8,
+  inclMax: 8,
+  voz: true,
+  protocolo: 'auto',
+  idioma: 'es',
+}
 
 export interface SesionGuardada {
   id: string
@@ -23,31 +31,127 @@ export interface SesionGuardada {
   desnivelM: number
   kcal: number
   muestras: Muestra[]
+  /** De quién es. Sin dueño = se entrenó sin cuenta y se queda aquí. */
+  usuario?: number
+  planRef?: string
+  manual?: boolean
+  sensacion?: 'bien' | 'cansancio' | 'dolor'
+  /** Con la cinta de prueba: nunca sube ni cuenta. */
+  prueba?: boolean
+  estado?: 'pendiente' | 'subida' | 'rechazada'
+}
+
+export interface CuentaGuardada {
+  userId: number
+  nombre: string
+  alias: string
+  roles: string[]
+  token: string
 }
 
 const CLAVE_AJUSTES = 'mwas.ajustes'
 const CLAVE_SESIONES = 'mwas.sesiones'
+const CLAVE_CUENTAS = 'mwas.cuentas'
+const CLAVE_IMPORTADOS = 'mwas.importados'
+const CLAVE_BORRADORES = 'mwas.borradores'
+/** Un borrador sin tocar este rato ya no es de un entreno abierto en otra pestaña. */
+const BORRADOR_QUIETO_MS = 60000
 const MAX_SESIONES = 100
+const MAX_IMPORTADOS = 40
 
-const leer = async (clave: string): Promise<unknown> => {
+export const leer = async <T>(clave: string): Promise<T | null> => {
   try {
-    return JSON.parse((await AsyncStorage.getItem(clave)) ?? 'null')
+    return JSON.parse((await AsyncStorage.getItem(clave)) ?? 'null') as T | null
   } catch {
     return null
   }
 }
+export const escribir = (clave: string, valor: unknown) => AsyncStorage.setItem(clave, JSON.stringify(valor))
+const leerLista = async <T>(clave: string): Promise<T[]> => {
+  const l = await leer<T[]>(clave)
+  return Array.isArray(l) ? l : []
+}
 
 export const leerAjustes = async (): Promise<Ajustes> => ({
   ...AJUSTES_INICIALES,
-  ...((await leer(CLAVE_AJUSTES)) as Partial<Ajustes> | null),
+  ...(await leer<Partial<Ajustes>>(CLAVE_AJUSTES)),
 })
-export const guardarAjustes = (a: Ajustes) => AsyncStorage.setItem(CLAVE_AJUSTES, JSON.stringify(a))
+export const guardarAjustes = (a: Ajustes) => escribir(CLAVE_AJUSTES, a)
 
-export const leerSesiones = async (): Promise<SesionGuardada[]> => {
-  const s = await leer(CLAVE_SESIONES)
-  return Array.isArray(s) ? (s as SesionGuardada[]) : []
+export const leerCuentas = () => leerLista<CuentaGuardada>(CLAVE_CUENTAS)
+export const guardarCuentas = (c: CuentaGuardada[]) => escribir(CLAVE_CUENTAS, c)
+
+export const leerImportados = () => leerLista<Entreno>(CLAVE_IMPORTADOS)
+export const guardarImportado = async (e: Entreno): Promise<Entreno[]> => {
+  const lista = [e, ...(await leerImportados()).filter((x) => x.id !== e.id)].slice(0, MAX_IMPORTADOS)
+  await escribir(CLAVE_IMPORTADOS, lista)
+  return lista
 }
-export const guardarSesion = async (s: SesionGuardada) => {
+export const quitarImportado = async (id: string): Promise<Entreno[]> => {
+  const lista = (await leerImportados()).filter((x) => x.id !== id)
+  await escribir(CLAVE_IMPORTADOS, lista)
+  return lista
+}
+
+/* Guardar, marcar y subir tocan la misma lista: van en fila para no pisarse. */
+let fila: Promise<unknown> = Promise.resolve()
+const enFila = <T>(f: () => Promise<T>): Promise<T> => {
+  const r = fila.then(f)
+  fila = r.catch(() => undefined)
+  return r
+}
+
+export const leerSesiones = () => leerLista<SesionGuardada>(CLAVE_SESIONES)
+
+/** Al llenarse se va lo más viejo que ya esté a salvo en el servidor; lo pendiente no se pierde nunca. */
+const recortar = (s: SesionGuardada[]): SesionGuardada[] => {
+  let sobran = s.length - MAX_SESIONES
+  if (sobran <= 0) return s
+  return s
+    .reverse()
+    .filter((x) => x.estado === 'pendiente' || sobran-- <= 0)
+    .reverse()
+}
+
+const anotar = async (s: SesionGuardada) => {
   const otras = (await leerSesiones()).filter((x) => x.id !== s.id)
-  await AsyncStorage.setItem(CLAVE_SESIONES, JSON.stringify([s, ...otras].slice(0, MAX_SESIONES)))
+  await escribir(CLAVE_SESIONES, recortar([s, ...otras]))
 }
+const leerBorradores = () => leerLista<SesionGuardada>(CLAVE_BORRADORES)
+
+/** Guarda el entreno terminado y suelta su borrador. */
+export const guardarSesion = (s: SesionGuardada) =>
+  enFila(async () => {
+    await anotar(s)
+    await escribir(
+      CLAVE_BORRADORES,
+      (await leerBorradores()).filter((x) => x.id !== s.id),
+    )
+  })
+
+/** Lo que va del entreno en curso: si la página se cierra o se acaba la batería, no se pierde. */
+export const guardarBorrador = (s: SesionGuardada) =>
+  enFila(async () => escribir(CLAVE_BORRADORES, [s, ...(await leerBorradores()).filter((x) => x.id !== s.id)]))
+
+/** Pasa al historial los entrenos que quedaron a medias. @return cuántos recuperó. */
+export const recuperarBorradores = (enCurso?: string): Promise<number> =>
+  enFila(async () => {
+    const todos = await leerBorradores()
+    const sueltos = todos.filter((b) => b.id !== enCurso && Date.now() - Date.parse(b.fin) > BORRADOR_QUIETO_MS)
+    if (sueltos.length === 0) return 0
+    for (const b of sueltos) await anotar(b)
+    await escribir(
+      CLAVE_BORRADORES,
+      todos.filter((b) => !sueltos.includes(b)),
+    )
+    return sueltos.length
+  })
+
+export const cambiarSesion = (id: string, cambio: Partial<SesionGuardada>) =>
+  enFila(async () => {
+    const lista = await leerSesiones()
+    await escribir(
+      CLAVE_SESIONES,
+      lista.map((s) => (s.id === id ? { ...s, ...cambio } : s)),
+    )
+  })

@@ -1,0 +1,182 @@
+/* Todo lo que la web le pide al servidor con sesión. */
+import type { SesionGuardada } from '@logica/almacen'
+import type { MiPlan } from '@logica/miPlan'
+import type { Muestra } from '@sesion'
+
+import type { Nivel, Objetivo, RespuestasCribado } from '../planes'
+import type { Servicio } from './api'
+
+export interface Casa {
+  nombre: string
+  codigo: string
+  zona: string
+}
+export interface Perfil {
+  nombre: string
+  nacimiento: number
+  sexo: 'M' | 'F' | 'X'
+  pesoKg: number
+  alturaCm: number
+  velMax: number
+  inclMax: number
+  diasSemana: 2 | 3 | 4 | 5
+  enTabla: boolean
+  entreno: { nivel: Nivel; objetivo: Objetivo; minutos: number; corre: boolean; cribado: RespuestasCribado }
+  plan?: MiPlan | null
+  casa?: Casa | null
+}
+export interface Semana {
+  lunes: string
+  meta: number
+  metaMinutos: number
+  dias: number
+  minutos: number
+  puntos: number
+  cumplida: boolean
+  conPausa: boolean
+  primera: boolean
+}
+export interface Pausa {
+  desde: string
+  hasta: string
+  motivo?: string | null
+}
+export interface MiSemana {
+  hoy: string
+  semana: Semana
+  minutosPorDia: number[]
+  racha: {
+    semanas: number
+    mejor: number
+    cumplidas: number
+    comodines: number
+    enRegreso: boolean
+    ultimoPaso: 'SUMA' | 'NEUTRA' | 'COMODIN' | 'REGRESO' | 'ROTA' | 'VACIA'
+  }
+  pausa: Pausa | null
+  ultimas: Semana[]
+}
+export interface FilaTabla {
+  nombre: string
+  yo: boolean
+  estado: 'ACTIVA' | 'PRIMERA_SEMANA' | 'EN_PAUSA'
+  lugar: number | null
+  puntos: number | null
+  dias: number
+  meta: number
+}
+export interface SemanaCasa {
+  nombre: string
+  codigo: string
+  lunes: string
+  reto: { meta: number; avance: number; logrado: boolean } | null
+  tabla: FilaTabla[]
+}
+export interface SesionServidor {
+  id: string
+  inicio: string
+  fin: string
+  dia: string
+  segundos: number
+  distanciaM: number
+  desnivelM: number
+  kcal: number
+  pulsoMedio: number | null
+  pulsoMax: number | null
+  nombre: string
+  manual: boolean
+  sensacion: Sensacion | null
+  muestras: Muestra[] | null
+}
+export type Sensacion = 'bien' | 'cansancio' | 'dolor'
+export interface Pagina<T> {
+  content: T[]
+  page: number
+  totalElements: number
+  totalPages: number
+}
+export interface Reloj {
+  vinculado: boolean
+  tema: string | null
+  enlace: string | null
+  atajoUrl: string | null
+  ultimoAviso: string | null
+  ultimoArranque: string | null
+}
+export interface Recordatorio {
+  activo: boolean
+  dias: number[]
+  hora: string
+  que: string
+  planB: string
+  apagadoSolo?: boolean | null
+}
+export interface CuentaAdmin {
+  id: number
+  name: string
+  email: string
+  alias: string | null
+  active: boolean
+  roles: string[]
+}
+
+type Pedir = <T>(servicio: Servicio, ruta: string, cuerpo?: unknown) => Promise<T>
+
+const pulsosDe = (m: Muestra[]) => m.flatMap((x) => (x.p && x.p >= 30 && x.p <= 230 ? [x.p] : []))
+
+export const aServidor = (s: SesionGuardada) => {
+  const pulsos = pulsosDe(s.muestras)
+  return {
+    id: s.id,
+    inicio: s.inicio,
+    fin: s.fin,
+    segundos: s.segundos,
+    distanciaM: s.distanciaM,
+    desnivelM: s.desnivelM,
+    kcal: s.kcal,
+    pulsoMedio: pulsos.length ? Math.round(pulsos.reduce((a, b) => a + b, 0) / pulsos.length) : null,
+    pulsoMax: pulsos.length ? Math.max(...pulsos) : null,
+    nombre: s.nombre.trim().slice(0, 120) || 'Entreno',
+    planRef: s.planRef ?? null,
+    manual: s.manual ?? false,
+    sensacion: s.sensacion ?? null,
+    muestras: s.muestras,
+  }
+}
+
+export const crearCasa = (pedir: Pedir) => {
+  const e = <T>(ruta: string, cuerpo?: unknown) => pedir<T>('ENTRENO-SERVICE', ruta, cuerpo)
+  const a = <T>(ruta: string, cuerpo?: unknown) => pedir<T>('ADMINISTRATION-SERVICE', ruta, cuerpo)
+  return {
+    perfil: () => e<Perfil | null>('/perfil/mio'),
+    guardarPerfil: (p: Perfil) => e<Perfil>('/perfil/save', p),
+    guardarPlan: (p: MiPlan | null) => e<Perfil>('/perfil/plan', p ?? {}),
+    crearCasa: (nombre: string) => e<Casa>('/casa/save', { nombre }),
+    unirse: (codigo: string) => e<Casa>('/casa/unirse', { codigo }),
+    codigoNuevo: () => e<Casa>('/casa/codigo'),
+    salirDeCasa: () => e<boolean>('/casa/salir'),
+    miSemana: () => e<MiSemana>('/semana/mia'),
+    semanaCasa: () => e<SemanaCasa | null>('/semana/casa'),
+    pausar: (p: Pausa) => e<Pausa>('/pausa/save', p),
+    terminarPausa: () => e<boolean>('/pausa/terminar'),
+    guardarSesion: (s: SesionGuardada) => e<SesionServidor>('/sesion/save', aServidor(s)),
+    historial: (page: number) => e<Pagina<SesionServidor>>('/sesion/all', { page, size: 20 }),
+    sesion: (id: string) => e<SesionServidor>(`/sesion/get/${id}`),
+    sensacion: (id: string, sensacion: Sensacion) => e<SesionServidor>(`/sesion/sensacion/${id}`, { sensacion }),
+    borrarSesion: (id: string) => e<boolean>(`/sesion/delete/${id}`),
+    reloj: () => e<Reloj>('/reloj/estado'),
+    vincularReloj: () => e<Reloj>('/reloj/vincular'),
+    desvincularReloj: () => e<boolean>('/reloj/desvincular'),
+    empezarReloj: (tipo: 'caminar' | 'correr' | 'prueba') => e<boolean>('/reloj/empezar', { tipo }),
+    recordatorio: () => e<Recordatorio | null>('/recordatorio/mio'),
+    guardarRecordatorio: (r: Recordatorio) => e<Recordatorio>('/recordatorio/save', r),
+    cuentas: () => a<{ list: CuentaAdmin[] }>('/admin/users/all', { page: 0, size: 100 }),
+    crearCuenta: (c: { name: string; email: string; alias: string; password: string }) =>
+      a<CuentaAdmin>('/admin/users/save', c),
+    activarCuenta: (id: number, activa: boolean) =>
+      a<CuentaAdmin>(`/admin/users/${id}/${activa ? 'activate' : 'deactivate'}`),
+    guardarTexto: (clave: string, idioma: string, texto: string) =>
+      pedir<unknown>('LANGUAGE-SERVICE', '/admin/language/save', { clave, idioma, texto }),
+  }
+}
+export type ApiCasa = ReturnType<typeof crearCasa>

@@ -157,6 +157,33 @@ describe.each<Protocolo>(['ftms', 'fitshow'])('cinta por %s', (protocolo) => {
   })
 })
 
+/* Caso real con StrideFree: la app decía 3,0 y la Centurfit seguía a 0,8 hasta que se tocó un botón. */
+describe.each<Protocolo>(['ftms', 'fitshow'])('arranque sordo por %s', (protocolo) => {
+  const arrancar = async (op: OpcionesSimulador) => {
+    const { sim, cinta } = await preparar(protocolo, { arranque: 0.8, ...op })
+    await cinta.iniciar()
+    await cinta.fijar({ velocidad: 3 })
+    return { sim, cinta }
+  }
+
+  it('si la cinta tira la orden mientras arranca, la repite y llega a 3,0', async () => {
+    const { sim, cinta } = await arrancar({ sordaAlArrancarMs: 3000 })
+    await avanzar(5000)
+    expect(cinta.ultima.velocidad).toBe(0.8)
+    await avanzar(10000)
+    expect(sim.velocidad).toBe(3)
+    expect(cinta.ultima.velocidad).toBe(3)
+  })
+
+  it('si la persona cambia la velocidad en la consola, no se la pisa', async () => {
+    const { sim, cinta } = await arrancar({})
+    await avanzar(6000)
+    sim.tocarConsola(1.8)
+    await avanzar(15000)
+    expect(cinta.ultima.velocidad).toBe(1.8)
+  })
+})
+
 describe('rarezas', () => {
   it('descarta una trama suelta con el doble de velocidad', async () => {
     const { sim, cinta } = await preparar('fitshow')

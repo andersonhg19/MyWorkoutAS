@@ -4,7 +4,7 @@ import { View } from 'react-native'
 
 import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg'
 
-import { Tramo, vo2 } from '@sesion'
+import { Tramo, vaCorriendo, vo2 } from '@sesion'
 import { useColores } from '@tema'
 
 export interface Escalon {
@@ -17,7 +17,10 @@ const ALTO = 100
 
 /** Tramos del plan a escalones de esfuerzo ACSM: una caminata plana también tiene forma. */
 export const escalonesDe = (tramos: Tramo[]): Escalon[] =>
-  tramos.map((t) => ({ s: t.desde, esfuerzo: vo2(t.velocidad, t.inclinacion) }))
+  tramos.map((t) => ({
+    s: t.desde,
+    esfuerzo: vo2(t.velocidad, t.inclinacion, vaCorriendo(t.velocidad, t.intencion === 'correr')),
+  }))
 
 export const trazo = (escalones: Escalon[], total: number): string => {
   if (escalones.length === 0 || total <= 0) return ''
