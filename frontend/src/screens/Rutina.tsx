@@ -4,10 +4,14 @@ import { View, useWindowDimensions } from 'react-native'
 
 import { Categoria, RUTINAS, Rutina, duracionRutina, kcalRutina, pasoEn } from '@rutinas'
 
+import { Anillo } from '@componentes/Anillo'
+import { Aparecer } from '@componentes/Aparecer'
 import { Boton } from '@componentes/Boton'
 import { Degradado } from '@componentes/Degradado'
+import { LineaPasos } from '@componentes/LineaPasos'
 import { Mascota } from '@componentes/Mascota'
-import { Barra, Pagina, Panel } from '@componentes/Panel'
+import { Movimiento } from '@componentes/Movimiento'
+import { Pagina, Panel } from '@componentes/Panel'
 import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
@@ -177,52 +181,121 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
 
   const trabajo = paso?.tipo === 'trabajo'
   const color = paso?.tipo === 'pausa' ? c.recuperar : trabajo ? c.accion : c.degradado2[1]
-  const grande = width >= 700 ? 180 : 120
+  const ancho = Math.min(width, 720)
+  const figura = Math.min(ancho - 64, width >= 700 ? 340 : 280)
+  const resta = Math.ceil(ahora?.resta ?? 0)
+  const largo = paso?.seg ?? 1
   const etapa: Record<string, string> = {
     calentar: t('rutinas.calentar', 'Calienta'),
     trabajo: t('rutinas.trabajo', '¡Dale!'),
     pausa: t('rutinas.pausa', 'Descansa'),
     enfriar: t('rutinas.enfriar', 'Estira'),
   }
+  const n = ahora?.n ?? 0
+  const ejercicios = r.pasos.filter((x) => x.tipo === 'trabajo').length
+  const hechos = r.pasos.slice(0, n).filter((x) => x.tipo === 'trabajo').length + (trabajo ? 1 : 0)
+  const Cifra = ({ valor, rotulo }: { valor: string; rotulo: string }) => (
+    <View style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`${rotulo}: ${valor}`}>
+      <Texto tam={22} peso="cifra">
+        {valor}
+      </Texto>
+      <Texto tam={12} color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
+        {rotulo}
+      </Texto>
+    </View>
+  )
   return (
     <Pagina titulo={r.nombre} alVolver={{ texto: t('comun.salir', 'Salir'), ir: alSalir }}>
+      <LineaPasos tramos={r.pasos} segundos={s} />
       <View
         style={{
           borderRadius: RADIO.panel,
           overflow: 'hidden',
-          padding: 24,
+          padding: 20,
           gap: 12,
           alignItems: 'center',
           backgroundColor: c.superficie,
+          borderWidth: 1,
+          borderColor: c.linea,
         }}
       >
-        {trabajo && <Degradado colores={c.degradado} opacidad={0.25} />}
-        <Texto tam={22} peso="fuerte" color={color}>
-          {paso ? etapa[paso.tipo] : ''}
-        </Texto>
-        <Texto tam={grande} peso="cifra" role="timer">
-          {aReloj(Math.ceil(ahora?.resta ?? 0))}
-        </Texto>
-        <Mascota pose={corriendo ? (paso?.pose ?? 'hola') : 'hola'} tam={width >= 700 ? 180 : 130} />
-        <Texto tam={30} peso="fuerte" style={{ textAlign: 'center' }}>
-          {paso?.nombre}
-        </Texto>
-        <Texto tam={18} color={c.tinta2} style={{ textAlign: 'center' }}>
-          {paso?.como}
-        </Texto>
-        {siguiente && (
-          <Texto tam={16} color={c.tinta2}>
-            {t('rutinas.sigue', 'Sigue: {n}', { n: siguiente.nombre })}
-          </Texto>
-        )}
+        <Degradado colores={trabajo ? c.degradado : c.degradado2} opacidad={trabajo ? 0.22 : 0.12} />
+        <View style={{ flexDirection: 'row', alignSelf: 'stretch', justifyContent: 'space-between' }}>
+          <View
+            style={{
+              paddingHorizontal: 12,
+              paddingVertical: 4,
+              borderRadius: RADIO.pastilla,
+              backgroundColor: c.hundido,
+            }}
+          >
+            <Texto tam={15} peso="fuerte" color={color}>
+              {paso ? etapa[paso.tipo] : ''}
+            </Texto>
+          </View>
+          {ejercicios > 0 && (
+            <Texto tam={15} color={c.tinta2}>
+              {t('rutinas.ejercicio_n', 'Ejercicio {a} de {b}', { a: Math.max(1, hechos), b: ejercicios })}
+            </Texto>
+          )}
+        </View>
+        <Aparecer key={`f${n}`} desde={20}>
+          <Movimiento nombre={paso?.tipo === 'pausa' ? '' : (paso?.nombre ?? '')} tam={figura} quieto={!corriendo} />
+        </Aparecer>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, alignSelf: 'stretch' }}>
+          <Anillo
+            parte={ahora ? 1 - ahora.resta / largo : 0}
+            tam={width >= 700 ? 150 : 118}
+            grosor={12}
+            colores={trabajo ? c.degradado : paso?.tipo === 'pausa' ? [c.recuperar, c.recuperar] : c.degradado2}
+            descripcion={t('rutinas.quedan', 'Quedan {s} segundos', { s: resta })}
+          >
+            <Texto tam={width >= 700 ? 44 : 36} peso="cifra" role="timer">
+              {aReloj(resta)}
+            </Texto>
+          </Anillo>
+          <Aparecer key={`t${n}`} tras={60} style={{ flex: 1, gap: 4 }}>
+            <Texto tam={width >= 700 ? 30 : 24} peso="fuerte">
+              {paso?.nombre}
+            </Texto>
+            <Texto tam={16} color={c.tinta2}>
+              {paso?.como}
+            </Texto>
+          </Aparecer>
+        </View>
       </View>
-      <Barra
-        parte={s / total}
-        descripcion={t('rutinas.avance', 'Llevas {a} de {b}', { a: aReloj(s), b: aReloj(total) })}
-      />
-      <Texto color={c.tinta2} style={{ textAlign: 'center' }}>
-        {`${aReloj(s)} / ${aReloj(total)}`}
-      </Texto>
+      {siguiente && (
+        <Aparecer key={`s${n}`} tras={120}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              padding: 10,
+              borderRadius: RADIO.panel,
+              backgroundColor: c.superficie,
+              borderWidth: 1,
+              borderColor: c.linea,
+            }}
+          >
+            <Movimiento nombre={siguiente.tipo === 'pausa' ? '' : siguiente.nombre} tam={64} quieto />
+            <View style={{ flex: 1 }}>
+              <Texto tam={12} color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
+                {t('rutinas.siguiente', 'Siguiente')}
+              </Texto>
+              <Texto peso="fuerte">{t('rutinas.sigue', 'Sigue: {n}', { n: siguiente.nombre })}</Texto>
+            </View>
+            <Texto tam={18} peso="cifra" color={c.tinta2}>
+              {aReloj(siguiente.seg)}
+            </Texto>
+          </View>
+        </Aparecer>
+      )}
+      <View style={{ flexDirection: 'row', paddingVertical: 4 }}>
+        <Cifra valor={aReloj(s)} rotulo={t('rutinas.llevas', 'Llevas')} />
+        <Cifra valor={aReloj(Math.max(0, total - s))} rotulo={t('rutinas.faltan', 'Faltan')} />
+        <Cifra valor={String(Math.round(kcalRutina(r, pesoKg, s)))} rotulo="kcal" />
+      </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Boton
           texto={

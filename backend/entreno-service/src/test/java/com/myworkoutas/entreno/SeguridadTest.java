@@ -32,11 +32,14 @@ class SeguridadTest extends PostgresDeVerdad {
     }
 
     @Test
-    @DisplayName("cada ruta de la API responde 401 sin token, y todas son POST")
+    @DisplayName("cada ruta de la API responde 401 sin token, y todas son POST (menos inicio y fin del reloj)")
     void todasCerradas() throws Exception {
         List<String> api = rutas.getHandlerMethods().keySet().stream()
                 .filter(i -> i.getPatternValues().stream().anyMatch(p -> p.startsWith("/v1/")))
-                .peek(i -> assertThat(i.getMethodsCondition().getMethods()).hasToString("[POST]"))
+                .peek(i -> assertThat(i.getMethodsCondition().getMethods().toString())
+                        .as(i.getPatternValues().toString())
+                        .isEqualTo(i.getPatternValues().stream().anyMatch(p -> p.matches("/v1/atajo/\\{token}/(inicio|fin)"))
+                                ? "[GET, POST]" : "[POST]"))
                 .flatMap(i -> i.getPatternValues().stream()).toList();
         assertThat(api).hasSizeGreaterThan(20);
         for (String ruta : api) {

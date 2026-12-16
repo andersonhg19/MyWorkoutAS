@@ -1,4 +1,27 @@
-# Que el reloj arranque solo al empezar en la tablet
+# Reloj y cinta juntos
+
+## Camino principal (2026-12-16): empezar en el reloj, la cinta obedece
+
+Sin Atajo compartido, sin ntfy y sin iOS 27. Funciona desde iOS 17, que permite poner acciones dentro de la automatización.
+
+```
+Apple Watch: "Caminata en interior" ─> iPhone: automatización "Entreno del Apple Watch · Empieza"
+   ─> acción "Obtener contenido de URL" (GET) a <enlace propio>/inicio ─> servidor marca la hora
+   ─> la web abierta con la cinta conectada lo ve en ≤ 3 s ─> arranca la banda con el plan de Hoy
+Al terminar en el reloj ─> automatización "Termina" ─> <enlace propio>/fin ─> la banda para y se guarda
+```
+
+- `inicio` y `fin` aceptan GET además de POST: la acción hace GET por defecto y la persona solo pega el enlace. Es la única excepción a "todo POST" y la prueba de seguridad la fija.
+- El enlace lleva un token secreto; el servidor solo guarda su huella. Renovarlo invalida el anterior.
+- La pantalla Perfil → Mi reloj guía los 5 pasos con botones para copiar cada enlace y comprueba en vivo: espera el aviso de inicio y luego el de fin.
+- Requisitos: Tailscale activo en el iPhone ("VPN On Demand"), "Ejecutar inmediatamente" en ambas automatizaciones y la web abierta en la tablet o el iPhone.
+- Apple documenta el disparador "Entreno del Apple Watch" (empieza, termina o ambos, por tipo de entreno) como automatización que puede correr sin confirmación.
+- Riesgo conocido: hay reportes de que el disparador deja de funcionar tras migrar de iPhone; se arregla borrando y creando la automatización.
+
+Por qué no un Atajo prearmado: los archivos de Atajos deben ir firmados. Firmar exige una Mac con iCloud o extraer llaves con jailbreak (`shortcut-sign`); ninguna opción sirve aquí.
+
+## Camino avanzado: la tablet arranca el reloj
+
 
 > Investigación del 2026-12-15. Regla de lectura: **confirmado** = hay fuente; **probable** = cada pieza tiene fuente, pero no la cadena completa.
 

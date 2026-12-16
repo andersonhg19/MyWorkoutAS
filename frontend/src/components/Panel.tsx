@@ -4,6 +4,7 @@ import { Animated, Pressable, ScrollView, StyleProp, TextInput, TextInputProps, 
 
 import { FUENTE, RADIO, useColores } from '@tema'
 
+import { Aparecer } from './Aparecer'
 import { Boton } from './Boton'
 import { Degradado } from './Degradado'
 import { Texto } from './Texto'
@@ -89,7 +90,16 @@ export const Pagina: React.FC<React.PropsWithChildren<PropsPagina>> = ({ titulo,
           <Degradado colores={c.degradado} />
         </View>
       </View>
-      {children}
+      {/* Cada bloque entra un poco después del anterior: la pantalla se arma en cascada, como en las apps nativas. */}
+      {React.Children.map(children, (hijo, i) =>
+        hijo ? (
+          <Aparecer tras={Math.min(i, 6) * 45} desde={12} dura={280}>
+            {hijo}
+          </Aparecer>
+        ) : (
+          hijo
+        ),
+      )}
     </ScrollView>
   )
 }

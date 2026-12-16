@@ -28,6 +28,7 @@ import { propuestaDe } from '@logica/propuesta'
 import type { MiSemana } from '@servicios/casa'
 import { RADIO, useColores } from '@tema'
 
+import { TarjetaAyuno } from './Ayuno'
 import type { Comun } from './comun'
 
 const ANCHA = 900
@@ -420,6 +421,12 @@ const Propuesta: React.FC<Comun> = (p) => {
   )
 }
 
+/** Solo aparece si hay un ayuno abierto: así se ve el anillo sin entrar a Cuerpo. */
+const AyunoEnCurso: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+  const { dato } = useDatos('ayunos', (a) => a.ayunos())
+  return dato?.activo ? <TarjetaAyuno ir={ir} activo={dato.activo} /> : null
+}
+
 export const Hoy: React.FC<Comun> = (p) => {
   const { activa, perfil, enLinea, pendientes, vencida } = useCuenta()
   const t = useT()
@@ -428,6 +435,7 @@ export const Hoy: React.FC<Comun> = (p) => {
   const semana = (
     <>
       {activa && perfil && <LaSemana />}
+      {activa && <AyunoEnCurso ir={p.ir} />}
       {activa && perfil && <Juntos />}
       <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} />
       <LaCinta {...p} />
@@ -488,6 +496,7 @@ export const Hoy: React.FC<Comun> = (p) => {
       ) : (
         <>
           {activa && perfil && <LaSemana />}
+          {activa && <AyunoEnCurso ir={p.ir} />}
           {plan}
           {activa && perfil && <Juntos />}
           <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} />

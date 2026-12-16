@@ -43,6 +43,14 @@ class RelojYAvisosTest extends PostgresDeVerdad {
         return json.readTree(r.getContentAsString(StandardCharsets.UTF_8));
     }
 
+    private JsonNode conGet(String enlace, String accion) throws Exception {
+        String ruta = enlace.substring(enlace.indexOf("/v1/"));
+        var r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(ruta + accion))
+                .andReturn().getResponse();
+        assertThat(r.getStatus()).isEqualTo(200);
+        return json.readTree(r.getContentAsString(StandardCharsets.UTF_8));
+    }
+
     @Test
     @DisplayName("sin reloj vinculado empezar no es un error; vinculado, avisa solo a su telefono y sin datos")
     void empezar() throws Exception {
@@ -68,6 +76,9 @@ class RelojYAvisosTest extends PostgresDeVerdad {
         assertThat(atajo(enlace, "/inicio", "").get("correct").asBoolean()).isTrue();
 
         assertThat(atajo(enlace, "/fin", "").get("correct").asBoolean()).isTrue();
+        assertThat(conGet(enlace, "/inicio").get("correct").asBoolean())
+                .as("la automatizacion del iPhone hace GET por defecto").isTrue();
+        assertThat(conGet(enlace, "/fin").get("correct").asBoolean()).isTrue();
 
         JsonNode e = bien(ANA, "/v1/reloj/estado", null);
         assertThat(e.get("ultimoArranque").asText()).isNotBlank();

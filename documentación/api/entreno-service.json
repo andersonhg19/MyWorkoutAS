@@ -442,8 +442,33 @@
   "openapi" : "3.1.0",
   "paths" : {
     "/v1/atajo/{token}/fin" : {
-      "post" : {
+      "get" : {
         "operationId" : "fin",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "El reloj termino: la web que este entrenando para la cinta",
+        "tags" : [ "Atajo" ]
+      },
+      "post" : {
+        "operationId" : "fin_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "token",
@@ -469,6 +494,31 @@
       }
     },
     "/v1/atajo/{token}/inicio" : {
+      "get" : {
+        "operationId" : "inicio",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "El reloj ya esta grabando",
+        "tags" : [ "Atajo" ]
+      },
       "post" : {
         "operationId" : "inicio_1",
         "parameters" : [ {
@@ -610,7 +660,7 @@
     },
     "/v1/ayuno/inicio" : {
       "post" : {
-        "operationId" : "inicio",
+        "operationId" : "inicio_2",
         "requestBody" : {
           "content" : {
             "application/json" : {

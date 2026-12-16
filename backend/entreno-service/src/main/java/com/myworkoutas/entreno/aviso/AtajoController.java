@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -30,14 +31,21 @@ public class AtajoController {
         this.mensajes = mensajes;
     }
 
+    /*
+     * Inicio y fin aceptan GET: la automatizacion del iPhone usa "Obtener contenido de URL", que por defecto hace
+     * GET. Asi la persona solo pega el enlace, sin cambiar el metodo. No es REST puro, pero el token de la ruta ya
+     * es la autorizacion y repetirlo solo vuelve a marcar la misma hora.
+     */
     @Operation(summary = "El reloj ya esta grabando")
-    @PostMapping(value = "/{token}/inicio", produces = "application/json")
+    @RequestMapping(value = "/{token}/inicio", method = {RequestMethod.GET, RequestMethod.POST},
+            produces = "application/json")
     public ResponseEntity<ResultDTO> inicio(@PathVariable String token) {
         return responder(canales.arranco(token));
     }
 
     @Operation(summary = "El reloj termino: la web que este entrenando para la cinta")
-    @PostMapping(value = "/{token}/fin", produces = "application/json")
+    @RequestMapping(value = "/{token}/fin", method = {RequestMethod.GET, RequestMethod.POST},
+            produces = "application/json")
     public ResponseEntity<ResultDTO> fin(@PathVariable String token) {
         return responder(canales.termino(token));
     }

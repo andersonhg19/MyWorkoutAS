@@ -477,27 +477,62 @@ it('perfil: pausa, recordatorio, límites, idioma y cambio de persona', async ()
   expect(screen.getByLabelText('Usuario')).toBeTruthy()
 })
 
-it('reloj: vincula, comprueba solo y distingue si contestó', async () => {
+it('reloj: vincula, copia enlaces de inicio y fin, prueba en vivo y la variante avanzada', async () => {
   await conPerfil()
   await pestana('Perfil')
   await tocar('Mi reloj y mis avisos')
+  expect(screen.getAllByText(/Crea tus enlaces arriba/)).toHaveLength(2)
   await tocar('Vincular mi reloj')
-  expect(screen.getByText('https://mio')).toBeTruthy()
-  await tocar('Probar ahora')
-  await avanzar(61000)
-  expect(screen.getByText(/el reloj no contestó/)).toBeTruthy()
-  await tocar('Probar ahora')
+  expect(screen.getByText('https://mio/inicio')).toBeTruthy()
+  expect(screen.getByText('https://mio/fin')).toBeTruthy()
+  await tocar('Copiar enlace de INICIO')
+  expect(screen.getByText(/Aún no llega ningún aviso/)).toBeTruthy()
+
+  await tocar('Probar con mi reloj')
+  expect(screen.getByText(/Esperando a tu reloj/)).toBeTruthy()
+  servidor['/reloj/estado'] = {
+    vinculado: true,
+    tema: 'mwas-x',
+    ultimoArranque: '2026-03-04T10:00:00Z',
+    ultimoFin: null,
+  }
+  await avanzar(3100)
+  await avanzar(100)
+  expect(screen.getByText(/termínalo en el reloj/)).toBeTruthy()
   servidor['/reloj/estado'] = {
     vinculado: true,
     tema: 'mwas-x',
     atajoUrl: 'https://atajo',
     ultimoArranque: '2026-03-04T10:00:00Z',
+    ultimoFin: '2026-03-04T10:20:00Z',
   }
-  await avanzar(4000)
-  expect(screen.getByText(/tu reloj contestó/)).toBeTruthy()
+  await avanzar(3100)
+  await avanzar(100)
+  expect(screen.getByText(/¡Funciona!/)).toBeTruthy()
+  expect(screen.getByText(/Tu reloj ya avisó/)).toBeTruthy()
+
+  await tocar('Probar con mi reloj')
+  await avanzar(200_000)
+  expect(screen.getByText(/No llegó el aviso/)).toBeTruthy()
+
+  await tocar('Avanzado: que la tablet arranque el reloj')
+  await tocar('Probar ahora')
+  await avanzar(61000)
+  expect(screen.getByText(/el reloj no contestó/)).toBeTruthy()
   servidor['/reloj/empezar'] = false
   await tocar('Probar ahora')
   expect(screen.getByText(/El aviso no salió/)).toBeTruthy()
+
+  await pestana('Hoy')
+  await pestana('Perfil')
+  await tocar('Mi reloj y mis avisos')
+  expect(screen.getByText(/solo se ven al crearlos/)).toBeTruthy()
+  await tocar('Crear enlaces nuevos')
+  expect(screen.getByText(/Los enlaces viejos dejan de funcionar/)).toBeTruthy()
+  await tocar('Cancelar')
+  await tocar('Crear enlaces nuevos')
+  await tocar('Sí, crear enlaces nuevos')
+  expect(screen.getByText('https://mio/fin')).toBeTruthy()
   await tocar('Desvincular')
   expect(screen.getByText('Vincular mi reloj')).toBeTruthy()
 })
@@ -814,10 +849,13 @@ it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la f
   await avanzar(17 * 3_600_000)
   expect(screen.getByText(/Meta de 16 h cumplida/)).toBeTruthy()
   expect(screen.getByText(/después de tu primera comida/)).toBeTruthy()
+  await pestana('Hoy')
+  expect(screen.getByText('En curso')).toBeTruthy()
+  await tocar('Ayuno intermitente')
   await tocar('Terminar ayuno')
   expect(screen.getByText(/1 ayunos cumplidos/)).toBeTruthy()
   expect(screen.getByText(/✓/)).toBeTruthy()
-  await tocar('Empezar ayuno de 16 h')
+  await tocar('Empezar ayuno de 14 h')
   await tocar('Lo empecé por error')
   await tocar('Sí, descartar')
   expect(de('/ayuno/descartar')).toHaveLength(1)
