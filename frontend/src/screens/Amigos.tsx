@@ -2,7 +2,11 @@ import React, { useState } from 'react'
 
 import { View } from 'react-native'
 
+import { Anillo } from '@componentes/Anillo'
+import { Arte } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
+import { Degradado } from '@componentes/Degradado'
+import { Llama } from '@componentes/Llama'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra, Campo, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
@@ -10,7 +14,7 @@ import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import type { FilaTabla } from '@servicios/casa'
-import { useColores } from '@tema'
+import { RADIO, useColores } from '@tema'
 
 import type { Comun } from './comun'
 
@@ -56,6 +60,13 @@ const SinCasa: React.FC<{ alEntrar: () => void }> = ({ alEntrar }) => {
   )
 }
 
+const MEDALLAS: Record<number, [string, string]> = {
+  1: ['#FFE08A', '#F5B700'],
+  2: ['#F1F3F8', '#9AA3B5'],
+  3: ['#FFC9A0', '#C9773A'],
+}
+
+/** Una persona del grupo: medalla con su inicial, racha con llama, anillo de días y puntos. */
 const FilaDeTabla: React.FC<{ f: FilaTabla }> = ({ f }) => {
   const c = useColores()
   const t = useT()
@@ -64,25 +75,66 @@ const FilaDeTabla: React.FC<{ f: FilaTabla }> = ({ f }) => {
     PRIMERA_SEMANA: t('amigos.primera', 'Primera semana'),
     EN_PAUSA: t('amigos.pausa', 'En pausa'),
   }[f.estado]
+  const medalla = f.lugar ? MEDALLAS[f.lugar] : undefined
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
-      <Texto tam={24} peso="cifra" color={c.tinta2} style={{ width: 28 }}>
-        {f.lugar ?? '–'}
-      </Texto>
-      <View style={{ flex: 1 }}>
-        <Texto peso={f.yo ? 'fuerte' : 'texto'} numberOfLines={1}>
-          {f.nombre}
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 12,
+        borderRadius: RADIO.control,
+        backgroundColor: f.yo ? 'rgba(255,138,0,0.10)' : c.hundido,
+        borderWidth: 1,
+        borderColor: f.yo ? 'rgba(255,138,0,0.45)' : 'transparent',
+      }}
+    >
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 24,
+          overflow: 'hidden',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Degradado colores={medalla ?? c.degradado} radio={24} />
+        <Texto tam={22} peso="cifra" color={medalla ? '#2A160B' : c.sobreAccion}>
+          {f.nombre.slice(0, 1).toUpperCase()}
+        </Texto>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Texto peso="fuerte" numberOfLines={1}>
+          {f.lugar ? `${f.lugar}. ${f.nombre}` : f.nombre}
         </Texto>
         {f.racha !== undefined && (
-          <Texto tam={14} color={f.racha > 0 ? c.accion : c.tinta2}>
-            {`🔥 ${t('amigos.racha', 'Racha: {n} sem.', { n: f.racha })}`}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Llama viva={f.racha > 0} tam={14} />
+            <Texto tam={14} color={f.racha > 0 ? c.accion : c.tinta2}>
+              {t('amigos.racha', 'Racha: {n} sem.', { n: f.racha })}
+            </Texto>
+          </View>
+        )}
+        <Texto tam={14} color={c.tinta2}>
+          {estado}
+        </Texto>
+      </View>
+      {f.estado === 'ACTIVA' && (
+        <Anillo parte={f.dias / Math.max(1, f.meta)} tam={52} grosor={7} descripcion={estado}>
+          <Texto tam={15} peso="cifra">{`${f.dias}/${f.meta}`}</Texto>
+        </Anillo>
+      )}
+      <View style={{ alignItems: 'flex-end', minWidth: 44 }}>
+        <Texto tam={26} peso="cifra">
+          {f.puntos ?? '–'}
+        </Texto>
+        {f.puntos !== null && (
+          <Texto tam={12} color={c.tinta2}>
+            {t('amigos.pts', 'pts')}
           </Texto>
         )}
       </View>
-      <Texto color={c.tinta2}>{estado}</Texto>
-      <Texto tam={24} peso="cifra" style={{ width: 48, textAlign: 'right' }}>
-        {f.puntos ?? ''}
-      </Texto>
     </View>
   )
 }
@@ -95,6 +147,7 @@ export const Amigos: React.FC<Comun> = ({ ir }) => {
   const [explica, setExplica] = useState(false)
   const [codigo, setCodigo] = useState<string | null>(null)
   const [invita, setInvita] = useState(false)
+  const [seguro, setSeguro] = useState(false)
   const [falla, setFalla] = useState<string | null>(null)
   const refrescar = async () => {
     setCodigo(null)
@@ -132,19 +185,28 @@ export const Amigos: React.FC<Comun> = ({ ir }) => {
     <Pagina titulo={dato.nombre}>
       <Aviso texto={falla ?? error} />
       {dato.rachaCasa !== undefined && dato.rachaCasa !== null && (
-        <Panel destacado>
-          <Mascota
-            pose={dato.rachaCasa > 0 ? 'celebra' : 'hola'}
-            tam={84}
-            dice={
-              dato.rachaCasa > 0
-                ? t('amigos.racha_juntos', '¡Racha en equipo: {n} semanas seguidas cumpliendo todos!', {
-                    n: dato.rachaCasa,
-                  })
-                : t('amigos.racha_empieza', 'Cumplan todos esta semana y arranca su racha en equipo.')
-            }
-          />
-        </Panel>
+        <View style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 18, gap: 10 }}>
+          <Arte tipo="meta" sombra={false} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Llama viva={dato.rachaCasa > 0} tam={54} />
+            <View style={{ flex: 1 }}>
+              <Texto tam={44} peso="cifra" color="#FFFFFF">
+                {String(dato.rachaCasa)}
+              </Texto>
+              <Texto tam={15} peso="fuerte" color="#FFFFFF">
+                {t('amigos.racha_equipo', 'semanas de racha en equipo')}
+              </Texto>
+            </View>
+            <Mascota pose={dato.rachaCasa > 0 ? 'celebra' : 'hola'} tam={84} />
+          </View>
+          <Texto tam={15} color="#FFFFFF">
+            {dato.rachaCasa > 0
+              ? t('amigos.racha_juntos', '¡Racha en equipo: {n} semanas seguidas cumpliendo todos!', {
+                  n: dato.rachaCasa,
+                })
+              : t('amigos.racha_empieza', 'Cumplan todos esta semana y arranca su racha en equipo.')}
+          </Texto>
+        </View>
       )}
       <Panel titulo={t('amigos.semana', 'Esta semana')}>
         <Texto tam={15} color={c.tinta2}>
@@ -158,7 +220,7 @@ export const Amigos: React.FC<Comun> = ({ ir }) => {
             <Barra parte={reto.avance / reto.meta} descripcion={texto} />
           </>
         )}
-        <View>
+        <View style={{ gap: 8 }}>
           {dato.tabla.map((f, n) => (
             <FilaDeTabla key={`${f.nombre}-${n}`} f={f} />
           ))}
@@ -191,11 +253,20 @@ export const Amigos: React.FC<Comun> = ({ ir }) => {
             clase="plano"
             alTocar={() => hacer(api?.codigoNuevo().then((x) => setCodigo(x.codigo)))}
           />
-          <Boton
-            texto={t('amigos.salir', 'Salir del grupo')}
-            clase="plano"
-            alTocar={() => hacer(api?.salirDeCasa().then(refrescar))}
-          />
+          {seguro ? (
+            <>
+              <Texto color={c.aviso}>
+                {t('amigos.seguro', 'Dejarás de ver la tabla y la racha en equipo. Puedes volver con un código.')}
+              </Texto>
+              <Boton
+                texto={t('amigos.si_salir', 'Sí, salir del grupo')}
+                alTocar={() => hacer(api?.salirDeCasa().then(refrescar))}
+              />
+              <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={() => setSeguro(false)} />
+            </>
+          ) : (
+            <Boton texto={t('amigos.salir', 'Salir del grupo')} clase="plano" alTocar={() => setSeguro(true)} />
+          )}
         </Panel>
       )}
     </Pagina>

@@ -376,6 +376,8 @@ it('amigos: crea el grupo, ve la tabla, invita, cambia el código y sale', async
   await tocar('Cambiar el código')
   expect(screen.getByText('NUEVO234')).toBeTruthy()
   await tocar('Salir del grupo')
+  expect(screen.getByText(/Dejarás de ver la tabla/)).toBeTruthy()
+  await tocar('Sí, salir del grupo')
   await avanzar()
   expect(screen.getByText('Tengo un código')).toBeTruthy()
 })
