@@ -73,11 +73,11 @@ export const useEntreno = (ajustes: Ajustes) => {
     setDiagnostico((d) => [...d, `${hora} ${linea}`].slice(-MAX_DIAGNOSTICO))
   }, [])
 
-  const conectar = async (dePrueba: boolean): Promise<Cinta | null> => {
+  const conectar = async (dePrueba: boolean, todos = false): Promise<Cinta | null> => {
     setError(null)
     setConectando(true)
     try {
-      const equipo = dePrueba ? null : await elegirCinta()
+      const equipo = dePrueba ? null : await elegirCinta(todos)
       if (!dePrueba && !equipo) return null
       const enlace = equipo ? await abrirEnlace(equipo) : new SimuladorCinta()
       const nueva = await conectarCinta(enlace, ajustes.protocolo)

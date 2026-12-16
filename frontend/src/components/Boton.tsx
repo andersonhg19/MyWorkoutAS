@@ -1,9 +1,10 @@
 import React from 'react'
 
-import { Pressable, StyleProp, ViewStyle } from 'react-native'
+import { Pressable, PressableStateCallbackType, StyleProp, ViewStyle } from 'react-native'
 
 import { RADIO, useColores } from '@tema'
 
+import { Degradado } from './Degradado'
 import { Texto } from './Texto'
 
 interface Props {
@@ -18,6 +19,9 @@ interface Props {
   style?: StyleProp<ViewStyle>
 }
 
+/** En la web, Pressable también avisa cuando el puntero pasa por encima. */
+type Estado = PressableStateCallbackType & { hovered?: boolean }
+
 export const Boton: React.FC<Props> = ({
   texto,
   alTocar,
@@ -30,8 +34,9 @@ export const Boton: React.FC<Props> = ({
   style,
 }) => {
   const c = useColores()
-  const fondo = { principal: c.accion, normal: c.hundido, plano: 'transparent' }[clase]
-  const tinta = { principal: c.sobreAccion, normal: c.tinta, plano: c.accion }[clase]
+  const principal = clase === 'principal'
+  const fondo = { principal: 'transparent', normal: c.hundido, plano: 'transparent' }[clase]
+  const tinta = principal ? c.sobreAccion : clase === 'plano' ? c.accion : c.tinta
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,22 +44,30 @@ export const Boton: React.FC<Props> = ({
       accessibilityState={{ disabled: !!inactivo, selected: elegido }}
       disabled={inactivo}
       onPress={alTocar}
-      style={({ pressed }) => [
-        {
-          minHeight: alto,
-          paddingHorizontal: 16,
-          borderRadius: RADIO.control,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: fondo,
-          borderWidth: elegido ? 2 : 0,
-          borderColor: c.accion,
-          opacity: inactivo ? 0.45 : pressed ? 0.75 : 1,
-        },
-        style,
-      ]}
+      style={(estado: Estado) => {
+        const encima = !inactivo && estado.hovered
+        return [
+          {
+            minHeight: alto,
+            paddingHorizontal: 18,
+            borderRadius: principal ? RADIO.pastilla : RADIO.control,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: encima && !principal && clase === 'normal' ? c.linea : fondo,
+            borderWidth: elegido ? 2 : 0,
+            borderColor: c.accion,
+            opacity: inactivo ? 0.4 : 1,
+            transform: [{ scale: estado.pressed ? 0.96 : encima ? 1.02 : 1 }],
+            overflow: 'hidden' as const,
+          },
+          principal && !inactivo && { boxShadow: `0 ${encima ? 10 : 6}px ${encima ? 28 : 18}px ${c.brillo}` },
+          elegido && { backgroundColor: c.superficie },
+          style,
+        ]
+      }}
     >
-      <Texto tam={tam} peso="fuerte" color={tinta} style={{ textAlign: 'center' }}>
+      {principal && <Degradado colores={c.degradado} radio={RADIO.pastilla} />}
+      <Texto tam={tam} peso="fuerte" color={elegido ? c.accion : tinta} style={{ textAlign: 'center' }}>
         {texto}
       </Texto>
     </Pressable>

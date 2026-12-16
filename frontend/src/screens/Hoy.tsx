@@ -4,6 +4,7 @@ import { View, useWindowDimensions } from 'react-native'
 
 import { Cinta, hayBluetooth } from '@cinta'
 import { Boton } from '@componentes/Boton'
+import { Coco } from '@componentes/Coco'
 import { Cordillera } from '@componentes/Cordillera'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Aviso, Barra, Pagina, Panel } from '@componentes/Panel'
@@ -121,6 +122,14 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
           texto={e.conectando ? t('cinta.conectando', 'Conectando…') : t('cinta.conectar', 'Conectar cinta')}
           inactivo={e.conectando}
           alTocar={() => void e.conectar(false)}
+        />
+      ) : null}
+      {hayBluetooth() ? (
+        <Boton
+          texto={t('cinta.todos', '¿No aparece? Ver todos los equipos')}
+          clase="plano"
+          inactivo={e.conectando}
+          alTocar={() => void e.conectar(false, true)}
         />
       ) : (
         <Texto color={c.aviso}>
@@ -281,6 +290,17 @@ export const Hoy: React.FC<Comun> = (p) => {
         </Texto>
       )}
       <Aviso texto={p.entrenando.error} />
+      <Panel destacado>
+        <Coco
+          pose={p.entrenando.cinta ? 'corre' : 'hola'}
+          tam={96}
+          dice={
+            p.entrenando.cinta
+              ? t('coco.lista', '¡La cinta está lista! Elige tu entreno y vamos.')
+              : t('coco.hola', 'Soy Coco. Conecta la cinta y entrenamos juntos.')
+          }
+        />
+      </Panel>
       {ancha ? (
         <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
           <View style={{ flex: 1, gap: 16 }}>{semana}</View>

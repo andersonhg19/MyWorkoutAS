@@ -1,5 +1,11 @@
 # Bitácora — MyWorkoutAS
 
+## 2026-12-15 — Estilo nuevo y Coco
+
+- **Estilo "Fuego"**: fondo oscuro, degradado naranja→fucsia, botones con brillo, paneles que aparecen con movimiento.
+- **Coco**, la mascota: cocker spaniel con ropa de gimnasio, dibujado en SVG con animación (saluda, corre, celebra, pesas, descansa).
+- **"¿No aparece? Ver todos los equipos"**: Anderson no veía su cinta en la lista de Bluefy. Este botón muestra cualquier equipo cercano.
+
 ## 2026-12-15 — De 8 a 20 planes
 
 - **12 planes nuevos** y 24 entrenos sueltos a la medida de cada persona. Cada ficha dice en qué se basa y qué parte es progresión propia.

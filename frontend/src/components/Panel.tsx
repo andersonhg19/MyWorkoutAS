@@ -1,25 +1,61 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 
-import { Pressable, ScrollView, StyleProp, TextInput, TextInputProps, View, ViewStyle } from 'react-native'
+import { Animated, Pressable, ScrollView, StyleProp, TextInput, TextInputProps, View, ViewStyle } from 'react-native'
 
 import { FUENTE, RADIO, useColores } from '@tema'
 
 import { Boton } from './Boton'
+import { Degradado } from './Degradado'
 import { Texto } from './Texto'
 
-type Hijos = React.PropsWithChildren<{ titulo?: string; style?: StyleProp<ViewStyle> }>
+type Hijos = React.PropsWithChildren<{
+  titulo?: string
+  style?: StyleProp<ViewStyle>
+  /** Con fondo en degradado: para lo más importante de la pantalla. */
+  destacado?: boolean
+}>
 
-export const Panel: React.FC<Hijos> = ({ titulo, style, children }) => {
+/** Aparece subiendo un poco. Sin animaciones si la persona las desactivó en su sistema. */
+const useEntrada = () => {
+  const valor = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (quieto) return valor.setValue(1)
+    Animated.timing(valor, { toValue: 1, duration: 380, useNativeDriver: false }).start()
+  }, [valor])
+  return {
+    opacity: valor,
+    transform: [{ translateY: valor.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+  }
+}
+
+export const Panel: React.FC<Hijos> = ({ titulo, style, destacado, children }) => {
   const c = useColores()
+  const entrada = useEntrada()
   return (
-    <View style={[{ backgroundColor: c.superficie, borderRadius: RADIO.panel, padding: 20, gap: 14 }, style]}>
+    <Animated.View
+      style={[
+        {
+          backgroundColor: c.superficie,
+          borderRadius: RADIO.panel,
+          padding: 20,
+          gap: 14,
+          borderWidth: 1,
+          borderColor: 'rgba(255, 255, 255, 0.07)',
+          overflow: 'hidden',
+        },
+        entrada,
+        style,
+      ]}
+    >
+      {destacado && <Degradado colores={c.degradado} opacidad={0.22} radio={RADIO.panel} />}
       {titulo && (
         <Texto tam={20} peso="fuerte" role="heading">
           {titulo}
         </Texto>
       )}
       {children}
-    </View>
+    </Animated.View>
   )
 }
 
@@ -46,9 +82,12 @@ export const Pagina: React.FC<React.PropsWithChildren<PropsPagina>> = ({ titulo,
             style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
           />
         )}
-        <Texto tam={32} peso="fuerte" role="heading">
+        <Texto tam={34} peso="fuerte" role="heading">
           {titulo}
         </Texto>
+        <View style={{ width: 56, height: 5, borderRadius: 3, overflow: 'hidden' }}>
+          <Degradado colores={c.degradado} />
+        </View>
       </View>
       {children}
     </ScrollView>

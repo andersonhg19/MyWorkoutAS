@@ -8,13 +8,18 @@ export const hayBluetooth = (): boolean => typeof navigator !== 'undefined' && !
 
 const aBytes = (v: DataView) => new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))
 
-/** Abre el selector del navegador. Devuelve null si la persona lo cerró sin elegir. */
-export const elegirCinta = async (): Promise<BluetoothDevice | null> => {
+/** Abre el selector del navegador. Devuelve null si la persona lo cerró sin elegir.
+ *  `todos`: muestra cualquier equipo cercano, para cintas que no anuncian su servicio. */
+export const elegirCinta = async (todos = false): Promise<BluetoothDevice | null> => {
   try {
-    return await navigator.bluetooth.requestDevice({
-      filters: [{ services: [0x1826] }, { services: [0xfff0] }, { namePrefix: 'FS-' }],
-      optionalServices: SERVICIOS,
-    })
+    return await navigator.bluetooth.requestDevice(
+      todos
+        ? { acceptAllDevices: true, optionalServices: SERVICIOS }
+        : {
+            filters: [{ services: [0x1826] }, { services: [0xfff0] }, { namePrefix: 'FS-' }],
+            optionalServices: SERVICIOS,
+          },
+    )
   } catch (e) {
     if (e instanceof Error && e.name === 'NotFoundError') return null
     throw e
