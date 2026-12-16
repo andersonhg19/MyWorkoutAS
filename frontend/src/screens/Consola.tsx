@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { View, useWindowDimensions } from 'react-native'
 
 import { Cinta, redondearA } from '@cinta'
+import { Anillo } from '@componentes/Anillo'
 import { Boton } from '@componentes/Boton'
 import { Control } from '@componentes/Control'
 import { Dato } from '@componentes/Dato'
@@ -135,6 +136,8 @@ export const Consola: React.FC<Props> = (p) => {
   const esfuerzo = e.pulso
     ? { rotulo: 'Pulso', valor: String(e.pulso) }
     : { rotulo: 'Ritmo por km', valor: aRitmo(l.velocidad) }
+  /** El anillo: la meta si hay; si no, el plan; si no, el minuto en curso. */
+  const progreso = p.meta ? parte : total ? e.segundos / total : (e.segundos % 60) / 60
   const cambio = aReloj(Math.ceil(e.restanTramo ?? 0))
   const tiempo = <Dato rotulo="Tiempo" valor={aReloj(e.segundos)} tam={grande} tamRotulo={rotulo} />
   const distancia = (
@@ -192,10 +195,26 @@ export const Consola: React.FC<Props> = (p) => {
         </>
       ) : (
         <>
-          <View style={{ flexGrow: 0 }}>{tiempo}</View>
-          <View style={{ flexDirection: 'row', gap: 16 }}>
-            {distancia}
-            {secundario}
+          <View style={{ alignItems: 'center' }}>
+            <Anillo
+              parte={progreso}
+              tam={Math.min(width - 48, baja ? 220 : 280)}
+              grosor={16}
+              descripcion={`Avance ${Math.floor(progreso * 100)} %`}
+            >
+              <Dato rotulo="Tiempo" valor={aReloj(e.segundos)} tam={baja ? 56 : 72} tamRotulo={rotulo} centro />
+              <Texto tam={15} color={c.tinta2}>{`${Math.round(e.kcal)} kcal`}</Texto>
+            </Anillo>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Dato rotulo="Distancia" valor={aKm(e.distanciaM)} unidad="km" tam={36} tamRotulo={14} ficha />
+            {p.meta?.tipo === 'pasos' && pasos !== null ? (
+              <Dato rotulo="Pasos (estimados)" valor={pasos.toLocaleString('es-CO')} tam={36} tamRotulo={14} ficha />
+            ) : p.meta?.tipo === 'kcal' ? (
+              <Dato rotulo="Calorías" valor={String(Math.round(e.kcal))} unidad="kcal" tam={36} tamRotulo={14} ficha />
+            ) : (
+              <Dato {...esfuerzo} tam={36} tamRotulo={14} ficha />
+            )}
           </View>
           {tramo && !baja && <Texto tam={20} peso="fuerte">{`${NOMBRES[tramo.intencion]}, cambia en ${cambio}`}</Texto>}
         </>

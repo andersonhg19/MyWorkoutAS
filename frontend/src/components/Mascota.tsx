@@ -324,12 +324,14 @@ export const svgMascota = (pose: Pose): string => {
         <ellipse cx="96.5" cy="80.5" rx="3" ry="1.7" fill="#fff" opacity="0.55"/>
         <circle cx="86" cy="92" r="1" fill="${PELO_SOMBRA}"/><circle cx="83" cy="88" r="1" fill="${PELO_SOMBRA}"/>
         <circle cx="114" cy="92" r="1" fill="${PELO_SOMBRA}"/><circle cx="117" cy="88" r="1" fill="${PELO_SOMBRA}"/>
-        <path d="M88 94 q12 10 24 0" stroke="${OSCURO}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        ${
-          m.lengua
-            ? `<path d="M95 98 q5 14 10 0 z" fill="#FF6B8A"><animateTransform attributeName="transform" type="translate" dur="0.4s" repeatCount="indefinite" values="0 0;0 1.5;0 0"/></path>`
-            : ''
-        }
+        <path d="M86 93 q14 4 28 0 q-2 13 -14 13 q-12 0 -14 -13 z" fill="#5A1A1A"/>
+        <path d="M86 93 q14 4 28 0" stroke="${OSCURO}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <g>
+          ${m.lengua ? '<animateTransform attributeName="transform" type="translate" dur="0.35s" repeatCount="indefinite" values="0 0;0 2;0 0"/>' : '<animateTransform attributeName="transform" type="translate" dur="2.4s" repeatCount="indefinite" values="0 0;0 1;0 0"/>'}
+          <path d="M92 100 q8 -4 16 0 v8 q0 9 -8 9 q-8 0 -8 -9 z" fill="#FF6B8A" stroke="#E04A6E" stroke-width="1.2"/>
+          <path d="M100 101 v9" stroke="#E04A6E" stroke-width="1.4" stroke-linecap="round"/>
+          <ellipse cx="96" cy="108" rx="1.6" ry="3" fill="#fff" opacity="0.35"/>
+        </g>
         ${sudor}
       </g>
       ${arriba ? `<g transform="translate(100 118) scale(0.8) translate(-100 -118)">${brazos}</g>` : ''}

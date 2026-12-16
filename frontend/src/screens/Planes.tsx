@@ -3,10 +3,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Linking, View } from 'react-native'
 
 import { hayBluetooth } from '@cinta'
+import type { TipoArte } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Aviso, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
@@ -38,6 +40,10 @@ import type { Comun } from './comun'
 
 /** Minutos. Recortar menos que esto no se nota. */
 const RECORTE_VISIBLE = 5
+
+/** La portada de cada plan: correr, cuestas o caminar. */
+const tipoDePlan = (p: Plan): TipoArte =>
+  p.usaCarrera ? 'correr' : /cuesta|montaña|12-3-30/i.test(p.nombre) ? 'cuesta' : 'caminar'
 
 const durezaDe = (t: T, { dureza }: Plan): string =>
   ({
@@ -209,35 +215,36 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
         ]}
         alElegir={setTiempo}
       />
-      <Panel>
-        {!visibles.length && <Texto>{t('planes.ninguno', 'Ningún plan cumple esos filtros.')}</Texto>}
-        {visibles.map(({ plan, faltan, recomendado }) => (
-          <View key={plan.id} style={{ gap: 2 }}>
-            <Fila
-              texto={plan.nombre}
-              detalle={
-                recomendado
-                  ? t('planes.recomendado', 'Recomendado')
-                  : t('planes.semanas', '{n} semanas', { n: plan.semanas })
-              }
+      {!visibles.length && <Texto>{t('planes.ninguno', 'Ningún plan cumple esos filtros.')}</Texto>}
+      {visibles.map(({ plan, faltan, recomendado }) => {
+        const detalle = recomendado
+          ? t('planes.recomendado', 'Recomendado')
+          : t('planes.semanas', '{n} semanas', { n: plan.semanas })
+        return (
+          <View key={plan.id} style={{ gap: 6 }}>
+            <Tarjeta
+              tipo={tipoDePlan(plan)}
+              alto={recomendado ? 210 : 176}
+              pose={recomendado ? (plan.usaCarrera ? 'corre' : 'hola') : undefined}
+              marca={recomendado ? detalle : t('planes.semanas', '{n} semanas', { n: plan.semanas })}
+              titulo={plan.nombre}
+              sub={plan.paraQuien}
+              datos={[
+                durezaDe(t, plan),
+                t('planes.dias_sem', '{n} días/sem', { n: plan.sesionesPorSemana }),
+                t('planes.hasta_min', 'hasta {n} min', { n: Math.round(plan.minutosMax) }),
+              ]}
+              etiqueta={`${plan.nombre}: ${detalle}`}
               alTocar={() => ir(`planes/${plan.id}`)}
             />
-            <Texto tam={16}>{plan.paraQuien}</Texto>
-            <Texto tam={15} color={c.tinta2}>
-              {t('planes.ficha', '{dureza}. {dias} días por semana, hasta {min} min.', {
-                dureza: durezaDe(t, plan),
-                dias: plan.sesionesPorSemana,
-                min: Math.round(plan.minutosMax),
-              })}
-            </Texto>
             {faltan.length > 0 && (
               <Texto tam={15} color={c.aviso}>
                 {t('planes.te_falta', 'Te falta: {que}.', { que: faltan.join('; ') })}
               </Texto>
             )}
           </View>
-        ))}
-      </Panel>
+        )
+      })}
     </>
   )
 }

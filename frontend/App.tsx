@@ -26,9 +26,9 @@ import { PantallaRutina } from '@pantallas/Rutina'
 import type { Comun } from '@pantallas/comun'
 import type { Sensacion } from '@servicios/casa'
 import { useColores } from '@tema'
-import ArchivoNarrow_700Bold from '@tema/fuentes/ArchivoNarrow_700Bold.woff2'
-import Archivo_500Medium from '@tema/fuentes/Archivo_500Medium.woff2'
-import Archivo_700Bold from '@tema/fuentes/Archivo_700Bold.woff2'
+import BarlowCondensed_700Bold from '@tema/fuentes/BarlowCondensed_700Bold.woff2'
+import Barlow_500Medium from '@tema/fuentes/Barlow_500Medium.woff2'
+import Barlow_700Bold from '@tema/fuentes/Barlow_700Bold.woff2'
 
 import type { SesionDePlan } from './src/planes'
 
@@ -212,7 +212,7 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
 }
 
 export default function App() {
-  const [fuentes, errorFuentes] = useFonts({ Archivo_500Medium, Archivo_700Bold, ArchivoNarrow_700Bold })
+  const [fuentes, errorFuentes] = useFonts({ Barlow_500Medium, Barlow_700Bold, BarlowCondensed_700Bold })
   const c = useColores()
   const [ajustes, setAjustes] = useState<Ajustes>(AJUSTES_INICIALES)
   useEffect(() => void leerAjustes().then(setAjustes), [])

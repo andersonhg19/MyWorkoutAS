@@ -1,4 +1,4 @@
-import { abrirEnlace, elegirCinta } from '../enlaceWeb'
+import { abrirEnlace, cortoDe, elegirCinta } from '../enlaceWeb'
 
 const pedir = jest.fn()
 beforeEach(() => {
@@ -72,5 +72,16 @@ describe('abrir el enlace', () => {
     const e = await abrirEnlace(equipoCon([['0000fff1-0000-1000-8000-00805f9b34fb', 'abc']], true) as never)
     expect(e.canal('fff1')).not.toBeNull()
     expect(e.vistos).toEqual(['fff1', 'abc'])
+  })
+})
+
+describe('identificadores de Bluefy', () => {
+  it('entiende la forma larga, la de 8 y la de 4, en mayúsculas o minúsculas', () => {
+    expect(cortoDe('0000FFF1-0000-1000-8000-00805F9B34FB')).toBe('fff1')
+    expect(cortoDe('0000FFF2')).toBe('fff2')
+    expect(cortoDe('FFF1')).toBe('fff1')
+    expect(cortoDe('2ACD')).toBe('2acd')
+    expect(cortoDe(undefined)).toBeNull()
+    expect(cortoDe('6e400001-b5a3-f393-e0a9-e50e24dcca9e')).toBeNull()
   })
 })

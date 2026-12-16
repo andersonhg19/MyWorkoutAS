@@ -6,7 +6,10 @@ import { Canal, Enlace } from './tipos'
 /* Con el identificador largo: Bluefy no siempre entiende los números cortos. */
 const largo = (n: number) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`
 const SERVICIOS = [0x1826, 0xfff0, 0xffe0, 0xae00, 0xfee7, 0xffd0, 0x180a].map(largo)
-const CORTO = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/
+const CORTO = /^(?:0000)?([0-9a-f]{4})(?:-0000-1000-8000-00805f9b34fb)?$/
+
+/** Chrome da el identificador largo; Bluefy (iOS) puede dar "FFF1" o "0000FFF1". Todos quedan en "fff1". */
+export const cortoDe = (uuid?: string): string | null => CORTO.exec((uuid ?? '').toLowerCase())?.[1] ?? null
 
 export const hayBluetooth = (): boolean => typeof navigator !== 'undefined' && !!navigator.bluetooth
 
@@ -61,9 +64,8 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
   const leerServicio = async (s: BluetoothRemoteGATTService) => {
     for (const c of await s.getCharacteristics()) {
       /* Bluefy los da en mayúsculas; Chrome, en minúsculas. */
-      const uuid = c.uuid.toLowerCase()
-      const corto = CORTO.exec(uuid)?.[1]
-      vistos.push(corto ?? uuid)
+      const corto = cortoDe(c.uuid)
+      vistos.push(corto ?? c.uuid.toLowerCase())
       if (corto && !canales.has(corto)) canales.set(corto, crearCanal(c, enTurno))
     }
   }
@@ -80,7 +82,9 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
         if (s) servicios.push(s)
       }
     }
-    for (const s of servicios) await leerServicio(s)
+    for (const s of servicios) {
+      await leerServicio(s).catch((x) => vistos.push(`(${textoDeError(x)})`))
+    }
   } catch (e) {
     gatt.disconnect()
     throw e

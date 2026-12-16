@@ -37,7 +37,7 @@ export const CLARO: Colores = {
   brillo: 'rgba(190, 18, 60, 0.3)',
 }
 
-export const FUENTE = { texto: 'Archivo_500Medium', fuerte: 'Archivo_700Bold', cifra: 'ArchivoNarrow_700Bold' } as const
+export const FUENTE = { texto: 'Barlow_500Medium', fuerte: 'Barlow_700Bold', cifra: 'BarlowCondensed_700Bold' } as const
 export const RADIO = { control: 16, panel: 24, pastilla: 999 } as const
 
 /** Siempre el oscuro: es el estilo de la app. El claro queda listo para una opción futura. */
