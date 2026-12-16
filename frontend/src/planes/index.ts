@@ -1,5 +1,5 @@
 export { PLANES, esDescarga, planDe } from './catalogo'
-export { CRIBADO, evaluarCribado } from './cribado'
+export { CRIBADO, evaluarCribado, sinPreguntas } from './cribado'
 export type { IdPregunta, RespuestasCribado, Restriccion, ResultadoCribado } from './cribado'
 export { fcMaxima, imc, ritmosIniciales, zonasDePulso } from './fisiologia'
 export type { Ritmos, ZonaDePulso } from './fisiologia'

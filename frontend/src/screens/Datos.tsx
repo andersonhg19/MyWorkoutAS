@@ -5,6 +5,7 @@ import { View } from 'react-native'
 import { Boton } from '@componentes/Boton'
 import { Aviso, Campo, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
+import { PREGUNTAS_DE_SALUD } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { aFecha } from '@logica/formato'
@@ -12,7 +13,7 @@ import { alVolver, perfilDeEntreno } from '@logica/miPlan'
 import type { Perfil } from '@servicios/casa'
 import { useColores } from '@tema'
 
-import { CRIBADO, RespuestasCribado, evaluarCribado, ritmosIniciales } from '../planes'
+import { CRIBADO, RespuestasCribado, evaluarCribado, ritmosIniciales, sinPreguntas } from '../planes'
 
 const NUEVO: Omit<Perfil, 'nombre'> = {
   nacimiento: 1990,
@@ -51,7 +52,9 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
   const { corre, ritmoTrotar, ritmo5k } = p.entreno
   const base = ritmo5k ? 'cincoK' : ritmoTrotar ? 'trota' : 'nada'
   const { caminar } = ritmosIniciales(perfilDeEntreno({ ...p, nacimiento: numero(textos.nacimiento) || p.nacimiento }))
-  const contestadas = CRIBADO.every((q) => cribado[q.id] !== undefined)
+  const alerta = CRIBADO.some((q) => q.efecto !== 'base' && cribado[q.id])
+  const [verSalud, setVerSalud] = useState(PREGUNTAS_DE_SALUD || alerta)
+  const contestadas = !verSalud || CRIBADO.every((q) => cribado[q.id] !== undefined)
   const resultado = contestadas ? evaluarCribado(cribado) : null
   const pideVistoBueno = CRIBADO.some((q) => q.efecto === 'ambar' && cribado[q.id])
 
@@ -60,6 +63,7 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
     setError(null)
     const datos = {
       ...p,
+      entreno: verSalud ? p.entreno : { ...p.entreno, cribado: sinPreguntas(p.entreno.nivel, cribado) },
       nacimiento: numero(textos.nacimiento),
       pesoKg: numero(textos.peso),
       alturaCm: numero(textos.altura),
@@ -158,8 +162,8 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
           rotulo={t('datos.objetivo', '¿Qué buscas?')}
           valor={p.entreno.objetivo}
           opciones={[
+            ['peso', t('objetivo.peso', 'Bajar de peso')],
             ['habito', t('objetivo.habito', 'Crear el hábito')],
-            ['peso', t('objetivo.peso', 'Cuidar el peso')],
             ['resistencia', t('objetivo.resistencia', 'Aguantar más')],
             ['cinco_k', t('objetivo.cinco_k', 'Correr 5 km')],
             ['diez_k', t('objetivo.diez_k', 'Correr 10 km')],
@@ -272,44 +276,57 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
         />
       </Panel>
 
-      <Panel titulo={t('datos.salud', 'Antes de empezar')}>
-        <Texto tam={15} color={c.tinta2}>
-          {t('datos.salud_nota', 'No es un diagnóstico: ayuda a decidir si conviene consultar primero.')}
-        </Texto>
-        {CRIBADO.map((q) => (
-          <View key={q.id} style={{ gap: 8 }}>
-            <Texto>{q.texto}</Texto>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {siNo.map(([v, texto]) => (
-                <Boton
-                  key={texto}
-                  texto={texto}
-                  etiqueta={`${texto}: ${q.texto}`}
-                  elegido={cribado[q.id] === v}
-                  alto={48}
-                  style={{ minWidth: 88 }}
-                  alTocar={() => responder({ [q.id]: v })}
-                />
-              ))}
+      {!verSalud && (
+        <Panel titulo={t('datos.salud_opcional', 'Salud (opcional)')}>
+          <Texto tam={15} color={c.tinta2}>
+            {t(
+              'datos.salud_opcional_nota',
+              'Damos por hecho que no tienes ninguna condición. Si tienes alguna, respóndelas y el plan se ajusta.',
+            )}
+          </Texto>
+          <Boton texto={t('datos.salud_responder', 'Responder preguntas de salud')} alTocar={() => setVerSalud(true)} />
+        </Panel>
+      )}
+      {verSalud && (
+        <Panel titulo={t('datos.salud', 'Antes de empezar')}>
+          <Texto tam={15} color={c.tinta2}>
+            {t('datos.salud_nota', 'No es un diagnóstico: ayuda a decidir si conviene consultar primero.')}
+          </Texto>
+          {CRIBADO.map((q) => (
+            <View key={q.id} style={{ gap: 8 }}>
+              <Texto>{q.texto}</Texto>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {siNo.map(([v, texto]) => (
+                  <Boton
+                    key={texto}
+                    texto={texto}
+                    etiqueta={`${texto}: ${q.texto}`}
+                    elegido={cribado[q.id] === v}
+                    alto={48}
+                    style={{ minWidth: 88 }}
+                    alTocar={() => responder({ [q.id]: v })}
+                  />
+                ))}
+              </View>
             </View>
-          </View>
-        ))}
-        {pideVistoBueno && (
-          <Opciones
-            rotulo={t('datos.visto', '¿Un profesional de la salud te autorizó a hacer ejercicio?')}
-            valor={cribado.vistoBueno ?? false}
-            opciones={siNo}
-            alElegir={(vistoBueno) => responder({ vistoBueno })}
-          />
-        )}
-        {resultado?.resultado === 'consulta' && (
-          <Aviso
-            texto={t('datos.consulta', 'Consulta antes de empezar un plan: {motivos}.', {
-              motivos: resultado.motivos.join('; '),
-            })}
-          />
-        )}
-      </Panel>
+          ))}
+          {pideVistoBueno && (
+            <Opciones
+              rotulo={t('datos.visto', '¿Un profesional de la salud te autorizó a hacer ejercicio?')}
+              valor={cribado.vistoBueno ?? false}
+              opciones={siNo}
+              alElegir={(vistoBueno) => responder({ vistoBueno })}
+            />
+          )}
+          {resultado?.resultado === 'consulta' && (
+            <Aviso
+              texto={t('datos.consulta', 'Consulta antes de empezar un plan: {motivos}.', {
+                motivos: resultado.motivos.join('; '),
+              })}
+            />
+          )}
+        </Panel>
+      )}
 
       <Aviso texto={error} />
       <Boton

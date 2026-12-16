@@ -25,7 +25,7 @@ const DESEADO: Record<Objetivo, IdPlan> = {
 }
 const POR_OBJETIVO: Record<Objetivo, string> = {
   habito: 'Quieres crear el hábito: empezamos corto y fácil.',
-  peso: 'Quieres cuidar tu peso: la cuesta suave suma trabajo con poco impacto.',
+  peso: 'Quieres bajar de peso: caminar en cuesta suma trabajo sin castigar las rodillas.',
   resistencia: 'Quieres aguantar más: subimos los minutos poco a poco.',
   cinco_k: 'Quieres correr 5 km: vamos por etapas.',
   diez_k: 'Quieres correr 10 km: casi todo será suave, con una sesión firme por semana.',

@@ -187,7 +187,6 @@ const conPerfil = async () => {
   escribir('Año de nacimiento', '1990')
   escribir('Peso (kg)', '70,5')
   escribir('Altura (cm)', '170')
-  for (const q of CRIBADO) await tocar(`${q.efecto === 'base' ? 'Sí' : 'No'}: ${q.texto}`)
   await tocar('Guardar')
 }
 
@@ -259,6 +258,24 @@ it('dice cuánto corre y en Planes ve qué puede seguir y qué le falta', async 
   expect(de('/perfil/save')[1].cuerpo).toMatchObject({
     entreno: { corre: true, objetivo: 'diez_k', ritmoTrotar: 8, ritmo5k: 8.33 },
   })
+})
+
+it('las preguntas de salud son opcionales; abiertas, una alarma frena el plan', async () => {
+  await entrar()
+  await tocar('Cuéntanos de ti')
+  escribir('Año de nacimiento', '1996')
+  escribir('Peso (kg)', '115')
+  escribir('Altura (cm)', '176')
+  await tocar('¿Qué buscas?: Bajar de peso')
+  await tocar('Guardar')
+  expect(de('/perfil/save')[0].cuerpo).toMatchObject({
+    entreno: { objetivo: 'peso', cribado: { pecho: false, activo: false } },
+  })
+  await pestana('Perfil')
+  await tocar(/Mis datos y mi meta/)
+  await tocar('Responder preguntas de salud')
+  await tocar(`Sí: ${CRIBADO[0].texto}`)
+  expect(screen.getByText(/Consulta antes de empezar/)).toBeTruthy()
 })
 
 it('la cinta de prueba no sube, no cuenta y no despierta al reloj', async () => {

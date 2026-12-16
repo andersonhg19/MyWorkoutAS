@@ -1,5 +1,5 @@
 /* Cuestionario propio, no validado. No diagnostica: decide si conviene consultar antes de empezar. */
-import type { PerfilDeEntreno } from './tipos'
+import type { Nivel, PerfilDeEntreno } from './tipos'
 
 export type EfectoCribado = 'rojo' | 'ambar' | 'hoy_no' | 'sin_peso' | 'base'
 export type Restriccion = 'sin_peso' | 'sin_pulso' | 'sin_fuerte'
@@ -121,6 +121,13 @@ export const evaluarCribado = (respuestas: RespuestasCribado): ResultadoCribado 
     restricciones,
   }
 }
+
+/** Cuando no se preguntó: lo no contestado se da por sano y la base sale de cuánto se mueve. */
+export const sinPreguntas = (nivel: Nivel, antes: RespuestasCribado = {}): RespuestasCribado => ({
+  ...Object.fromEntries(CRIBADO.map((q) => [q.id, false])),
+  ...antes,
+  activo: nivel === 'regular' || nivel === 'activo',
+})
 
 /** En embarazo y en menores de edad no se pasa de intensidad moderada. */
 export const soloSuave = (perfil: Pick<PerfilDeEntreno, 'edad' | 'embarazo'>): boolean =>

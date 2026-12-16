@@ -1,3 +1,7 @@
+/** Preguntas de salud a la vista desde el principio. Apagadas, se dan por sanas y se pueden abrir a mano.
+ *  Para encenderlas: EXPO_PUBLIC_PREGUNTAS_DE_SALUD=si al construir la web. */
+export const PREGUNTAS_DE_SALUD = process.env.EXPO_PUBLIC_PREGUNTAS_DE_SALUD === 'si'
+
 interface Lugar {
   protocol: string
   hostname: string
