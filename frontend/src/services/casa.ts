@@ -190,6 +190,7 @@ export const crearCasa = (pedir: Pedir) => {
     sensacion: (id: string, sensacion: Sensacion) => e<SesionServidor>(`/sesion/sensacion/${id}`, { sensacion }),
     borrarSesion: (id: string) => e<boolean>(`/sesion/delete/${id}`),
     reloj: () => e<Reloj>('/reloj/estado'),
+    bitacoraCinta: (lineas: string[]) => e<number>('/diagnostico/cinta', { lineas }),
     vincularReloj: () => e<Reloj>('/reloj/vincular'),
     desvincularReloj: () => e<boolean>('/reloj/desvincular'),
     empezarReloj: (tipo: 'caminar' | 'correr' | 'prueba') => e<boolean>('/reloj/empezar', { tipo }),

@@ -1,3 +1,4 @@
+import { anotarCinta } from './bitacora'
 import { Cinta, LECTURA_VACIA, LIMITES_PRUDENTES, Lectura, Limites, Objetivo, Protocolo } from './tipos'
 
 const INSISTENCIAS_PARAR = 6
@@ -119,6 +120,7 @@ export abstract class CintaBase implements Cinta {
   }
 
   protected anotar(linea: string) {
+    anotarCinta(`nota: ${linea}`)
     this.diagnosticos.forEach((o) => o(linea))
   }
 

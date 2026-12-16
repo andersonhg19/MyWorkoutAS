@@ -1,6 +1,22 @@
 {
   "components" : {
     "schemas" : {
+      "BitacoraDTO" : {
+        "properties" : {
+          "lineas" : {
+            "items" : {
+              "maxLength" : 300,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 400,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "lineas" ],
+        "type" : "object"
+      },
       "CasaDTO" : {
         "properties" : {
           "codigo" : {
@@ -762,6 +778,35 @@
         },
         "summary" : "Guarda peso y medidas del dia; el mismo dia se reemplaza",
         "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/diagnostico/cinta" : {
+      "post" : {
+        "operationId" : "cinta",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BitacoraDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Anota en el log del servidor lo que la web hablo con la cinta",
+        "tags" : [ "Diagnostico" ]
       }
     },
     "/v1/pausa/save" : {

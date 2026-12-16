@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Cinta, SimuladorCinta, abrirEnlace, conectarCinta, elegirCinta } from '@cinta'
+import { anotarCinta, tomarBitacora } from '@cinta/bitacora'
 import { useCuenta } from '@contextos/Cuenta'
 import {
   Ajustes,
@@ -44,6 +45,7 @@ const BORRADOR_CADA_MS = 20000
 const REVISAR_BORRADORES_MS = 65000
 /** Cada cuánto mira si el reloj empezó o terminó. */
 const MIRAR_RELOJ_MS = 3000
+const MANDAR_BITACORA_MS = 5000
 /** El texto del error tal cual; si no trae, al menos su nombre, para saber qué pasó. */
 const mensaje = (e: unknown) =>
   e instanceof Error && e.message ? e.message : `Algo falló con la cinta. ${textoDeError(e)}`
@@ -98,6 +100,9 @@ export const useEntreno = (ajustes: Ajustes) => {
       return nueva
     } catch (e) {
       setError(mensaje(e))
+      anotarCinta(`!! al conectar: ${textoDeError(e)}`)
+      const lineas = tomarBitacora()
+      if (api && !dePrueba && lineas.length) void api.bitacoraCinta(lineas).catch(() => undefined)
       return null
     } finally {
       setConectando(false)
@@ -180,6 +185,19 @@ export const useEntreno = (ajustes: Ajustes) => {
     }
   }
   const hayCinta = !!cinta
+  /* Mientras haya cinta de verdad, lo que habló con ella va al servidor de la casa cada 5 s, para depurar. */
+  useEffect(() => {
+    if (!api || !hayCinta || dePrueba) return
+    const mandar = () => {
+      const lineas = tomarBitacora()
+      if (lineas.length) void api.bitacoraCinta(lineas).catch(() => undefined)
+    }
+    const t = setInterval(mandar, MANDAR_BITACORA_MS)
+    return () => {
+      clearInterval(t)
+      mandar()
+    }
+  }, [api, hayCinta, dePrueba])
   useEffect(() => {
     if (!api || !hayCinta || dePrueba) return
     let vivo = true

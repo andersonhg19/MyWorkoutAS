@@ -1,6 +1,7 @@
 /* Web Bluetooth: Chrome en la tablet y en Android, Bluefy en el iPhone. Exige HTTPS y que la persona toque un botón. */
 import { textoDeError } from '@logica/errores'
 
+import { anotarCinta, anotarLlegada, hex, reiniciarBitacora } from './bitacora'
 import { Canal, Enlace } from './tipos'
 
 /* Con el identificador largo: Bluefy no siempre entiende los números cortos. */
@@ -51,6 +52,8 @@ export const elegirCinta = async (todos = false): Promise<BluetoothDevice | null
 export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
   const gatt = equipo.gatt
   if (!gatt) throw new Error('El equipo no permite conexión')
+  reiniciarBitacora()
+  anotarCinta(`conectando a ${equipo.name ?? '?'}`)
   const servidor = await gatt.connect()
   const canales = new Map<string, Canal>()
   /* Chrome falla con "GATT operation already in progress" si dos operaciones coinciden: un turno por equipo. */
@@ -66,7 +69,8 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
       /* Bluefy los da en mayúsculas; Chrome, en minúsculas. */
       const corto = cortoDe(c.uuid)
       vistos.push(corto ?? c.uuid.toLowerCase())
-      if (corto && !canales.has(corto)) canales.set(corto, crearCanal(c, enTurno))
+      anotarCinta(`canal ${corto ?? c.uuid} [${propiedades(c)}]`)
+      if (corto && !canales.has(corto)) canales.set(corto, crearCanal(c, enTurno, corto))
     }
   }
   try {
@@ -91,6 +95,7 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
   }
   let alCorte: (() => void) | null = null
   const corte = () => {
+    anotarCinta('la cinta cortó la conexión')
     equipo.removeEventListener('gattserverdisconnected', corte)
     alCorte?.()
   }
@@ -110,22 +115,49 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
   }
 }
 
-const crearCanal = (c: BluetoothRemoteGATTCharacteristic, enTurno: <T>(f: () => Promise<T>) => Promise<T>): Canal => ({
+const propiedades = (c: BluetoothRemoteGATTCharacteristic) =>
+  (['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'] as const).filter((k) => c.properties?.[k]).join('+')
+
+const crearCanal = (
+  c: BluetoothRemoteGATTCharacteristic,
+  enTurno: <T>(f: () => Promise<T>) => Promise<T>,
+  nombre: string,
+): Canal => ({
   leer: () => enTurno(async () => aBytes(await c.readValue())),
   escribir: (bytes) =>
     enTurno(async () => {
       const datos = bytes.slice().buffer
       /* Bluefy y versiones viejas solo tienen writeValue. */
-      if (c.properties.write && c.writeValueWithResponse) await c.writeValueWithResponse(datos)
-      else if (c.properties.writeWithoutResponse && c.writeValueWithoutResponse)
-        await c.writeValueWithoutResponse(datos)
-      else await c.writeValue(datos)
+      const modo =
+        c.properties.write && typeof c.writeValueWithResponse === 'function'
+          ? 'con respuesta'
+          : c.properties.writeWithoutResponse && typeof c.writeValueWithoutResponse === 'function'
+            ? 'sin respuesta'
+            : 'writeValue'
+      anotarCinta(`-> ${nombre} ${hex(bytes)} (${modo})`)
+      try {
+        if (modo === 'con respuesta') await c.writeValueWithResponse(datos)
+        else if (modo === 'sin respuesta') await c.writeValueWithoutResponse(datos)
+        else await c.writeValue(datos)
+      } catch (e) {
+        anotarCinta(`!! ${nombre} escribir: ${textoDeError(e)}`)
+        throw e
+      }
     }),
   avisar: (oyente) =>
     enTurno(async () => {
       c.addEventListener('characteristicvaluechanged', () => {
-        if (c.value) oyente(aBytes(c.value))
+        if (!c.value) return
+        const b = aBytes(c.value)
+        anotarLlegada(nombre, b)
+        oyente(b)
       })
-      await c.startNotifications()
+      try {
+        await c.startNotifications()
+        anotarCinta(`ok ${nombre} avisos activos`)
+      } catch (e) {
+        anotarCinta(`!! ${nombre} avisos: ${textoDeError(e)}`)
+        throw e
+      }
     }),
 })
