@@ -36,6 +36,7 @@ import {
   sesionesDeLaSemana,
 } from '../planes'
 import { ListaRutinas } from './Rutina'
+import { ListaSeries, PantallaSerie } from './Series'
 import type { Comun } from './comun'
 
 /** Minutos. Recortar menos que esto no se nota. */
@@ -318,6 +319,8 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
   const t = useT()
   const elegido = PLANES.find((x) => x.id === id)
   if (elegido) return <Detalle {...p} id={elegido.id} key={elegido.id} />
+  if (id?.startsWith('serie-')) return <PantallaSerie {...p} id={id.slice(6)} />
+  const trota = !!perfil && perfilDeEntreno(perfil).correPermitido
   const miPlan = perfil?.plan && !perfil.plan.terminado ? perfil.plan : null
   return (
     <Pagina titulo={t('menu.planes', 'Planes')}>
@@ -330,6 +333,7 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
           />
         </Panel>
       )}
+      <ListaSeries ir={ir} trota={trota} />
       <Catalogo {...p} />
       <ListaRutinas ir={ir} />
       <Sueltos {...p} />
