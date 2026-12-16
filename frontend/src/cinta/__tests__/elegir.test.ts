@@ -1,4 +1,4 @@
-import { elegirCinta } from '../enlaceWeb'
+import { abrirEnlace, elegirCinta } from '../enlaceWeb'
 
 const pedir = jest.fn()
 beforeEach(() => {
@@ -29,5 +29,48 @@ describe('elegir la cinta', () => {
     await expect(elegirCinta()).resolves.toBeNull()
     pedir.mockRejectedValueOnce({ name: 'NetworkError', message: 'apagado' })
     await expect(elegirCinta(true)).rejects.toThrow('Bluetooth: NetworkError: apagado')
+  })
+})
+
+const caracteristica = (uuid: string) => ({
+  uuid,
+  properties: { write: true, notify: true },
+  readValue: jest.fn(),
+  writeValue: jest.fn(),
+  startNotifications: jest.fn(),
+  addEventListener: jest.fn(),
+})
+const equipoCon = (servicios: string[][], listaFalla = false) => {
+  const svc = servicios.map((cs) => ({ getCharacteristics: async () => cs.map(caracteristica) }))
+  const gatt = {
+    connected: true,
+    disconnect: jest.fn(),
+    connect: async () => ({
+      getPrimaryServices: async () => {
+        if (listaFalla) throw new Error('no')
+        return svc
+      },
+      getPrimaryService: async (u: string) => {
+        if (u.startsWith('0000fff0')) return svc[0]
+        throw new Error('no está')
+      },
+    }),
+  }
+  return { name: 'FS-A1', gatt, addEventListener: jest.fn(), removeEventListener: jest.fn() }
+}
+
+describe('abrir el enlace', () => {
+  it('entiende los identificadores en mayúsculas de Bluefy', async () => {
+    const e = await abrirEnlace(
+      equipoCon([['0000FFF1-0000-1000-8000-00805F9B34FB', '0000FFF2-0000-1000-8000-00805F9B34FB']]) as never,
+    )
+    expect(e.canal('fff1')).not.toBeNull()
+    expect(e.canal('fff2')).not.toBeNull()
+    expect(e.vistos).toEqual(['fff1', 'fff2'])
+  })
+  it('si no da la lista, pide los servicios uno por uno', async () => {
+    const e = await abrirEnlace(equipoCon([['0000fff1-0000-1000-8000-00805f9b34fb', 'abc']], true) as never)
+    expect(e.canal('fff1')).not.toBeNull()
+    expect(e.vistos).toEqual(['fff1', 'abc'])
   })
 })

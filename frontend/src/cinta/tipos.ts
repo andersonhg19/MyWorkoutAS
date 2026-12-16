@@ -65,6 +65,8 @@ export interface Canal {
 
 export interface Enlace {
   readonly nombre: string
+  /** Canales que se encontraron, para explicar un fallo. */
+  readonly vistos?: readonly string[]
   /** UUID corto ("fff2", "2acd"). null si el equipo no lo tiene. */
   canal(corto: string): Canal | null
   alCortarse(oyente: () => void): void

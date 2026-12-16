@@ -5,7 +5,7 @@ import { Canal, Enlace } from './tipos'
 
 /* Con el identificador largo: Bluefy no siempre entiende los números cortos. */
 const largo = (n: number) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`
-const SERVICIOS = [0x1826, 0xfff0, 0xffe0, 0xae00].map(largo)
+const SERVICIOS = [0x1826, 0xfff0, 0xffe0, 0xae00, 0xfee7, 0xffd0, 0x180a].map(largo)
 const CORTO = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/
 
 export const hayBluetooth = (): boolean => typeof navigator !== 'undefined' && !!navigator.bluetooth
@@ -57,13 +57,30 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
     turno = r.catch(() => undefined)
     return r
   }
+  const vistos: string[] = []
+  const leerServicio = async (s: BluetoothRemoteGATTService) => {
+    for (const c of await s.getCharacteristics()) {
+      /* Bluefy los da en mayúsculas; Chrome, en minúsculas. */
+      const uuid = c.uuid.toLowerCase()
+      const corto = CORTO.exec(uuid)?.[1]
+      vistos.push(corto ?? uuid)
+      if (corto && !canales.has(corto)) canales.set(corto, crearCanal(c, enTurno))
+    }
+  }
   try {
-    for (const s of await servidor.getPrimaryServices()) {
-      for (const c of await s.getCharacteristics()) {
-        const corto = CORTO.exec(c.uuid)?.[1]
-        if (corto && !canales.has(corto)) canales.set(corto, crearCanal(c, enTurno))
+    let servicios: BluetoothRemoteGATTService[] = []
+    try {
+      servicios = await servidor.getPrimaryServices()
+    } catch {
+      /* Algunos navegadores solo entregan los servicios pedidos uno por uno. */
+    }
+    if (!servicios.length) {
+      for (const uuid of SERVICIOS) {
+        const s = await servidor.getPrimaryService(uuid).catch(() => null)
+        if (s) servicios.push(s)
       }
     }
+    for (const s of servicios) await leerServicio(s)
   } catch (e) {
     gatt.disconnect()
     throw e
@@ -76,6 +93,7 @@ export const abrirEnlace = async (equipo: BluetoothDevice): Promise<Enlace> => {
   equipo.addEventListener('gattserverdisconnected', corte)
   return {
     nombre: equipo.name ?? 'Caminadora',
+    vistos,
     canal: (corto) => canales.get(corto) ?? null,
     alCortarse: (o) => {
       alCorte = o

@@ -214,3 +214,11 @@ describe('rarezas', () => {
     await expect(cinta.iniciar()).rejects.toThrow('no acepta órdenes')
   })
 })
+
+describe('cuando no reconoce la cinta', () => {
+  it('dice qué canales encontró', async () => {
+    const enlace = { nombre: 'X', vistos: ['abc1'], canal: () => null, alCortarse: () => undefined, cerrar: jest.fn() }
+    await expect(conectarCinta(enlace)).rejects.toThrow('(canales: abc1)')
+    await expect(conectarCinta({ ...enlace, vistos: undefined })).rejects.toThrow('(canales: ninguno)')
+  })
+})

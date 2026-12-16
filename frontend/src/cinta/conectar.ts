@@ -22,5 +22,6 @@ export const conectarCinta = async (enlace: Enlace, preferencia: Preferencia = '
     throw e
   }
   enlace.cerrar()
-  throw new Error('Este equipo no habla un idioma de caminadora conocido')
+  const vistos = enlace.vistos?.length ? enlace.vistos.join(', ') : 'ninguno'
+  throw new Error(`Este equipo no habla un idioma de caminadora conocido (canales: ${vistos})`)
 }
