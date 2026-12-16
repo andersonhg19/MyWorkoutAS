@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import { View, useWindowDimensions } from 'react-native'
 
@@ -6,13 +6,16 @@ import { Cinta, redondearA } from '@cinta'
 import { Boton } from '@componentes/Boton'
 import { Control } from '@componentes/Control'
 import { Dato } from '@componentes/Dato'
+import { Barra } from '@componentes/Panel'
 import { Silueta, escalonesDe } from '@componentes/Silueta'
 import { Stop } from '@componentes/Stop'
 import { Texto } from '@componentes/Texto'
 import { useAcompanar, useEstadoSesion } from '@hooks/useSesion'
 import { aKm, aReloj, aRitmo } from '@logica/formato'
+import { Meta, parteDe, pasosDe, textoMeta } from '@logica/meta'
 import { Intencion, Sesion, Tramo, duracionDe } from '@sesion'
 import { RADIO, useColores } from '@tema'
+import { decir } from '@utils/dispositivo'
 
 const NOMBRES: Record<Intencion, string> = {
   calentar: 'Calentar',
@@ -36,6 +39,9 @@ interface Props {
   alTerminar: () => void
   alReconectar: () => void
   alConectarPulso: () => void
+  meta?: Meta
+  /** Para estimar los pasos por la zancada. */
+  alturaCm?: number
 }
 
 export const Consola: React.FC<Props> = (p) => {
@@ -62,6 +68,16 @@ export const Consola: React.FC<Props> = (p) => {
   const escalones = useMemo(() => escalonesDe(tramos), [tramos])
   const tramo = e.tramo === null || e.planTerminado ? null : tramos[e.tramo]
   const siguiente = e.tramo === null ? undefined : tramos.slice(e.tramo + 1).find((t) => !t.continua)
+  const pasos = p.alturaCm ? pasosDe(sesion.muestras, p.alturaCm, e.segundos) : null
+  const parte = p.meta
+    ? parteDe(p.meta, { segundos: e.segundos, distanciaM: e.distanciaM, kcal: e.kcal, pasos: pasos ?? 0 })
+    : 0
+  const cumplida = useRef(false)
+  useEffect(() => {
+    if (!p.meta || parte < 1 || cumplida.current) return
+    cumplida.current = true
+    if (p.voz) decir('¡Meta cumplida! Sigue si quieres o termina cuando gustes.')
+  }, [parte, p.meta, p.voz])
 
   const intentar = (f: () => Promise<void>) => {
     setFalla(null)
@@ -124,7 +140,24 @@ export const Consola: React.FC<Props> = (p) => {
   const distancia = (
     <Dato rotulo="Distancia" valor={aKm(e.distanciaM)} unidad="km" tam={ancha ? grande : media} tamRotulo={rotulo} />
   )
-  const secundario = <Dato {...esfuerzo} tam={media} tamRotulo={rotulo} />
+  const secundario =
+    p.meta?.tipo === 'pasos' && pasos !== null ? (
+      <Dato rotulo="Pasos (estimados)" valor={pasos.toLocaleString('es-CO')} tam={media} tamRotulo={rotulo} />
+    ) : p.meta?.tipo === 'kcal' ? (
+      <Dato rotulo="Calorías" valor={String(Math.round(e.kcal))} unidad="kcal" tam={media} tamRotulo={rotulo} />
+    ) : (
+      <Dato {...esfuerzo} tam={media} tamRotulo={rotulo} />
+    )
+  const deLaMeta = p.meta && (
+    <View style={{ gap: 6 }}>
+      <Texto tam={ancha ? 22 : 16} peso="fuerte" color={parte >= 1 ? c.recuperar : c.tinta}>
+        {parte >= 1
+          ? `¡Meta cumplida! ${textoMeta(p.meta)}`
+          : `Meta: ${textoMeta(p.meta)} · ${Math.floor(parte * 100)} %`}
+      </Texto>
+      <Barra parte={parte} descripcion={`Meta ${textoMeta(p.meta)}, ${Math.floor(parte * 100)} %`} />
+    </View>
+  )
 
   const datos = (
     <View style={{ flex: 1, padding: ancha ? 24 : 16, gap: 8, justifyContent: 'space-between' }}>
@@ -167,6 +200,7 @@ export const Consola: React.FC<Props> = (p) => {
           {tramo && !baja && <Texto tam={20} peso="fuerte">{`${NOMBRES[tramo.intencion]}, cambia en ${cambio}`}</Texto>}
         </>
       )}
+      {deLaMeta}
       {tramos.length > 0 && !baja && (
         <View style={{ gap: 6 }}>
           <Silueta

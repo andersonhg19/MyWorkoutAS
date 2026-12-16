@@ -11,6 +11,8 @@ export interface Ajustes {
   voz: boolean
   protocolo: Preferencia
   idioma: string
+  /** Cómo ve la persona peso y medidas; siempre se guarda en kg y cm. */
+  unidades: 'metrico' | 'imperial'
 }
 export const AJUSTES_INICIALES: Ajustes = {
   pesoKg: 75,
@@ -19,6 +21,7 @@ export const AJUSTES_INICIALES: Ajustes = {
   voz: true,
   protocolo: 'auto',
   idioma: 'es',
+  unidades: 'metrico',
 }
 
 export interface SesionGuardada {

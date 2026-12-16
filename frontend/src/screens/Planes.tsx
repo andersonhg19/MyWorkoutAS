@@ -32,6 +32,7 @@ import {
   sesionDelPlan,
   sesionesDeLaSemana,
 } from '../planes'
+import { ListaRutinas } from './Rutina'
 import type { Comun } from './comun'
 
 /** Minutos. Recortar menos que esto no se nota. */
@@ -322,6 +323,7 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
         </Panel>
       )}
       <Catalogo {...p} />
+      <ListaRutinas ir={ir} />
       <Sueltos {...p} />
     </Pagina>
   )

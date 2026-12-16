@@ -59,6 +59,9 @@
       "@sensores/*": [
         "src/sensores/*"
       ],
+      "@rutinas": [
+        "src/rutinas"
+      ],
       "@sesion": [
         "src/sesion"
       ],

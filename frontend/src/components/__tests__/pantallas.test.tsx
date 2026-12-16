@@ -77,6 +77,7 @@ describe('recorrido completo con la cinta de prueba', () => {
     await tocar('Probar sin cinta')
     await avanzar(1000)
     await tocar('Entreno libre')
+    await tocar('Empezar entreno libre')
     expect(screen.getByRole('button', { name: /STOP/ })).toBeTruthy()
     await tocar('Empezar')
     await avanzar(12000)

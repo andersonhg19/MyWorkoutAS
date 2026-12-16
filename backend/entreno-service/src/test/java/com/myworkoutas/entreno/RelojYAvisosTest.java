@@ -67,14 +67,18 @@ class RelojYAvisosTest extends PostgresDeVerdad {
         assertThat(bien(ANA, "/v1/reloj/estado", null).get("ultimoArranque").isNull()).isTrue();
         assertThat(atajo(enlace, "/inicio", "").get("correct").asBoolean()).isTrue();
 
+        assertThat(atajo(enlace, "/fin", "").get("correct").asBoolean()).isTrue();
+
         JsonNode e = bien(ANA, "/v1/reloj/estado", null);
         assertThat(e.get("ultimoArranque").asText()).isNotBlank();
+        assertThat(e.get("ultimoFin").asText()).as("el reloj avisa que termino").isNotBlank();
         assertThat(e.get("enlace").isNull()).isTrue();
         assertThat(jdbc.queryForObject("SELECT token_hash FROM mwas_canal", String.class))
                 .as("en la base solo queda la huella").isNotEqualTo(enlace.substring(enlace.lastIndexOf('/') + 1));
 
         bien(ANA, "/v1/reloj/vincular", null);
         assertThat(atajo(enlace, "/inicio", "").get("errorCode").asInt()).isEqualTo(102);
+        assertThat(atajo(enlace, "/fin", "").get("errorCode").asInt()).isEqualTo(102);
         bien(ANA, "/v1/reloj/desvincular", null);
         assertThat(bien(ANA, "/v1/reloj/estado", null).get("vinculado").asBoolean()).isFalse();
     }

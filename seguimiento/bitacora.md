@@ -1,5 +1,15 @@
 # Bitácora — MyWorkoutAS
 
+## 2026-12-15 (2) — Cuerpo, rutinas en casa, metas, reloj al revés y Chadacami
+
+- **Mi cuerpo**: peso y 7 medidas por día, gráfica, IMC, cintura/estatura, meta de peso, figura con medidas y fotos de antes y después (privadas, achicadas en el teléfono). kg/lb y cm/in. El último peso actualiza el perfil.
+- **Rutinas sin cinta**: 9 rutinas (tabata sin saltos, fuerza nivel 1–3, abdomen, cardio en casa, movilidad) con voz, pitidos y mascota. Cuentan para la racha.
+- **Entreno libre con meta**: tiempo, distancia, calorías o pasos estimados por la zancada.
+- **Reloj al revés**: empezar en el reloj → el Atajo avisa → la web con la cinta conectada la arranca; al terminar en el reloj, la para y guarda.
+- **Racha compartida**: cada quien ve la racha de los demás y la racha del equipo.
+- **Chadacami**: la mascota rediseñada como cocker con cuerpo de atleta.
+- **Cinta**: identificadores largos de servicio, segundo intento con todos los equipos y el error real en pantalla.
+
 ## 2026-12-15 — Estilo nuevo y Coco
 
 - **Estilo "Fuego"**: fondo oscuro, degradado naranja→fucsia, botones con brillo, paneles que aparecen con movimiento.

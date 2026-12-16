@@ -36,5 +36,8 @@ public class Canal {
     @Column(name = "ultimo_arranque")
     private Instant ultimoArranque;
 
+    @Column(name = "ultimo_fin")
+    private Instant ultimoFin;
+
     private Instant creation;
 }

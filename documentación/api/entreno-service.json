@@ -47,7 +47,84 @@
         "required" : [ "tipo" ],
         "type" : "object"
       },
+      "FotoDTO" : {
+        "properties" : {
+          "datos" : {
+            "maxLength" : 1400000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "pose" : {
+            "pattern" : "frente|lado|espalda",
+            "type" : "string"
+          },
+          "tipo" : {
+            "pattern" : "image/(jpeg|webp|png)",
+            "type" : "string"
+          }
+        },
+        "required" : [ "datos", "fecha", "pose", "tipo" ],
+        "type" : "object"
+      },
       "JsonNode" : { },
+      "MedidaDTO" : {
+        "properties" : {
+          "brazoCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "caderaCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "cinturaCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "cuelloCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "musloCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "pantorrillaCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "pechoCm" : {
+            "maximum" : 300,
+            "minimum" : 10,
+            "type" : "number"
+          },
+          "pesoKg" : {
+            "maximum" : 400,
+            "minimum" : 20,
+            "type" : "number"
+          }
+        },
+        "required" : [ "fecha" ],
+        "type" : "object"
+      },
       "Muestra" : {
         "properties" : {
           "i" : {
@@ -320,6 +397,33 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/v1/atajo/{token}/fin" : {
+      "post" : {
+        "operationId" : "fin",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "El reloj termino: la web que este entrenando para la cinta",
+        "tags" : [ "Atajo" ]
+      }
+    },
     "/v1/atajo/{token}/inicio" : {
       "post" : {
         "operationId" : "inicio",
@@ -478,6 +582,186 @@
         },
         "summary" : "Entra a una casa con su codigo",
         "tags" : [ "Casa" ]
+      }
+    },
+    "/v1/cuerpo/foto/all" : {
+      "post" : {
+        "operationId" : "fotos",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mis fotos, sin la imagen",
+        "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/cuerpo/foto/delete/{id}" : {
+      "post" : {
+        "operationId" : "borrarFoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Borra una foto",
+        "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/cuerpo/foto/get/{id}" : {
+      "post" : {
+        "operationId" : "foto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Una foto con su imagen",
+        "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/cuerpo/foto/save" : {
+      "post" : {
+        "operationId" : "guardarFoto",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FotoDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sube una foto de progreso (base64, hasta 1 MB)",
+        "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/cuerpo/medida/all" : {
+      "post" : {
+        "operationId" : "todas",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mi historial de peso y medidas, del mas viejo al mas nuevo",
+        "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/cuerpo/medida/delete/{fecha}" : {
+      "post" : {
+        "operationId" : "borrar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fecha",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Borra la medida de un dia",
+        "tags" : [ "Cuerpo" ]
+      }
+    },
+    "/v1/cuerpo/medida/save" : {
+      "post" : {
+        "operationId" : "guardar_4",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MedidaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Guarda peso y medidas del dia; el mismo dia se reemplaza",
+        "tags" : [ "Cuerpo" ]
       }
     },
     "/v1/pausa/save" : {

@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react'
 
 import { View, useWindowDimensions } from 'react-native'
 
+import { duracionRutina, sugerida } from '@rutinas'
+
 import { Cinta, hayBluetooth } from '@cinta'
 import { Boton } from '@componentes/Boton'
-import { Coco } from '@componentes/Coco'
 import { Cordillera } from '@componentes/Cordillera'
 import { FilaEntreno } from '@componentes/FilaEntreno'
-import { Aviso, Barra, Pagina, Panel } from '@componentes/Panel'
+import { Mascota } from '@componentes/Mascota'
+import { Aviso, Barra, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Stop } from '@componentes/Stop'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
@@ -15,6 +17,7 @@ import { T, useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import { sueltasDe } from '@logica/entrenos'
 import { aFecha, aHora } from '@logica/formato'
+import { Meta, OPCIONES_META, TipoMeta, textoMeta } from '@logica/meta'
 import { propuestaDe } from '@logica/propuesta'
 import type { MiSemana } from '@servicios/casa'
 import { useColores } from '@tema'
@@ -80,6 +83,88 @@ const Juntos: React.FC = () => {
   )
 }
 
+/** Entreno libre, solo o con una meta de tiempo, distancia, calorías o pasos. */
+const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void }> = ({ alEmpezar }) => {
+  const t = useT()
+  const [abierto, setAbierto] = useState(false)
+  const [tipo, setTipo] = useState<TipoMeta | 'nada'>('min')
+  const [valor, setValor] = useState(30)
+  if (!abierto) {
+    return <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => setAbierto(true)} />
+  }
+  const nombres: Record<TipoMeta | 'nada', string> = {
+    nada: t('meta.nada', 'Sin meta'),
+    min: t('meta.min', 'Tiempo'),
+    km: t('meta.km', 'Distancia'),
+    kcal: t('meta.kcal', 'Calorías'),
+    pasos: t('meta.pasos', 'Pasos'),
+  }
+  const elegirTipo = (x: TipoMeta | 'nada') => {
+    setTipo(x)
+    if (x !== 'nada') setValor(OPCIONES_META[x][2])
+  }
+  return (
+    <View style={{ gap: 12 }}>
+      <Opciones
+        rotulo={t('meta.cual', '¿Con qué meta?')}
+        valor={tipo}
+        opciones={(['min', 'km', 'kcal', 'pasos', 'nada'] as const).map((x) => [x, nombres[x]] as const)}
+        alElegir={elegirTipo}
+      />
+      {tipo !== 'nada' && (
+        <Opciones
+          valor={valor}
+          opciones={OPCIONES_META[tipo].map((v) => [v, textoMeta({ tipo, valor: v })] as const)}
+          alElegir={setValor}
+        />
+      )}
+      <Boton
+        texto={t('meta.empezar', 'Empezar entreno libre')}
+        clase="principal"
+        alto={60}
+        alTocar={() => alEmpezar(tipo === 'nada' ? undefined : { tipo, valor })}
+      />
+    </View>
+  )
+}
+
+const SinCinta: React.FC<Comun> = ({ ir }) => {
+  const { perfil } = useCuenta()
+  const t = useT()
+  const c = useColores()
+  const hoy = (new Date().getDay() + 6) % 7
+  const r = sugerida(perfil?.entreno.nivel ?? 'poco', hoy)
+  return (
+    <Panel titulo={t('hoy.sin_cinta', 'También hoy, sin cinta')}>
+      <Texto tam={15} color={c.tinta2}>
+        {t('hoy.sin_cinta_nota', 'La fuerza 2 o 3 veces por semana ayuda a bajar grasa sin perder músculo.')}
+      </Texto>
+      <Fila
+        texto={r.nombre}
+        detalle={`${Math.round(duracionRutina(r) / 60)} min`}
+        alTocar={() => ir(`rutina/${r.id}`)}
+      />
+      <Boton texto={t('hoy.mas_rutinas', 'Ver todas las rutinas')} clase="plano" alTocar={() => ir('rutina')} />
+    </Panel>
+  )
+}
+
+/** Si la persona vinculó su reloj, puede empezar desde la muñeca. */
+const DesdeElReloj: React.FC<{ conCinta: boolean }> = ({ conCinta }) => {
+  const t = useT()
+  const c = useColores()
+  const { dato } = useDatos('reloj', (api) => api.reloj())
+  if (!dato?.vinculado || !conCinta) return null
+  return (
+    <Texto tam={15} color={c.recuperar}>
+      {t(
+        'hoy.reloj_manda',
+        '⌚ También puedes empezar "Caminata en interior" en tu reloj: la cinta arranca sola y para cuando terminas.',
+      )}
+    </Texto>
+  )
+}
+
 const useAndando = (cinta: Cinta | null): boolean => {
   const [andando, setAndando] = useState(false)
   useEffect(() => {
@@ -109,7 +194,8 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
         {!e.cinta.controlable && (
           <Aviso texto={t('cinta.lectura', 'Esta cinta solo deja leer. Maneja la velocidad desde la máquina.')} />
         )}
-        <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => void e.empezar(null)} />
+        <Libre alEmpezar={(meta) => void e.empezar(null, { meta })} />
+        <DesdeElReloj conCinta />
         <Boton texto={t('cinta.desconectar', 'Desconectar')} clase="plano" alTocar={e.desconectar} />
       </Panel>
     )
@@ -180,11 +266,13 @@ const Propuesta: React.FC<Comun> = (p) => {
     return (
       <Panel titulo={t('hoy.descanso', 'Hoy descansas')}>
         <Texto>{t('hoy.descanso_texto', 'Descansar es parte del plan. No gasta nada.')}</Texto>
+        <Fila texto={t('hoy.movilidad', 'Si te provoca: 10 min de movilidad')} alTocar={() => ir('rutina/R-MOV')} />
         <Boton texto={t('hoy.mejor_si', 'Mejor sí entreno')} clase="plano" alTocar={() => setDescanso(false)} />
       </Panel>
     )
   }
   const x = propuestaDe(perfil, ajustes, e.cinta?.limites, aFecha())
+  e.ponerParaElReloj(x.tipo === 'sesion' && !descanso ? x.sesion : null)
   if (x.tipo === 'consulta') {
     return (
       <Panel titulo={t('hoy.consulta', 'Primero, tu salud')}>
@@ -269,6 +357,7 @@ export const Hoy: React.FC<Comun> = (p) => {
         </Panel>
       )}
       <Propuesta {...p} />
+      {activa && perfil && <SinCinta {...p} />}
     </>
   )
   return (
@@ -291,13 +380,13 @@ export const Hoy: React.FC<Comun> = (p) => {
       )}
       <Aviso texto={p.entrenando.error} />
       <Panel destacado>
-        <Coco
+        <Mascota
           pose={p.entrenando.cinta ? 'corre' : 'hola'}
           tam={96}
           dice={
             p.entrenando.cinta
-              ? t('coco.lista', '¡La cinta está lista! Elige tu entreno y vamos.')
-              : t('coco.hola', 'Soy Coco. Conecta la cinta y entrenamos juntos.')
+              ? t('mascota.lista', '¡La cinta está lista! Elige tu entreno y vamos.')
+              : t('mascota.hola', 'Soy Chadacami. Conecta la cinta y entrenamos juntos.')
           }
         />
       </Panel>

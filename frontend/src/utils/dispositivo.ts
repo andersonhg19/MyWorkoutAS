@@ -76,3 +76,51 @@ export const elegirArchivo = (acepta: string): Promise<{ nombre: string; texto: 
     }
     campo.click()
   })
+
+const LADO_MAX = 1280
+const TOPE_BYTES = 950_000
+
+/** Medidas finales para que el lado mayor no pase de `max`, sin agrandar. */
+export const reducir = (ancho: number, alto: number, max = LADO_MAX): { ancho: number; alto: number } => {
+  const f = Math.min(1, max / Math.max(ancho, alto))
+  return { ancho: Math.round(ancho * f), alto: Math.round(alto * f) }
+}
+
+/**
+ * Elige una foto y la achica en el propio teléfono: JPEG de 1280 px como mucho y menos de 1 MB.
+ * Así la foto original, con su ubicación y datos de la cámara, nunca sale del aparato.
+ */
+export const elegirFoto = (): Promise<string | null> =>
+  new Promise((resolve, reject) => {
+    const campo = document.createElement('input')
+    campo.type = 'file'
+    campo.accept = 'image/*'
+    campo.oncancel = () => resolve(null)
+    campo.onchange = () => {
+      const archivo = campo.files?.[0]
+      if (!archivo) return resolve(null)
+      const url = URL.createObjectURL(archivo)
+      const img = new Image()
+      img.onerror = () => {
+        URL.revokeObjectURL(url)
+        reject(new Error('No pudimos abrir esa imagen'))
+      }
+      img.onload = () => {
+        URL.revokeObjectURL(url)
+        const { ancho, alto } = reducir(img.naturalWidth, img.naturalHeight)
+        const lienzo = document.createElement('canvas')
+        lienzo.width = ancho
+        lienzo.height = alto
+        lienzo.getContext('2d')?.drawImage(img, 0, 0, ancho, alto)
+        let calidad = 0.85
+        let datos = lienzo.toDataURL('image/jpeg', calidad).split(',')[1] ?? ''
+        while (datos.length * 0.75 > TOPE_BYTES && calidad > 0.4) {
+          calidad -= 0.15
+          datos = lienzo.toDataURL('image/jpeg', calidad).split(',')[1] ?? ''
+        }
+        resolve(datos || null)
+      }
+      img.src = url
+    }
+    campo.click()
+  })

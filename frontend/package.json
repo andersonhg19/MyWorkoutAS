@@ -84,7 +84,8 @@
       "^@sensores/(.*)$": "<rootDir>/src/sensores/$1",
       "^@sensores$": "<rootDir>/src/sensores",
       "^@sesion/(.*)$": "<rootDir>/src/sesion/$1",
-      "^@sesion$": "<rootDir>/src/sesion"
+      "^@sesion$": "<rootDir>/src/sesion",
+      "^@rutinas$": "<rootDir>/src/rutinas"
     }
   },
   "dependencies": {

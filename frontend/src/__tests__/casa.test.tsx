@@ -39,6 +39,8 @@ let llamadas: Llamada[] = []
 let conRed = true
 type Respuesta = unknown | ((c: Record<string, unknown>) => unknown)
 let servidor: Record<string, Respuesta> = {}
+let medidas: Record<string, unknown>[] = []
+let fotos: Record<string, unknown>[] = []
 class Fallo {
   constructor(
     readonly codigo: number,
@@ -59,8 +61,9 @@ const CASA = {
   codigo: 'ABCD2345',
   lunes: '2026-03-02',
   reto: { meta: 5, avance: 5, logrado: true },
+  rachaCasa: 2,
   tabla: [
-    { nombre: 'Ana', yo: true, estado: 'ACTIVA', lugar: 1, puntos: 100, dias: 3, meta: 3 },
+    { nombre: 'Ana', yo: true, estado: 'ACTIVA', lugar: 1, puntos: 100, dias: 3, meta: 3, racha: 4 },
     { nombre: 'Beto', yo: false, estado: 'EN_PAUSA', lugar: null, puntos: null, dias: 0, meta: 3 },
   ],
 }
@@ -73,6 +76,14 @@ beforeEach(() => {
   jest.mocked(AsyncStorage.getItem).mockImplementation(async (k) => memoria.get(k) ?? null)
   jest.mocked(AsyncStorage.setItem).mockImplementation(async (k, v) => void memoria.set(k, v))
   let perfil: Record<string, unknown> | null = null
+  medidas = [
+    { fecha: '2026-02-01', pesoKg: 80, cinturaCm: 100, brazoCm: 35 },
+    { fecha: '2026-02-15', pesoKg: 78, cinturaCm: 97 },
+  ]
+  fotos = [
+    { id: 'f1', fecha: '2026-02-01', pose: 'frente' },
+    { id: 'f2', fecha: '2026-03-04', pose: 'frente' },
+  ]
   const cuenta = { token: 't1', userId: 1, name: 'Ana', alias: 'ana', roles: ['USER', 'ADMIN'] }
   servidor = {
     '/auth/login': (c: Record<string, unknown>) => (c.password === 'buena' ? cuenta : new Fallo(101)),
@@ -135,6 +146,18 @@ beforeEach(() => {
         { id: 2, name: 'Beto', alias: 'beto', active: true },
       ],
     },
+    '/cuerpo/medida/all': () => medidas,
+    '/cuerpo/medida/save': (c: Record<string, unknown>) => {
+      medidas = [...medidas.filter((m) => m.fecha !== c.fecha), c].sort((x, y) =>
+        String(x.fecha).localeCompare(String(y.fecha)),
+      )
+      if (c.pesoKg && perfil) perfil = { ...perfil, pesoKg: c.pesoKg }
+      return c
+    },
+    '/cuerpo/foto/all': () => fotos,
+    '/cuerpo/foto/get/f1': { id: 'f1', fecha: '2026-02-01', pose: 'frente', tipo: 'image/jpeg', datos: 'AAAA' },
+    '/cuerpo/foto/get/f2': { id: 'f2', fecha: '2026-03-04', pose: 'frente', tipo: 'image/jpeg', datos: 'BBBB' },
+    '/cuerpo/foto/delete/f2': () => ((fotos = fotos.filter((f) => f.id !== 'f2')), true),
     '/admin/users/save': {},
     '/admin/users/2/deactivate': {},
     '/admin/language/save': {},
@@ -144,7 +167,11 @@ beforeEach(() => {
     const ruta = url.split('/myworkoutas/v1')[1]
     const cuerpo = JSON.parse(op.body) as Record<string, unknown>
     llamadas.push({ ruta, cuerpo, token: op.headers.Authorization ?? null })
-    const guion = ruta.startsWith('/sesion/sensacion/') ? {} : servidor[ruta]
+    const guion = ruta.startsWith('/sesion/sensacion/')
+      ? {}
+      : ruta.startsWith('/cuerpo/medida/delete/')
+        ? true
+        : servidor[ruta]
     if (guion === undefined) throw new Error(`Falta ${ruta}`)
     const r = typeof guion === 'function' ? (guion as (c: unknown) => unknown)(cuerpo) : guion
     const fallo = r instanceof Fallo ? r : null
@@ -283,6 +310,7 @@ it('la cinta de prueba no sube, no cuenta y no despierta al reloj', async () => 
   await tocar('Probar sin cinta')
   await avanzar(1000)
   await tocar('Entreno libre')
+  await tocar('Empezar entreno libre')
   await tocar('Empezar')
   await avanzar(20000)
   fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
@@ -339,6 +367,8 @@ it('amigos: crea el grupo, ve la tabla, invita, cambia el código y sale', async
   await avanzar()
   expect(screen.getByText('Juntos: 5 de 5 días. Logrado.')).toBeTruthy()
   expect(screen.getByText('En pausa')).toBeTruthy()
+  expect(screen.getByText(/Racha en equipo: 2 semanas/)).toBeTruthy()
+  expect(screen.getByText(/Racha: 4 sem/)).toBeTruthy()
   await tocar('¿Cómo se cuentan los puntos?')
   expect(screen.getByText(/contra su propia meta/)).toBeTruthy()
   await tocar('Invitar')
@@ -481,6 +511,7 @@ const correrReal = async () => {
   await tocar('Conectar cinta')
   await avanzar(1000)
   await tocar('Entreno libre')
+  await tocar('Empezar entreno libre')
   await tocar('Empezar')
 }
 
@@ -567,4 +598,116 @@ it('si la banda anda sin entreno abierto, el STOP está en Hoy', async () => {
   fireEvent(screen.getByRole('button', { name: /STOP/ }), 'pressIn')
   await avanzar(6000)
   expect(screen.getByText(/conectada/)).toBeTruthy()
+})
+
+it('mi cuerpo: ve cuánto bajó, anota peso y medidas, cambia unidades, pone meta, ve fotos y borra', async () => {
+  await conPerfil()
+  await pestana('Cuerpo')
+  expect(screen.getByText(/Has bajado 2.0 kg/)).toBeTruthy()
+  expect(screen.getByText('−2.0 kg')).toBeTruthy()
+  escribir('Peso (kg)', '77,4')
+  await tocar('Añadir medidas con cinta métrica')
+  escribir('Cintura (cm)', '95')
+  await tocar('Guardar')
+  const nueva = de('/cuerpo/medida/save')[0].cuerpo
+  expect(nueva).toMatchObject({ pesoKg: 77.4, cinturaCm: 95, pechoCm: null })
+  expect(screen.getByText(/Has bajado 2.6 kg/)).toBeTruthy()
+  expect(screen.getByText(/Cintura entre estatura: 0.56/)).toBeTruthy()
+
+  escribir('Nueva meta (kg)', '72')
+  fireEvent.press(screen.getAllByRole('button', { name: 'Guardar' }).pop()!)
+  await avanzar()
+  expect(de('/perfil/save').pop()?.cuerpo).toMatchObject({ entreno: { metaPesoKg: 72 } })
+  expect(screen.getByText(/Te faltan 5.4 kg/)).toBeTruthy()
+
+  await tocar('Unidades: lb · in')
+  expect(screen.getByLabelText('Peso (lb)')).toBeTruthy()
+  escribir('Peso (lb)', '170')
+  await tocar('Guardar')
+  expect(Number(de('/cuerpo/medida/save')[1].cuerpo.pesoKg)).toBeCloseTo(77.11, 1)
+  await tocar('Unidades: kg · cm')
+
+  await tocar(/Ver mis fotos/)
+  await avanzar(300)
+  expect(de('/cuerpo/foto/get/f1')).toHaveLength(1)
+  expect(screen.getByLabelText(/Después/)).toBeTruthy()
+  await tocar('Lado')
+  expect(screen.getAllByText('Sin foto')).toHaveLength(2)
+
+  await tocar(/^15.*feb.*78/)
+  expect(llamadas.filter((l) => l.ruta === '/cuerpo/medida/delete/2026-02-15')).toHaveLength(1)
+})
+
+it('rutina en casa: cuenta, habla, salta, termina y queda como entreno a mano', async () => {
+  await conPerfil()
+  await tocar(/Ver todas las rutinas/)
+  await tocar(/Tabata suave sin saltos/)
+  expect(screen.getByText('Marcha en el sitio')).toBeTruthy()
+  await tocar('Empezar')
+  await avanzar(46_000)
+  expect(screen.getByText('Círculos de brazos')).toBeTruthy()
+  await tocar('Saltar')
+  await avanzar(500)
+  expect(screen.getByText('Círculos de cadera')).toBeTruthy()
+  await tocar('Pausa')
+  await avanzar(5000)
+  await tocar('Seguir')
+  await avanzar(20 * 60_000)
+  expect(screen.getByText(/Lo hiciste/)).toBeTruthy()
+  await avanzar(500)
+  const guardado = de('/sesion/save')[0].cuerpo
+  expect(guardado).toMatchObject({ nombre: 'Tabata suave sin saltos', manual: true, distanciaM: 0 })
+  expect(Number(guardado.kcal)).toBeGreaterThan(50)
+  await tocar('Listo')
+  expect(screen.getByText('Sin cinta: en casa')).toBeTruthy()
+})
+
+it('rutina corta: si sale antes del minuto no guarda nada', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  await tocar(/Movilidad y estiramiento/)
+  await tocar('Empezar')
+  await avanzar(10_000)
+  await tocar('Terminar y guardar')
+  expect(screen.getByText(/Muy corto/)).toBeTruthy()
+  expect(de('/sesion/save')).toEqual([])
+})
+
+it('entreno libre con meta de pasos: cuenta los pasos y avisa al cumplir', async () => {
+  await conPerfil()
+  cintaCerca = true
+  await tocar('Conectar cinta')
+  await avanzar(1000)
+  await tocar('Entreno libre')
+  await tocar('¿Con qué meta?: Pasos')
+  await tocar('2.000 pasos')
+  await tocar('Empezar entreno libre')
+  await tocar('Empezar')
+  expect(screen.getByText(/Meta: 2.000 pasos/)).toBeTruthy()
+  await avanzar(30 * 60_000)
+  expect(screen.getByText(/Meta cumplida/)).toBeTruthy()
+  expect(screen.getByText('Pasos (estimados)')).toBeTruthy()
+})
+
+it('con el reloj vinculado, empezar y terminar en el reloj mueve la cinta sola', async () => {
+  servidor['/reloj/estado'] = { vinculado: true, ultimoArranque: null, ultimoFin: null }
+  await conPerfil()
+  cintaCerca = true
+  await tocar('Conectar cinta')
+  await avanzar(4000)
+  expect(screen.getByText(/empezar "Caminata en interior" en tu reloj/)).toBeTruthy()
+  servidor['/reloj/estado'] = { vinculado: true, ultimoArranque: '2026-03-04T10:00:00Z', ultimoFin: null }
+  await avanzar(3500)
+  expect(screen.getByRole('button', { name: /STOP/ })).toBeTruthy()
+  await avanzar(5 * 60_000)
+  expect(de('/reloj/empezar')).toEqual([])
+  servidor['/reloj/estado'] = {
+    vinculado: true,
+    ultimoArranque: '2026-03-04T10:00:00Z',
+    ultimoFin: '2026-03-04T10:05:00Z',
+  }
+  await avanzar(12_000)
+  expect(screen.queryByRole('button', { name: /STOP/ })).toBeNull()
+  await avanzar(500)
+  expect(de('/sesion/save')).toHaveLength(1)
 })

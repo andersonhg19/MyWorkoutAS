@@ -32,6 +32,11 @@ public final class Message {
         pausaInvalida,
         sinPausa,
         relojSinVincular,
-        avisoNoSalio
+        avisoNoSalio,
+        medidaNoEncontrada,
+        fotoNoEncontrada,
+        fotoInvalida,
+        demasiadasFotos,
+        fechaInvalida
     }
 }

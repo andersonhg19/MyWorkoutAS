@@ -36,6 +36,12 @@ public class AtajoController {
         return responder(canales.arranco(token));
     }
 
+    @Operation(summary = "El reloj termino: la web que este entrenando para la cinta")
+    @PostMapping(value = "/{token}/fin", produces = "application/json")
+    public ResponseEntity<ResultDTO> fin(@PathVariable String token) {
+        return responder(canales.termino(token));
+    }
+
     @Operation(summary = "Pulso del entreno: una linea 'fecha ISO,latidos' por muestra")
     @PostMapping(value = "/{token}/pulso", consumes = "text/plain", produces = "application/json")
     public ResponseEntity<ResultDTO> pulso(@PathVariable String token, @RequestBody String texto) {

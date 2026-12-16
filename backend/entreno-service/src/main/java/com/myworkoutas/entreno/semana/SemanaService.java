@@ -77,6 +77,7 @@ public class SemanaService {
         if (yo.getHogar() == null) return null;
         List<Semana> activas = new ArrayList<>();
         List<CasaSemanaDTO.Fila> filas = new ArrayList<>();
+        List<Integer> rachas = new ArrayList<>();
         LocalDate lunes = null;
         for (Perfil p : perfiles.deLaCasa(yo)) {
             /* Lo apuntado a mano vale para la racha propia, no para compararse. */
@@ -85,7 +86,11 @@ public class SemanaService {
             lunes = s.lunes();
             boolean enPausa = h.enPausaHoy();
             if (!enPausa && !s.primera()) activas.add(s);
-            if (Boolean.TRUE.equals(p.getEnTabla())) filas.add(fila(p, s, enPausa, p.getUsuarioId().equals(usuario)));
+            int racha = Reglas.racha(paraLaRacha(historia(p, true))).semanas();
+            rachas.add(racha);
+            if (Boolean.TRUE.equals(p.getEnTabla())) {
+                filas.add(fila(p, s, enPausa, p.getUsuarioId().equals(usuario), racha));
+            }
         }
         CasaSemanaDTO.Reto reto = null;
         if (activas.size() >= 2) {
@@ -95,13 +100,14 @@ public class SemanaService {
         }
         long comparables = filas.stream().filter(f -> "ACTIVA".equals(f.estado())).count();
         return new CasaSemanaDTO(yo.getHogar().getNombre(), yo.getHogar().getCodigo(), lunes, reto,
-                comparables >= 2 ? conLugar(filas) : filas);
+                comparables >= 2 ? conLugar(filas) : filas,
+                rachas.size() >= 2 ? rachas.stream().min(Integer::compare).orElse(0) : null);
     }
 
-    private static CasaSemanaDTO.Fila fila(Perfil p, Semana s, boolean enPausa, boolean yo) {
+    private static CasaSemanaDTO.Fila fila(Perfil p, Semana s, boolean enPausa, boolean yo, int racha) {
         String estado = enPausa ? "EN_PAUSA" : s.primera() ? "PRIMERA_SEMANA" : "ACTIVA";
         return new CasaSemanaDTO.Fila(p.getNombre(), yo, estado, null,
-                "ACTIVA".equals(estado) ? s.puntos() : null, s.dias(), s.meta());
+                "ACTIVA".equals(estado) ? s.puntos() : null, s.dias(), s.meta(), racha);
     }
 
     /** Empate = mismo lugar, sin desempate: 100, 100 y 77 son 1, 1 y 3. */
@@ -112,7 +118,7 @@ public class SemanaService {
                         .thenComparing(CasaSemanaDTO.Fila::nombre))
                 .map(f -> f.puntos() == null ? f : new CasaSemanaDTO.Fila(f.nombre(), f.yo(), f.estado(),
                         1 + (int) filas.stream().filter(o -> o.puntos() != null && o.puntos() > f.puntos()).count(),
-                        f.puntos(), f.dias(), f.meta()))
+                        f.puntos(), f.dias(), f.meta(), f.racha()))
                 .toList();
     }
 

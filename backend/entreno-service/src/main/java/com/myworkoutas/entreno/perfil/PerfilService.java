@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -112,6 +113,14 @@ public class PerfilService {
         Hogar h = exigirConCasa(usuario).getHogar();
         h.setCodigo(Azar.codigo(8));
         return CasaDTO.de(h);
+    }
+
+    /** El peso mas reciente de "Mi cuerpo" manda: los planes y las calorias se recalculan con el. */
+    @Transactional
+    public void cambiarPeso(Long usuario, BigDecimal pesoKg) {
+        Perfil p = exigir(usuario);
+        p.setPesoKg(pesoKg);
+        perfiles.save(p);
     }
 
     @Transactional(readOnly = true)

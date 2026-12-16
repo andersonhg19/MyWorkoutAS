@@ -52,7 +52,7 @@ public class CanalService {
     @Transactional(readOnly = true)
     public EstadoRelojDTO estado(Long usuario) {
         return canales.findById(usuario).map(c -> dto(c, null))
-                .orElse(new EstadoRelojDTO(false, null, null, atajoUrl, null, null));
+                .orElse(new EstadoRelojDTO(false, null, null, atajoUrl, null, null, null));
     }
 
     /** Renovar cambia el tema y el enlace: el telefono anterior deja de recibir. */
@@ -92,6 +92,13 @@ public class CanalService {
         return c.isPresent();
     }
 
+    @Transactional
+    public boolean termino(String token) {
+        Optional<Canal> c = canales.findByTokenHash(Azar.sha256(token));
+        c.ifPresent(x -> x.setUltimoFin(reloj.instant()));
+        return c.isPresent();
+    }
+
     /** Una linea por latido: "2026-03-02T08:10:00-05:00,112". Las lineas raras se saltan. */
     @Transactional
     public boolean pulso(String token, String texto) {
@@ -116,6 +123,7 @@ public class CanalService {
     }
 
     private EstadoRelojDTO dto(Canal c, String enlace) {
-        return new EstadoRelojDTO(true, c.getTema(), enlace, atajoUrl, c.getUltimoAviso(), c.getUltimoArranque());
+        return new EstadoRelojDTO(true, c.getTema(), enlace, atajoUrl, c.getUltimoAviso(), c.getUltimoArranque(),
+                c.getUltimoFin());
     }
 }

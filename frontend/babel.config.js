@@ -17,6 +17,7 @@ module.exports = function (api) {
             '@cinta': './src/cinta',
             '@sensores': './src/sensores',
             '@sesion': './src/sesion',
+            '@rutinas': './src/rutinas',
             '@componentes': './src/components',
             '@servicios': './src/services',
             '@pantallas': './src/screens',

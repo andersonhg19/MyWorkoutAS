@@ -141,6 +141,8 @@ class SemanasTest extends PostgresDeVerdad {
         assertThat(c.at("/tabla/1/lugar").asInt()).isEqualTo(1);
         assertThat(c.at("/tabla/0/yo").asBoolean()).isTrue();
         assertThat(c.toString()).doesNotContain("kcal", "peso", "pulso", "motivo", "minutos");
+        assertThat(c.at("/tabla/0/racha").asInt()).as("las dos cumplieron esta semana").isEqualTo(1);
+        assertThat(c.get("rachaCasa").asInt()).isEqualTo(1);
     }
 
     @Test

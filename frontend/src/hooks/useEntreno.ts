@@ -11,7 +11,9 @@ import {
   leerSesiones,
   recuperarBorradores,
 } from '@logica/almacen'
+import { textoDeError } from '@logica/errores'
 import { uuid } from '@logica/formato'
+import type { Meta } from '@logica/meta'
 import { SensorPulso, conectarPulso } from '@sensores/pulso'
 import { Entreno, Sesion, Tramo, aplanar } from '@sesion'
 
@@ -25,6 +27,10 @@ export interface EnCurso {
   tramos: Tramo[]
   cinta: Cinta
   prueba: boolean
+  /** Entreno libre con meta: minutos, km, kcal o pasos. */
+  meta?: Meta
+  /** Lo arrancó el reloj: no se le vuelve a avisar y para cuando el reloj termina. */
+  desdeReloj?: boolean
 }
 export interface Terminado {
   sesion: SesionGuardada
@@ -36,7 +42,11 @@ const MAX_DIAGNOSTICO = 40
 const SESION_MINIMA_S = 10
 const BORRADOR_CADA_MS = 20000
 const REVISAR_BORRADORES_MS = 65000
-const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo falló al hablar con la cinta')
+/** Cada cuánto mira si el reloj empezó o terminó. */
+const MIRAR_RELOJ_MS = 3000
+/** El texto del error tal cual; si no trae, al menos su nombre, para saber qué pasó. */
+const mensaje = (e: unknown) =>
+  e instanceof Error && e.message ? e.message : `Algo falló con la cinta. ${textoDeError(e)}`
 
 const aGuardada = ({ id, usuario, sesion: s, nombre, entreno, prueba }: EnCurso): SesionGuardada => ({
   id,
@@ -95,7 +105,7 @@ export const useEntreno = (ajustes: Ajustes) => {
   }
 
   /** `entreno` null = libre. Si no hay cinta, primero la pide. */
-  const empezar = async (entreno: Entreno | null) => {
+  const empezar = async (entreno: Entreno | null, op: { meta?: Meta; desdeReloj?: boolean } = {}) => {
     const usar = cinta ?? (await conectar(false))
     if (!usar) return
     setError(null)
@@ -116,7 +126,10 @@ export const useEntreno = (ajustes: Ajustes) => {
         sesion,
         cinta: usar,
         prueba: prueba.current,
+        meta: entreno ? undefined : op.meta,
+        desdeReloj: op.desdeReloj,
       })
+      if (op.desdeReloj) await sesion.empezar()
     } catch (e) {
       setError(mensaje(e))
     }
@@ -126,8 +139,9 @@ export const useEntreno = (ajustes: Ajustes) => {
   const sesion = curso?.sesion
   const corriendo = !!curso?.tramos.some((t) => t.intencion === 'correr')
   const dePrueba = curso?.prueba
+  const desdeReloj = curso?.desdeReloj
   useEffect(() => {
-    if (!sesion || !api || dePrueba) return
+    if (!sesion || !api || dePrueba || desdeReloj) return
     let avisado = false
     return sesion.alCambiar(() => {
       const { fase, lectura } = sesion.estado
@@ -135,8 +149,54 @@ export const useEntreno = (ajustes: Ajustes) => {
       avisado = true
       void api.empezarReloj(corriendo ? 'correr' : 'caminar').catch(() => undefined)
     })
-  }, [sesion, api, corriendo, dePrueba])
+  }, [sesion, api, corriendo, dePrueba, desdeReloj])
 
+  /*
+   * Al revés: la persona empieza en el reloj y su Atajo avisa al servidor. Con la cinta conectada y la web
+   * abierta, la banda arranca sola con lo que proponga la pantalla; al terminar en el reloj, para.
+   */
+  const paraElReloj = useRef<Entreno | null>(null)
+  const visto = useRef<{ arranque?: string | null; fin?: string | null } | null>(null)
+  const alReloj = useRef<(r: { ultimoArranque: string | null; ultimoFin?: string | null }) => void>(() => undefined)
+  alReloj.current = (r) => {
+    const antes = visto.current
+    visto.current = { arranque: r.ultimoArranque, fin: r.ultimoFin }
+    if (!antes) return
+    const actual = vigente.current
+    if (r.ultimoArranque && r.ultimoArranque !== antes.arranque && !actual && cinta) {
+      void empezar(paraElReloj.current, { desdeReloj: true })
+    } else if (r.ultimoFin && r.ultimoFin !== antes.fin && actual) {
+      /* Para la banda y, ya quieta, guarda: igual que tocar STOP y luego Terminar. */
+      const ses = actual.sesion
+      let listo = false
+      const cerrar = () => {
+        if (listo || ses.estado.lectura.velocidad > 0 || ses.estado.deteniendo) return
+        listo = true
+        quitar()
+        void terminarYa.current()
+      }
+      const quitar = ses.alCambiar(cerrar)
+      void ses.parar().then(cerrar, () => undefined)
+    }
+  }
+  const hayCinta = !!cinta
+  useEffect(() => {
+    if (!api || !hayCinta || dePrueba) return
+    let vivo = true
+    const mirar = () => {
+      if (document.visibilityState !== 'visible') return
+      void api.reloj().then(
+        (r) => (vivo && r.vinculado ? alReloj.current(r) : undefined),
+        () => undefined,
+      )
+    }
+    mirar()
+    const t = setInterval(mirar, MIRAR_RELOJ_MS)
+    return () => {
+      vivo = false
+      clearInterval(t)
+    }
+  }, [api, hayCinta, dePrueba])
   const id = curso?.id
   useEffect(() => {
     if (!id || dePrueba) return
@@ -188,6 +248,9 @@ export const useEntreno = (ajustes: Ajustes) => {
     }
   }
 
+  const terminarYa = useRef(terminar)
+  terminarYa.current = terminar
+
   const reconectar = async () => {
     if (!curso) return
     const nueva = await conectar(curso.prueba)
@@ -229,6 +292,10 @@ export const useEntreno = (ajustes: Ajustes) => {
     terminar,
     reconectar,
     conectarSensor,
+    /** Lo que arranca si la persona empieza en el reloj; null = libre. */
+    ponerParaElReloj: (x: Entreno | null) => {
+      paraElReloj.current = x
+    },
     cerrarResumen: () => setTerminado(null),
   }
 }

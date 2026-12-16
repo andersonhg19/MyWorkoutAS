@@ -1,5 +1,6 @@
 /* Todo lo que la web le pide al servidor con sesión. */
 import type { SesionGuardada } from '@logica/almacen'
+import type { Medida } from '@logica/cuerpo'
 import type { MiPlan } from '@logica/miPlan'
 import type { Muestra } from '@sesion'
 
@@ -31,6 +32,8 @@ export interface Perfil {
     ritmoCaminar?: number
     ritmoTrotar?: number
     ritmo5k?: number
+    /** Meta de peso que se pone la persona, en kg. */
+    metaPesoKg?: number
   }
   plan?: MiPlan | null
   casa?: Casa | null
@@ -74,6 +77,7 @@ export interface FilaTabla {
   puntos: number | null
   dias: number
   meta: number
+  racha?: number
 }
 export interface SemanaCasa {
   nombre: string
@@ -81,6 +85,7 @@ export interface SemanaCasa {
   lunes: string
   reto: { meta: number; avance: number; logrado: boolean } | null
   tabla: FilaTabla[]
+  rachaCasa?: number | null
 }
 export interface SesionServidor {
   id: string
@@ -112,6 +117,16 @@ export interface Reloj {
   atajoUrl: string | null
   ultimoAviso: string | null
   ultimoArranque: string | null
+  ultimoFin?: string | null
+}
+export type PoseFoto = 'frente' | 'lado' | 'espalda'
+export interface Foto {
+  id: string
+  fecha: string
+  pose: PoseFoto
+  tipo?: string | null
+  /** base64; solo al pedir una foto. */
+  datos?: string | null
 }
 export interface Recordatorio {
   activo: boolean
@@ -178,6 +193,13 @@ export const crearCasa = (pedir: Pedir) => {
     vincularReloj: () => e<Reloj>('/reloj/vincular'),
     desvincularReloj: () => e<boolean>('/reloj/desvincular'),
     empezarReloj: (tipo: 'caminar' | 'correr' | 'prueba') => e<boolean>('/reloj/empezar', { tipo }),
+    medidas: () => e<Medida[]>('/cuerpo/medida/all'),
+    guardarMedida: (m: Medida) => e<Medida>('/cuerpo/medida/save', m),
+    borrarMedida: (fecha: string) => e<boolean>(`/cuerpo/medida/delete/${fecha}`),
+    fotos: () => e<Foto[]>('/cuerpo/foto/all'),
+    foto: (id: string) => e<Foto>(`/cuerpo/foto/get/${id}`),
+    subirFoto: (f: { fecha: string; pose: PoseFoto; tipo: string; datos: string }) => e<Foto>('/cuerpo/foto/save', f),
+    borrarFoto: (id: string) => e<boolean>(`/cuerpo/foto/delete/${id}`),
     recordatorio: () => e<Recordatorio | null>('/recordatorio/mio'),
     guardarRecordatorio: (r: Recordatorio) => e<Recordatorio>('/recordatorio/save', r),
     cuentas: () => a<{ list: CuentaAdmin[] }>('/admin/users/all', { page: 0, size: 100 }),

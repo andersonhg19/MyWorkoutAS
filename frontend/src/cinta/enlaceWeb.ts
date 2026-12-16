@@ -1,7 +1,11 @@
 /* Web Bluetooth: Chrome en la tablet y en Android, Bluefy en el iPhone. Exige HTTPS y que la persona toque un botón. */
+import { textoDeError } from '@logica/errores'
+
 import { Canal, Enlace } from './tipos'
 
-const SERVICIOS = [0x1826, 0xfff0, 0xffe0, 0xae00]
+/* Con el identificador largo: Bluefy no siempre entiende los números cortos. */
+const largo = (n: number) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`
+const SERVICIOS = [0x1826, 0xfff0, 0xffe0, 0xae00].map(largo)
 const CORTO = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/
 
 export const hayBluetooth = (): boolean => typeof navigator !== 'undefined' && !!navigator.bluetooth
@@ -10,19 +14,34 @@ const aBytes = (v: DataView) => new Uint8Array(v.buffer.slice(v.byteOffset, v.by
 
 /** Abre el selector del navegador. Devuelve null si la persona lo cerró sin elegir.
  *  `todos`: muestra cualquier equipo cercano, para cintas que no anuncian su servicio. */
+const cerroSinElegir = (e: unknown) => {
+  const t = textoDeError(e)
+  return /NotFoundError|cancel/i.test(t)
+}
+
+/** Abre el selector del navegador. Devuelve null si la persona lo cerró sin elegir.
+ *  `todos`: muestra cualquier equipo cercano, para cintas que no anuncian su servicio.
+ *  Si el navegador rechaza los filtros, prueba solo con la lista completa. */
 export const elegirCinta = async (todos = false): Promise<BluetoothDevice | null> => {
+  const completa = { acceptAllDevices: true, optionalServices: SERVICIOS }
   try {
     return await navigator.bluetooth.requestDevice(
       todos
-        ? { acceptAllDevices: true, optionalServices: SERVICIOS }
+        ? completa
         : {
-            filters: [{ services: [0x1826] }, { services: [0xfff0] }, { namePrefix: 'FS-' }],
+            filters: [{ services: [SERVICIOS[0]] }, { services: [SERVICIOS[1]] }, { namePrefix: 'FS-' }],
             optionalServices: SERVICIOS,
           },
     )
   } catch (e) {
-    if (e instanceof Error && e.name === 'NotFoundError') return null
-    throw e
+    if (cerroSinElegir(e)) return null
+    if (todos) throw new Error(`Bluetooth: ${textoDeError(e)}`)
+    try {
+      return await navigator.bluetooth.requestDevice(completa)
+    } catch (e2) {
+      if (cerroSinElegir(e2)) return null
+      throw new Error(`Bluetooth: ${textoDeError(e2)} (antes: ${textoDeError(e)})`)
+    }
   }
 }
 

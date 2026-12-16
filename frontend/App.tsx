@@ -14,12 +14,15 @@ import { AJUSTES_INICIALES, Ajustes, cambiarSesion, guardarAjustes, leerAjustes 
 import { aFecha } from '@logica/formato'
 import { MiPlan, alVolver, registrar } from '@logica/miPlan'
 import { Amigos } from '@pantallas/Amigos'
+import { Icono, NombreIcono } from '@componentes/Icono'
 import { Consola } from '@pantallas/Consola'
+import { Cuerpo } from '@pantallas/Cuerpo'
 import { Entrar } from '@pantallas/Entrar'
 import { Hoy } from '@pantallas/Hoy'
 import { Perfil } from '@pantallas/Perfil'
 import { Planes } from '@pantallas/Planes'
 import { Resumen } from '@pantallas/Resumen'
+import { PantallaRutina } from '@pantallas/Rutina'
 import type { Comun } from '@pantallas/comun'
 import type { Sensacion } from '@servicios/casa'
 import { useColores } from '@tema'
@@ -34,9 +37,10 @@ const ANCHA = 900
 const Pestanas: React.FC<{ actual: string; ir: (r: string) => void; lateral: boolean }> = ({ actual, ir, lateral }) => {
   const c = useColores()
   const t = useT()
-  const pestanas = [
+  const pestanas: [NombreIcono, string][] = [
     ['hoy', t('menu.hoy', 'Hoy')],
     ['planes', t('menu.planes', 'Planes')],
+    ['cuerpo', t('menu.cuerpo', 'Cuerpo')],
     ['amigos', t('menu.amigos', 'Amigos')],
     ['perfil', t('menu.perfil', 'Perfil')],
   ]
@@ -63,12 +67,14 @@ const Pestanas: React.FC<{ actual: string; ir: (r: string) => void; lateral: boo
               minHeight: 60,
               alignItems: 'center',
               justifyContent: 'center',
+              gap: 2,
               ...(lateral
                 ? { borderLeftWidth: 4, borderLeftColor: aqui ? c.accion : 'transparent' }
                 : { borderTopWidth: 4, borderTopColor: aqui ? c.accion : 'transparent' }),
             }}
           >
-            <Texto tam={16} peso={aqui ? 'fuerte' : 'texto'} color={aqui ? c.tinta : c.tinta2}>
+            <Icono nombre={ruta} color={aqui ? c.accion : c.tinta2} />
+            <Texto tam={13} peso={aqui ? 'fuerte' : 'texto'} color={aqui ? c.tinta : c.tinta2}>
               {nombre}
             </Texto>
           </Pressable>
@@ -148,6 +154,8 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
         alTerminar={() => void entrenando.terminar()}
         alReconectar={() => void entrenando.reconectar()}
         alConectarPulso={() => void entrenando.conectarSensor()}
+        meta={curso.meta}
+        alturaCm={perfil?.alturaCm}
       />
     )
   }
@@ -180,6 +188,10 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
   const pantalla =
     ruta === 'planes' ? (
       <Planes {...comun} id={sub} />
+    ) : ruta === 'cuerpo' ? (
+      <Cuerpo {...comun} />
+    ) : ruta === 'rutina' ? (
+      <PantallaRutina {...comun} id={sub} />
     ) : ruta === 'amigos' ? (
       <Amigos {...comun} />
     ) : ruta === 'perfil' ? (
@@ -187,7 +199,7 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
     ) : (
       <Hoy {...comun} />
     )
-  const actual = ['planes', 'amigos', 'perfil'].includes(ruta) ? ruta : 'hoy'
+  const actual = ruta === 'rutina' ? 'planes' : ['planes', 'cuerpo', 'amigos', 'perfil'].includes(ruta) ? ruta : 'hoy'
   return (
     <View style={{ flex: 1, backgroundColor: c.fondo, flexDirection: lateral ? 'row' : 'column' }}>
       {lateral && <Pestanas actual={actual} ir={ir} lateral />}

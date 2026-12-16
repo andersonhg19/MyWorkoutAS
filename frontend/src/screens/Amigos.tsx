@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { View } from 'react-native'
 
 import { Boton } from '@componentes/Boton'
+import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra, Campo, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
@@ -68,9 +69,16 @@ const FilaDeTabla: React.FC<{ f: FilaTabla }> = ({ f }) => {
       <Texto tam={24} peso="cifra" color={c.tinta2} style={{ width: 28 }}>
         {f.lugar ?? '–'}
       </Texto>
-      <Texto peso={f.yo ? 'fuerte' : 'texto'} style={{ flex: 1 }} numberOfLines={1}>
-        {f.nombre}
-      </Texto>
+      <View style={{ flex: 1 }}>
+        <Texto peso={f.yo ? 'fuerte' : 'texto'} numberOfLines={1}>
+          {f.nombre}
+        </Texto>
+        {f.racha !== undefined && (
+          <Texto tam={14} color={f.racha > 0 ? c.accion : c.tinta2}>
+            {`🔥 ${t('amigos.racha', 'Racha: {n} sem.', { n: f.racha })}`}
+          </Texto>
+        )}
+      </View>
       <Texto color={c.tinta2}>{estado}</Texto>
       <Texto tam={24} peso="cifra" style={{ width: 48, textAlign: 'right' }}>
         {f.puntos ?? ''}
@@ -123,6 +131,21 @@ export const Amigos: React.FC<Comun> = ({ ir }) => {
   return (
     <Pagina titulo={dato.nombre}>
       <Aviso texto={falla ?? error} />
+      {dato.rachaCasa !== undefined && dato.rachaCasa !== null && (
+        <Panel destacado>
+          <Mascota
+            pose={dato.rachaCasa > 0 ? 'celebra' : 'hola'}
+            tam={84}
+            dice={
+              dato.rachaCasa > 0
+                ? t('amigos.racha_juntos', '¡Racha en equipo: {n} semanas seguidas cumpliendo todos!', {
+                    n: dato.rachaCasa,
+                  })
+                : t('amigos.racha_empieza', 'Cumplan todos esta semana y arranca su racha en equipo.')
+            }
+          />
+        </Panel>
+      )}
       <Panel titulo={t('amigos.semana', 'Esta semana')}>
         <Texto tam={15} color={c.tinta2}>
           {t('amigos.cierra', 'Cierra el domingo a las 23:59')}
