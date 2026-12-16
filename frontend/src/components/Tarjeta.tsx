@@ -4,14 +4,14 @@ import { Pressable, PressableStateCallbackType, ScrollView, StyleProp, View, Vie
 
 import { RADIO, useColores } from '@tema'
 
-import { Arte, TipoArte } from './Arte'
+import { Arte, GrupoFoto } from './Arte'
 import { Mascota, Pose } from './Mascota'
 import { Texto } from './Texto'
 
 type Estado = PressableStateCallbackType & { hovered?: boolean }
 
 interface Props {
-  tipo: TipoArte
+  tipo: GrupoFoto
   titulo: string
   sub?: string
   /** Datos cortos en pastillas: "28 min", "●●○". */
@@ -31,7 +31,7 @@ interface Props {
 export const Tarjeta: React.FC<Props> = (p) => {
   const contenido = (
     <>
-      <Arte tipo={p.tipo} radio={RADIO.panel} />
+      <Arte tipo={p.tipo} radio={RADIO.panel} semilla={p.titulo} />
       {p.pose && (
         <View style={{ position: 'absolute', right: 4, bottom: 0 }} pointerEvents="none">
           <Mascota pose={p.pose} tam={Math.round((p.alto ?? 176) * 0.62)} />
@@ -159,7 +159,7 @@ export const Pastillas: React.FC<{ datos: string[] }> = ({ datos }) => {
 }
 
 interface PropsFila {
-  tipo: TipoArte
+  tipo: GrupoFoto
   titulo: string
   sub?: string
   etiqueta?: string
@@ -184,7 +184,7 @@ export const FilaConArte: React.FC<PropsFila> = ({ tipo, titulo, sub, etiqueta, 
       })}
     >
       <View style={{ width: 60, height: 60, borderRadius: 16, overflow: 'hidden' }}>
-        <Arte tipo={tipo} radio={16} sombra={false} />
+        <Arte tipo={tipo} radio={16} sombra={false} semilla={titulo} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Texto peso="fuerte" numberOfLines={1}>

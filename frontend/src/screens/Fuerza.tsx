@@ -22,13 +22,13 @@ import {
   Implemento,
   NOMBRE_IMPLEMENTO,
   NOMBRE_REGION,
-  PREFERENCIAS_INICIALES,
   Preferencias,
   Region,
   aRutina,
   armarRutina,
   duracionBloque,
   posibles,
+  preferenciasIniciales,
 } from '../fuerza'
 import type { Rutina } from '../rutinas'
 import type { Comun } from './comun'
@@ -98,14 +98,17 @@ const dosis = (b: Bloque) =>
 
 /** Preferencias guardadas por persona, para no elegir todo cada vez. */
 const usePreferencias = () => {
-  const { activa } = useCuenta()
+  const { activa, perfil } = useCuenta()
+  const sexo = perfil?.sexo
   const [p, setP] = useState<Preferencias | null>(null)
   useEffect(() => {
-    void leer<Preferencias>(clavePrefs(activa?.userId)).then((x) => setP({ ...PREFERENCIAS_INICIALES, ...x }))
-  }, [activa?.userId])
+    void leer<Preferencias>(clavePrefs(activa?.userId)).then((x) =>
+      setP({ ...preferenciasIniciales(sexo), ...x, sexo }),
+    )
+  }, [activa?.userId, sexo])
   const cambiar = (x: Partial<Preferencias>) =>
     setP((antes) => {
-      const nuevo = { ...(antes ?? PREFERENCIAS_INICIALES), ...x }
+      const nuevo = { ...(antes ?? preferenciasIniciales(sexo)), ...x }
       void escribir(clavePrefs(activa?.userId), nuevo)
       return nuevo
     })

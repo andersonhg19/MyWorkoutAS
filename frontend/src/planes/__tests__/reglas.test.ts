@@ -48,7 +48,8 @@ const verde = evaluarCribado(respuestas())
 describe('fisiología', () => {
   it('calcula IMC y FC máxima', () => {
     expect(imc(80, 200)).toBe(20)
-    expect([30, 40, 50, 60].map(fcMaxima)).toEqual([187, 180, 173, 166])
+    expect([30, 40, 50, 60].map((e) => fcMaxima(e))).toEqual([187, 180, 173, 166])
+    expect([30, 40].map((e) => fcMaxima(e, 'F'))).toEqual([180, 171])
   })
 
   it('da las zonas del ejemplo: 38 años, reposo 66', () => {

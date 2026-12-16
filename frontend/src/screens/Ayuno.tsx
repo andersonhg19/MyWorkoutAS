@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
@@ -72,6 +72,81 @@ export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoSer
   )
 }
 
+/** En Hoy. El ayuno se marca en cada comida: empezar y terminar van a un solo toque, con el último protocolo usado. */
+export const AyunoRapido: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+  const t = useT()
+  const c = useColores()
+  const { api } = useCuenta()
+  const { dato, recargar } = useDatos('ayunos', (a) => a.ayunos())
+  const activo = dato?.activo ?? null
+  const ahora = useAhora(!!activo)
+  const [ocupado, setOcupado] = useState(false)
+  const [falla, setFalla] = useState<string | null>(null)
+  if (!api || !dato) return null
+  const ultimo = dato.historial[0]
+  const protocolo: Protocolo = ultimo?.protocolo ?? '14:10'
+  const meta = ultimo?.metaHoras ?? protocoloDe(protocolo)?.horas ?? 14
+  const horas = activo ? horasEntre(activo.inicio, Math.max(ahora, Date.now())) : 0
+  const hacer = (f: Promise<unknown>) => {
+    setFalla(null)
+    setOcupado(true)
+    void f
+      .then(() => recargar())
+      .catch((e: unknown) => setFalla(e instanceof Error ? e.message : 'Algo falló'))
+      .finally(() => setOcupado(false))
+  }
+  const detalle = activo
+    ? t('ayuno.meta_fase', 'Meta {h} h · {fase}', { h: activo.metaHoras, fase: faseDe(horas).nombre })
+    : ultimo
+      ? t('ayuno.ultimo', 'El último: {t}', { t: aHorasMin(horasEntre(ultimo.inicio, ultimo.fin ?? ultimo.inicio)) })
+      : t('ayuno.como', 'Al terminar de comer, tócalo y empieza a contar.')
+  return (
+    <Panel>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('ayuno.titulo', 'Ayuno intermitente')}
+        onPress={() => ir('cuerpo/ayuno')}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.75 : 1 })}
+      >
+        <Anillo
+          parte={activo ? horas / activo.metaHoras : 0}
+          tam={64}
+          grosor={7}
+          colores={COLORES}
+          descripcion={t('ayuno.anillo', '{h} de {m} horas', { h: Math.floor(horas), m: activo?.metaHoras ?? meta })}
+        >
+          <Texto tam={15} peso="cifra">
+            {activo ? `${Math.floor(horas)} h` : '0 h'}
+          </Texto>
+        </Anillo>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Texto peso="fuerte">
+            {activo
+              ? t('ayuno.ayunando', 'Ayunando: {t}', { t: aHorasMin(horas) })
+              : t('ayuno.titulo', 'Ayuno intermitente')}
+          </Texto>
+          <Texto tam={14} color={c.tinta2}>
+            {detalle}
+          </Texto>
+        </View>
+        <Texto tam={22} color={c.tinta2}>
+          ›
+        </Texto>
+      </Pressable>
+      <Aviso texto={falla} />
+      <Boton
+        texto={
+          activo
+            ? t('ayuno.ya_comi', 'Ya comí: terminar ayuno')
+            : t('ayuno.acabo', 'Acabo de comer: empezar {h} h', { h: meta })
+        }
+        inactivo={ocupado}
+        alTocar={() => hacer(activo ? api.terminarAyuno() : api.empezarAyuno(protocolo, meta))}
+      />
+    </Panel>
+  )
+}
+
 const Semana: React.FC<{ historial: AyunoServidor[]; meta: number }> = ({ historial, meta }) => {
   const c = useColores()
   const t = useT()
@@ -81,7 +156,9 @@ const Semana: React.FC<{ historial: AyunoServidor[]; meta: number }> = ({ histor
   return (
     <Panel titulo={t('ayuno.semana', 'Tu semana')}>
       <Texto tam={15} color={c.tinta2}>
-        {t('ayuno.cumplidos', '{n} ayunos cumplidos esta semana', { n: cumplidos })}
+        {cumplidos === 1
+          ? t('ayuno.cumplido1', '1 ayuno cumplido esta semana')
+          : t('ayuno.cumplidos', '{n} ayunos cumplidos esta semana', { n: cumplidos })}
       </Texto>
       <View
         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: ALTO + 24 }}

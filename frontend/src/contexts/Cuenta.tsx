@@ -43,6 +43,9 @@ const clavePerfil = (id: number) => `mwas.cache.${id}.perfil`
 const clavePlan = (id: number) => `mwas.cache.${id}.plan`
 
 const Contexto = createContext<ValorCuenta | null>(null)
+/** Sin exigir el proveedor: para adornos como las fotos, que también se ven fuera de la sesión. */
+export const useSexo = (): 'M' | 'F' | 'X' | undefined => useContext(Contexto)?.perfil?.sexo
+
 export const useCuenta = (): ValorCuenta => {
   const v = useContext(Contexto)
   if (!v) throw new Error('useCuenta va dentro de ProveedorCuenta')

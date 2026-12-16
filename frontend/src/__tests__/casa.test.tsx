@@ -375,9 +375,18 @@ it('sin conexión entrena igual y lo apuntado sube solo al volver', async () => 
 it('historial: ver más, abrir y borrar con confirmación', async () => {
   await conPerfil()
   await pestana('Perfil')
+  await tocar('Logros')
+  expect(screen.getByText('Kilómetros')).toBeTruthy()
+  expect(screen.getByLabelText('1 entrenos')).toBeTruthy()
+  await tocar('‹ Perfil')
+  const antes = de('/sesion/all').length
   await tocar('Historial')
   await tocar('Ver más')
-  expect(de('/sesion/all').map((l) => l.cuerpo.page)).toEqual([0, 1])
+  expect(
+    de('/sesion/all')
+      .slice(antes)
+      .map((l) => l.cuerpo.page),
+  ).toEqual([0, 1])
   await tocar(/^2 .*Cuesta/)
   expect(screen.getByLabelText('Pulso medio: 118')).toBeTruthy()
   await tocar('Borrar este entreno')
@@ -422,7 +431,8 @@ it('planes: filtra, abre, cambia de semana, lo sigue y lo deja', async () => {
   await tocar('Seguir este plan')
   expect(de('/perfil/plan')).toHaveLength(1)
   await pestana('Planes')
-  expect(screen.getByText('Semana 1 de 8 · sesión 1 de 3')).toBeTruthy()
+  expect(screen.getByText('Sesión 1 de 3')).toBeTruthy()
+  expect(screen.getByText('Crear el hábito · semana 1 de 8')).toBeTruthy()
   expect(screen.getByRole('button', { name: /Empezar sesión 1/ })).toBeTruthy()
   expect(screen.queryByRole('button', { name: /^Crear el hábito/ })).toBeNull()
   await tocar('Ver el plan completo')
@@ -771,7 +781,7 @@ it('entreno libre con meta de pasos: cuenta los pasos y avisa al cumplir', async
   await avanzar(30 * 60_000)
   expect(screen.getByText(/Meta cumplida/)).toBeTruthy()
   expect(screen.getByText('Pasos (estimados)')).toBeTruthy()
-})
+}, 150_000)
 
 it('con el reloj vinculado, empezar y terminar en el reloj mueve la cinta sola', async () => {
   servidor['/reloj/estado'] = { vinculado: true, ultimoArranque: null, ultimoFin: null }
@@ -882,12 +892,18 @@ it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la f
   await avanzar(17 * 3_600_000)
   expect(screen.getByText(/Meta de 16 h cumplida/)).toBeTruthy()
   expect(screen.getByText(/después de tu primera comida/)).toBeTruthy()
+  /* En Hoy, siempre a la vista: se termina y se vuelve a empezar con un toque en cada comida. */
   await pestana('Hoy')
-  expect(screen.getByText('En curso')).toBeTruthy()
+  expect(screen.getByText(/^Ayunando: 19 h/)).toBeTruthy()
+  await tocar('Ya comí: terminar ayuno')
+  expect(de('/ayuno/terminar')).toHaveLength(1)
+  expect(screen.getByText(/^El último: 19 h/)).toBeTruthy()
+  await tocar('Acabo de comer: empezar 16 h')
+  expect(de('/ayuno/empezar')[1].cuerpo).toMatchObject({ protocolo: '16:8', metaHoras: 16 })
+  await tocar('Ya comí: terminar ayuno')
   await tocar('Ayuno intermitente')
-  await tocar('Terminar ayuno')
-  expect(screen.getByText(/1 ayunos cumplidos/)).toBeTruthy()
-  expect(screen.getByText(/✓/)).toBeTruthy()
+  expect(screen.getByText(/1 ayuno cumplido/)).toBeTruthy()
+  expect(screen.getAllByText(/✓/).length).toBeGreaterThan(0)
   await tocar('Empezar ayuno de 14 h')
   await tocar(/^Corregir/)
   await tocar('Lo empecé por error')

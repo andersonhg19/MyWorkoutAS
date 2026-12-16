@@ -14,7 +14,9 @@ const CINCO_K_POR_TROTE = 1.15
 export const imc = (pesoKg: number, alturaCm: number): number => pesoKg / (alturaCm / 100) ** 2
 
 /** Tanaka, igual para todas las personas. */
-export const fcMaxima = (edad: number): number => Math.round(208 - 0.7 * edad)
+/** Tanaka (2001); en mujeres, Gulati (2010), que en ellas acierta mejor. */
+export const fcMaxima = (edad: number, sexo?: 'M' | 'F' | 'X'): number =>
+  Math.round(sexo === 'F' ? 206 - 0.88 * edad : 208 - 0.7 * edad)
 
 export interface ZonaDePulso {
   zona: Zona
@@ -38,11 +40,11 @@ const PISOS_MAXIMA = [0.64, 0.77, 0.86, 0.96]
 
 /** null si el pulso no sirve de guía (betabloqueantes o embarazo): entonces, esfuerzo y habla. */
 export const zonasDePulso = (
-  perfil: Pick<PerfilDeEntreno, 'edad' | 'betabloqueante' | 'embarazo'>,
+  perfil: Pick<PerfilDeEntreno, 'edad' | 'betabloqueante' | 'embarazo'> & { sexo?: PerfilDeEntreno['sexo'] },
   fcReposo?: number,
 ): ZonaDePulso[] | null => {
   if (perfil.betabloqueante || perfil.embarazo) return null
-  const max = fcMaxima(perfil.edad)
+  const max = fcMaxima(perfil.edad, perfil.sexo)
   const reposo = fcReposo !== undefined && fcReposo >= 35 && fcReposo <= 110 ? fcReposo : null
   const haciaArriba = (x: number) => Math.ceil(x - 1e-6)
   const pisos =

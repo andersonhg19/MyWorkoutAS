@@ -9,6 +9,7 @@ import { Icono, NombreIcono } from '@componentes/Icono'
 import { Texto } from '@componentes/Texto'
 import { ProveedorCuenta, useCuenta } from '@contextos/Cuenta'
 import { ProveedorIdioma, useT } from '@contextos/Idioma'
+import { useActualizar } from '@hooks/useActualizar'
 import { useEntreno } from '@hooks/useEntreno'
 import { useRuta } from '@hooks/useRuta'
 import { AJUSTES_INICIALES, Ajustes, cambiarSesion, guardarAjustes, leerAjustes } from '@logica/almacen'
@@ -139,6 +140,7 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
   const entrenando = useEntreno(ajustes)
   const alSentir = usePlanTrasEntreno(entrenando.terminado)
   const { curso, terminado } = entrenando
+  useActualizar(!!curso || !!terminado || ruta === 'rutina')
 
   if (curso) {
     return (

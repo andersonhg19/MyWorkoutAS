@@ -1,163 +1,161 @@
-/* Ilustraciones de fondo para las tarjetas: un degradado y formas por tipo de entreno, como las portadas de FitShow.
-   SVG puro: nítido en cualquier pantalla y sin descargar imágenes. */
+/* Portadas de las tarjetas: fotos atléticas reales, como FitShow y Apple Fitness. */
 import React, { useId } from 'react'
 
-import { StyleSheet, View } from 'react-native'
+import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native'
 
-import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+
+import { useSexo } from '@contextos/Cuenta'
 
 export type TipoArte = 'caminar' | 'cuesta' | 'correr' | 'tabata' | 'fuerza' | 'movilidad' | 'cardio' | 'meta'
 
 /** Pares de color de cada tipo: siempre con texto blanco encima y una capa oscura abajo. */
 export const COLORES_ARTE: Record<TipoArte, [string, string]> = {
-  caminar: ['#FF8A00', '#FF4D4D'],
-  cuesta: ['#7C5CFF', '#2EC7E6'],
-  correr: ['#FF2E63', '#FF8A00'],
-  tabata: ['#FF2E63', '#7C5CFF'],
-  fuerza: ['#14B87A', '#2EC7E6'],
-  movilidad: ['#3B82F6', '#A855F7'],
-  cardio: ['#F97316', '#EAB308'],
-  meta: ['#7C5CFF', '#FF2E63'],
+  caminar: ['#7CFF4F', '#16C784'],
+  cuesta: ['#2EC7E6', '#16C784'],
+  correr: ['#B8FF2E', '#16C784'],
+  tabata: ['#FF5A36', '#FFB020'],
+  fuerza: ['#2EC7E6', '#3B82F6'],
+  movilidad: ['#8B7CFF', '#2EC7E6'],
+  cardio: ['#FFB020', '#FF5A36'],
+  meta: ['#16C784', '#2EC7E6'],
 }
 
-const B = 'rgba(255,255,255,'
-
-const Formas: React.FC<{ tipo: TipoArte }> = ({ tipo }) => {
-  switch (tipo) {
-    case 'cuesta':
-      return (
-        <G>
-          <Circle cx={320} cy={60} r={34} fill={`${B}0.35)`} />
-          <Path d="M0 220 L110 90 L170 150 L250 60 L400 200 L400 220 Z" fill={`${B}0.18)`} />
-          <Path d="M0 220 L80 150 L150 190 L260 110 L400 220 Z" fill={`${B}0.22)`} />
-          <Path d="M250 60 L272 86 L258 82 L246 96 L236 78 Z" fill={`${B}0.5)`} />
-        </G>
-      )
-    case 'correr':
-      return (
-        <G>
-          {[0, 1, 2, 3].map((i) => (
-            <Path
-              key={i}
-              d={`M-20 ${230 - i * 26} Q200 ${150 - i * 30} 420 ${90 - i * 34}`}
-              stroke={`${B}0.22)`}
-              strokeWidth={10}
-              fill="none"
-            />
-          ))}
-          <Path d="M300 40 h70 M320 62 h50 M340 84 h30" stroke={`${B}0.45)`} strokeWidth={6} strokeLinecap="round" />
-        </G>
-      )
-    case 'tabata':
-      return (
-        <G>
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <Rect
-              key={i}
-              x={20 + i * 46}
-              y={200 - (i % 2 ? 60 : 120)}
-              width={30}
-              height={i % 2 ? 60 : 120}
-              rx={8}
-              fill={`${B}${i % 2 ? 0.14 : 0.24})`}
-            />
-          ))}
-          <Path d="M330 30 l-24 44 h20 l-12 40 l36 -54 h-22 l14 -30 z" fill={`${B}0.5)`} />
-        </G>
-      )
-    case 'fuerza':
-      return (
-        <G transform="rotate(-18 280 110)">
-          <Rect x={190} y={100} width={180} height={18} rx={9} fill={`${B}0.35)`} />
-          <Rect x={200} y={58} width={34} height={102} rx={10} fill={`${B}0.28)`} />
-          <Rect x={326} y={58} width={34} height={102} rx={10} fill={`${B}0.28)`} />
-          <Circle cx={60} cy={60} r={90} fill={`${B}0.1)`} />
-        </G>
-      )
-    case 'movilidad':
-      return (
-        <G>
-          {[0, 1, 2].map((i) => (
-            <Path
-              key={i}
-              d={`M0 ${120 + i * 30} C100 ${70 + i * 30} 200 ${170 + i * 30} 400 ${100 + i * 30}`}
-              stroke={`${B}${0.3 - i * 0.07})`}
-              strokeWidth={14}
-              fill="none"
-              strokeLinecap="round"
-            />
-          ))}
-          <Circle cx={330} cy={50} r={26} fill={`${B}0.35)`} />
-        </G>
-      )
-    case 'cardio':
-      return (
-        <G>
-          <Path
-            d="M0 130 h120 l20 -50 l30 100 l26 -70 l18 20 h186"
-            stroke={`${B}0.45)`}
-            strokeWidth={8}
-            fill="none"
-            strokeLinejoin="round"
-          />
-          <Path
-            d="M320 40 c-14 -18 -44 -6 -36 18 c6 18 36 34 36 34 s30 -16 36 -34 c8 -24 -22 -36 -36 -18 z"
-            fill={`${B}0.4)`}
-          />
-        </G>
-      )
-    case 'meta':
-      return (
-        <G>
-          {[90, 64, 38].map((r, i) => (
-            <Circle key={r} cx={320} cy={100} r={r} stroke={`${B}${0.18 + i * 0.1})`} strokeWidth={14} fill="none" />
-          ))}
-          <Circle cx={320} cy={100} r={12} fill={`${B}0.6)`} />
-        </G>
-      )
-    default:
-      return (
-        <G>
-          <Circle cx={330} cy={50} r={40} fill={`${B}0.3)`} />
-          <Path d="M0 180 C120 150 260 210 400 160 L400 220 L0 220 Z" fill={`${B}0.2)`} />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Path
-              key={i}
-              d={`M${40 + i * 70} ${150 - (i % 2) * 14} q10 -12 22 0`}
-              stroke={`${B}0.35)`}
-              strokeWidth={6}
-              fill="none"
-              strokeLinecap="round"
-            />
-          ))}
-        </G>
-      )
-  }
+/* Fotos reales (CC0 de StockSnap, ver assets/fotos/CREDITOS.md). Varias por tipo: cada plan elige la suya
+   por su nombre, así dos tarjetas seguidas no repiten imagen. */
+const FOTOS: Record<string, [string, ImageSourcePropType][]> = {
+  caminar: [
+    ['caminar-0', require('../../assets/fotos/caminar-0.webp')],
+    ['caminar-1', require('../../assets/fotos/caminar-1.webp')],
+    ['caminar-2', require('../../assets/fotos/caminar-2.webp')],
+  ],
+  cardio: [
+    ['cardio-0', require('../../assets/fotos/cardio-0.webp')],
+    ['cardio-1', require('../../assets/fotos/cardio-1.webp')],
+  ],
+  comida: [
+    ['comida-0', require('../../assets/fotos/comida-0.webp')],
+    ['comida-1', require('../../assets/fotos/comida-1.webp')],
+    ['comida-2', require('../../assets/fotos/comida-2.webp')],
+  ],
+  correr: [
+    ['correr-0', require('../../assets/fotos/correr-0.webp')],
+    ['correr-1', require('../../assets/fotos/correr-1.webp')],
+    ['correr-2', require('../../assets/fotos/correr-2.webp')],
+    ['correr-3', require('../../assets/fotos/correr-3.webp')],
+    ['correr-4', require('../../assets/fotos/correr-4.webp')],
+  ],
+  cuesta: [
+    ['cuesta-0', require('../../assets/fotos/cuesta-0.webp')],
+    ['cuesta-1', require('../../assets/fotos/cuesta-1.webp')],
+  ],
+  fuerza: [
+    ['fuerza-0', require('../../assets/fotos/fuerza-0.webp')],
+    ['fuerza-1', require('../../assets/fotos/fuerza-1.webp')],
+    ['fuerza-2', require('../../assets/fotos/fuerza-2.webp')],
+    ['fuerza-3', require('../../assets/fotos/fuerza-3.webp')],
+    ['fuerza-4', require('../../assets/fotos/fuerza-4.webp')],
+  ],
+  juntos: [
+    ['juntos-0', require('../../assets/fotos/juntos-0.webp')],
+    ['juntos-1', require('../../assets/fotos/juntos-1.webp')],
+  ],
+  meta: [
+    ['meta-0', require('../../assets/fotos/meta-0.webp')],
+    ['meta-1', require('../../assets/fotos/meta-1.webp')],
+  ],
+  movilidad: [
+    ['movilidad-0', require('../../assets/fotos/movilidad-0.webp')],
+    ['movilidad-1', require('../../assets/fotos/movilidad-1.webp')],
+    ['movilidad-2', require('../../assets/fotos/movilidad-2.webp')],
+    ['movilidad-3', require('../../assets/fotos/movilidad-3.webp')],
+    ['movilidad-4', require('../../assets/fotos/movilidad-4.webp')],
+  ],
+  tabata: [
+    ['tabata-0', require('../../assets/fotos/tabata-0.webp')],
+    ['tabata-1', require('../../assets/fotos/tabata-1.webp')],
+    ['tabata-2', require('../../assets/fotos/tabata-2.webp')],
+  ],
 }
 
-/** Llena a su padre con el arte del tipo y oscurece abajo para que el texto se lea. */
-export const Arte: React.FC<{ tipo: TipoArte; radio?: number; sombra?: boolean }> = ({
-  tipo,
-  radio = 0,
-  sombra = true,
-}) => {
+export type GrupoFoto = TipoArte | 'comida' | 'juntos'
+
+/** La portada de un plan de la cinta: correr, cuestas o caminar. */
+export const grupoDePlan = (p: { usaCarrera?: boolean; nombre: string }): TipoArte =>
+  p.usaCarrera ? 'correr' : /cuesta|montaña|12-3-30/i.test(p.nombre) ? 'cuesta' : 'caminar'
+
+const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7)
+
+/* Quién sale en cada foto: si la app la usa una mujer, ve mujeres entrenando; si un hombre, hombres. */
+const MUJER = new Set([
+  'caminar-1',
+  'cardio-1',
+  'correr-1',
+  'correr-2',
+  'fuerza-1',
+  'movilidad-0',
+  'movilidad-2',
+  'movilidad-3',
+  'movilidad-4',
+  'tabata-1',
+  'tabata-2',
+])
+const HOMBRE = new Set([
+  'caminar-0',
+  'correr-0',
+  'correr-3',
+  'correr-4',
+  'cuesta-1',
+  'fuerza-0',
+  'fuerza-2',
+  'fuerza-3',
+  'fuerza-4',
+  'movilidad-1',
+  'tabata-0',
+])
+
+/** La foto de un grupo; la misma semilla da siempre la misma. Con `sexo`, prefiere fotos de alguien como tú. */
+export const fotoDe = (grupo: GrupoFoto, semilla = '', sexo?: 'M' | 'F' | 'X'): ImageSourcePropType => {
+  const todas =
+    grupo === 'caminar' ? [...FOTOS.caminar, ...FOTOS.cardio, ...FOTOS.juntos] : (FOTOS[grupo] ?? FOTOS.caminar)
+  const otro = sexo === 'F' ? HOMBRE : sexo === 'M' ? MUJER : null
+  const mias = otro ? todas.filter(([n]) => !otro.has(n)) : todas
+  const lista = mias.length ? mias : todas
+  return lista[hash(semilla) % lista.length][1]
+}
+
+/** Llena a su padre con una foto del tipo, un velo de su color y sombra abajo para que el texto se lea. */
+export const Arte: React.FC<{
+  tipo: GrupoFoto
+  radio?: number
+  sombra?: boolean
+  semilla?: string
+  /** Oscurece toda la foto (0 a 1) cuando hay texto arriba y abajo. */
+  velo?: number
+}> = ({ tipo, radio = 0, sombra = true, semilla, velo = 0 }) => {
   const id = useId().replace(/:/g, '')
-  const [a, b] = COLORES_ARTE[tipo]
+  const sexo = useSexo()
+  const [a] = COLORES_ARTE[tipo as TipoArte] ?? COLORES_ARTE.meta
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radio, overflow: 'hidden' }]}>
-      <Svg width="100%" height="100%" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
+      <Image
+        source={fotoDe(tipo, semilla ?? tipo, sexo)}
+        resizeMode="cover"
+        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+      />
+      <Svg width="100%" height="100%" viewBox="0 0 400 220" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={`f${id}`} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={a} />
-            <Stop offset="1" stopColor={b} />
+            <Stop offset="0" stopColor={a} stopOpacity={0.35} />
+            <Stop offset="0.6" stopColor={a} stopOpacity={0} />
           </LinearGradient>
           <LinearGradient id={`s${id}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.35" stopColor="#0A0A12" stopOpacity={0} />
-            <Stop offset="1" stopColor="#0A0A12" stopOpacity={0.75} />
+            <Stop offset="0.25" stopColor="#050607" stopOpacity={0} />
+            <Stop offset="1" stopColor="#050607" stopOpacity={0.85} />
           </LinearGradient>
         </Defs>
         <Rect x={0} y={0} width={400} height={220} fill={`url(#f${id})`} />
-        <Formas tipo={tipo} />
+        {velo > 0 && <Rect x={0} y={0} width={400} height={220} fill="#050607" fillOpacity={velo} />}
         {sombra && <Rect x={0} y={0} width={400} height={220} fill={`url(#s${id})`} />}
       </Svg>
     </View>

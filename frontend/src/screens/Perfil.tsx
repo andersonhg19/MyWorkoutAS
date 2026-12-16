@@ -16,6 +16,7 @@ import { Administrar } from './perfil/Administrar'
 import { CintaYPulso } from './perfil/CintaYPulso'
 import { Historial } from './perfil/Historial'
 import { PantallaIcono } from './perfil/Icono'
+import { PantallaLogros, TarjetaLogros } from './perfil/Logros'
 import { Pausar } from './perfil/Pausar'
 import { Recordar } from './perfil/Recordar'
 import { Reloj } from './perfil/Reloj'
@@ -32,6 +33,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
   if (activa) {
     if (sub === 'datos') return <Datos alTerminar={() => ir(perfil ? 'perfil' : 'hoy')} />
     if (sub === 'historial') return <Historial id={id} ir={ir} volver={volver} />
+    if (sub === 'logros') return <PantallaLogros volver={volver} />
     if (sub === 'pausa') return <Pausar volver={volver} />
     if (sub === 'recordatorio') return <Recordar volver={volver} />
     if (sub === 'reloj') return <Reloj volver={volver} />
@@ -69,6 +71,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
           </View>
         </Panel>
       )}
+      {perfil && <TarjetaLogros alTocar={() => ir('perfil/logros')} />}
       <Panel>
         <Fila
           texto={t('perfil.meta', 'Mis datos y mi meta')}

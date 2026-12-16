@@ -5,23 +5,24 @@ import { Linking, View } from 'react-native'
 import { hayBluetooth } from '@cinta'
 import { Acordeon } from '@componentes/Acordeon'
 import { Aparecer } from '@componentes/Aparecer'
-import type { TipoArte } from '@componentes/Arte'
+import { TipoArte, grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Aviso, Barra, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Portada } from '@componentes/Portada'
 import { FilaConArte, Pastillas, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { guardarImportado, leerImportados, quitarImportado } from '@logica/almacen'
-import { PERSONA_MEDIA, sueltasDe } from '@logica/entrenos'
+import { LIMITES_VISTA, PERSONA_MEDIA, sueltasDe } from '@logica/entrenos'
 import { aFecha } from '@logica/formato'
 import { importarEntreno } from '@logica/importar'
 import { empezarPlan, perfilDeEntreno, sesionQueToca } from '@logica/miPlan'
 import { limitesDeUso, propuestaDe, topeDeSalud } from '@logica/propuesta'
-import type { Entreno } from '@sesion'
+import { Entreno, aplanar, duracionDe } from '@sesion'
 import { useColores } from '@tema'
 import { elegirArchivo } from '@utils/dispositivo'
 
@@ -46,9 +47,7 @@ import type { Comun } from './comun'
 /** Minutos. Recortar menos que esto no se nota. */
 const RECORTE_VISIBLE = 5
 
-/** La portada de cada plan: correr, cuestas o caminar. */
-const tipoDePlan = (p: Plan): TipoArte =>
-  p.usaCarrera ? 'correr' : /cuesta|montaña|12-3-30/i.test(p.nombre) ? 'cuesta' : 'caminar'
+const tipoDePlan = (p: Plan): TipoArte => grupoDePlan(p)
 
 const durezaDe = (t: T, { dureza }: Plan): string =>
   ({
@@ -189,7 +188,6 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
   const c = useColores()
   const t = useT()
   const [filtro, setFiltro] = useState<Filtro>(perfil ? 'mios' : 'todos')
-  const [tiempo, setTiempo] = useState(0)
   const fichas = useMemo(() => {
     if (!perfil) return PLANES.map((plan) => ({ plan, faltan: [] as string[], recomendado: false }))
     const persona = perfilDeEntreno(perfil)
@@ -205,8 +203,7 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
   const visibles = fichas.filter(
     ({ plan, faltan }) =>
       plan.id !== enCurso &&
-      (filtro === 'todos' || (filtro === 'mios' ? !faltan.length : plan.usaCarrera === (filtro === 'correr'))) &&
-      (!tiempo || plan.minutosMax <= tiempo),
+      (filtro === 'todos' || (filtro === 'mios' ? !faltan.length : plan.usaCarrera === (filtro === 'correr'))),
   )
   const opciones: [Filtro, string][] = [
     ['caminar', t('planes.caminar', 'Caminar')],
@@ -217,22 +214,6 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
   return (
     <Panel>
       <Chips valor={filtro} opciones={opciones} alElegir={setFiltro} />
-      <Acordeon
-        plano
-        titulo={t('planes.tiempo', 'Sesiones de hasta')}
-        resumen={tiempo ? `${tiempo} min` : t('planes.da_igual', 'Da igual')}
-      >
-        <Chips
-          valor={tiempo}
-          opciones={[
-            [0, t('planes.da_igual', 'Da igual')],
-            [30, '30 min'],
-            [45, '45 min'],
-            [60, '60 min'],
-          ]}
-          alElegir={setTiempo}
-        />
-      </Acordeon>
       {!visibles.length && <Texto>{t('planes.ninguno', 'Ningún plan cumple esos filtros.')}</Texto>}
       {visibles.map(({ plan, faltan, recomendado }) => {
         const detalle = recomendado
@@ -354,7 +335,6 @@ export const olvidarSeccion = () => {
 /** Como FitShow: si ya sigues un plan, lo primero es tu sesión de hoy, no el catálogo. */
 const TuPlan: React.FC<Comun> = ({ entrenando: e, ajustes, ir }) => {
   const { perfil } = useCuenta()
-  const c = useColores()
   const t = useT()
   if (!perfil?.plan || perfil.plan.terminado) return null
   const mi = perfil.plan
@@ -365,46 +345,44 @@ const TuPlan: React.FC<Comun> = ({ entrenando: e, ajustes, ir }) => {
   const x = propuestaDe(perfil, ajustes, e.cinta?.limites, aFecha())
   const puede = !e.conectando && (!!e.cinta || hayBluetooth())
   const toca = sesionQueToca(mi, persona.diasPorSemana)
+  const sesionN = Math.min(semana.length, hechasSemana + 1)
   return (
-    <Panel destacado>
-      <Texto tam={13} peso="fuerte" color={c.tinta2} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>
-        {t('planes.tu_plan', 'Tu plan')}
-      </Texto>
-      <Texto tam={28} peso="cifra" style={{ textTransform: 'uppercase', lineHeight: 30 }}>
-        {plan.nombre}
-      </Texto>
-      <Texto color={c.tinta2}>
-        {t('planes.vas', 'Semana {s} de {n} · sesión {h} de {m}', {
+    <View style={{ gap: 10 }}>
+      <Portada
+        grupo={grupoDePlan(plan)}
+        semilla={`${plan.id}-${mi.semana}-${toca ?? 0}`}
+        encima={t('planes.tu_plan_semana', '{plan} · semana {s} de {n}', {
+          plan: plan.nombre,
           s: mi.semana,
           n: plan.semanas,
-          h: Math.min(semana.length, hechasSemana + 1),
-          m: semana.length,
         })}
-      </Texto>
-      <Barra
-        parte={(mi.semana - 1 + hechasSemana / Math.max(1, semana.length)) / plan.semanas}
-        descripcion={t('planes.avance', 'Avance del plan')}
-      />
-      {x.tipo === 'sesion' ? (
-        <FilaEntreno
-          entreno={x.sesion}
-          limites={e.cinta?.limites}
-          topes={ajustes}
-          accion={
-            e.conectando
+        titulo={
+          x.tipo === 'sesion'
+            ? t('planes.sesion_n', 'Sesión {h} de {m}', { h: sesionN, m: semana.length })
+            : t('planes.semana_ok', 'Semana cumplida')
+        }
+        sub={
+          x.tipo === 'sesion'
+            ? `${x.sesion.name} · ${Math.round(duracionDe(aplanar(x.sesion, e.cinta?.limites ?? LIMITES_VISTA, ajustes).tramos) / 60)} min`
+            : t('planes.semana_lista', 'Semana cumplida. La siguiente empieza el lunes.')
+        }
+        boton={
+          x.tipo !== 'sesion'
+            ? undefined
+            : e.conectando
               ? t('cinta.conectando', 'Conectando…')
               : t('planes.empezar_sesion', 'Empezar sesión {n}', { n: toca ?? 1 })
-          }
-          destacada
-          alto={60}
-          inactivo={!puede}
-          alTocar={() => void e.empezar(x.sesion)}
+        }
+        inactivo={!puede}
+        alTocar={x.tipo === 'sesion' ? () => void e.empezar(x.sesion) : undefined}
+      >
+        <Barra
+          parte={(mi.semana - 1 + hechasSemana / Math.max(1, semana.length)) / plan.semanas}
+          descripcion={t('planes.avance', 'Avance del plan')}
         />
-      ) : (
-        <Texto>{t('planes.semana_lista', 'Semana cumplida. La siguiente empieza el lunes.')}</Texto>
-      )}
+      </Portada>
       <Boton texto={t('planes.ver_plan', 'Ver el plan completo')} clase="plano" alTocar={() => ir(`planes/${mi.id}`)} />
-    </Panel>
+    </View>
   )
 }
 

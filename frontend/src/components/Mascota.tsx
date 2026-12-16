@@ -23,7 +23,10 @@ const OREJA_LUZ = '#C9783A'
 const CLARO = '#FBE3B8'
 const OSCURO = '#2A160B'
 const ROSA = '#FF6B8A'
-const BANDA = '#FF2E63'
+/* Chadacami es niño: banda deportiva azul con raya blanca, cachetes apenas marcados y cejas con carácter. */
+const BANDA = '#2F7BFF'
+const RAYA = '#FFFFFF'
+const MEJILLA = '#FF9A5A'
 
 /** Gira alrededor de (0,0) del grupo, en bucle y con curva suave. */
 const giro = (valores: number[], dur: number, empieza = 0) =>
@@ -57,12 +60,12 @@ const pata = (x: number, y: number, largo: number, grueso: number, angulos: numb
   </g></g>`
 
 const oreja = (lado: 1 | -1, angulos: number[], dur: number) =>
-  `<g transform="translate(${120 + lado * 50} 92)"><g>${giro(angulos, dur)}
+  `<g transform="translate(${120 + lado * 50} 92)"><g>${giro(angulos, dur)}<g transform="scale(1 0.84)">
     <path d="M0 0 C${lado * 26} 6 ${lado * 30} 40 ${lado * 24} 70 C${lado * 30} 82 ${lado * 20} 98 ${lado * 6} 96
       C${lado * -6} 100 ${lado * -14} 88 ${lado * -10} 74 C${lado * -16} 50 ${lado * -14} 18 0 0 Z" fill="${OREJA}"/>
     <path d="M${lado * 6} 30 q${lado * 6} 8 0 16 q${lado * -6} 8 0 16 M${lado * 14} 52 q${lado * 6} 8 0 16"
       stroke="${OREJA_LUZ}" stroke-width="3" fill="none" stroke-linecap="round"/>
-  </g></g>`
+  </g></g></g>`
 
 type Ojos = 'abiertos' | 'felices' | 'cerrados' | 'fuerza'
 
@@ -84,10 +87,16 @@ const ojos = (tipo: Ojos) => {
   return ojo(98) + ojo(142)
 }
 
+const cejas = (o: Ojos) =>
+  o === 'fuerza'
+    ? `<path d="M86 96 l20 8 M154 96 l-20 8" stroke="${OREJA}" stroke-width="5.5" stroke-linecap="round"/>`
+    : `<path d="M87 ${o === 'abiertos' ? 93 : 99} q10 -6 21 -2 M132 ${o === 'abiertos' ? 91 : 97} q11 -4 21 2" stroke="${OREJA}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`
+
 const cara = (o: Ojos, lenguaRapida: boolean) => `
   ${ojos(o)}
-  <ellipse cx="80" cy="134" rx="9" ry="6" fill="${ROSA}" opacity="0.5"/>
-  <ellipse cx="160" cy="134" rx="9" ry="6" fill="${ROSA}" opacity="0.5"/>
+  ${cejas(o)}
+  <ellipse cx="80" cy="136" rx="8" ry="5" fill="${MEJILLA}" opacity="0.25"/>
+  <ellipse cx="160" cy="136" rx="8" ry="5" fill="${MEJILLA}" opacity="0.25"/>
   <ellipse cx="120" cy="140" rx="30" ry="22" fill="${CLARO}"/>
   <path d="M110 126 q10 -6 20 0 q-2 9 -10 10 q-8 -1 -10 -10 z" fill="${OSCURO}"/>
   <ellipse cx="116" cy="126" rx="3.5" ry="2" fill="#fff" opacity="0.6"/>
@@ -288,7 +297,7 @@ export const svgMascota = (pose: Pose): string => {
       )}
       <ellipse cx="120" cy="112" rx="64" ry="58" fill="url(#cuerpo)"/>
       <path d="M62 92 q58 -42 116 0" stroke="${BANDA}" stroke-width="12" fill="none" stroke-linecap="round"/>
-      <path d="M66 86 q54 -36 108 0" stroke="#FF8FB0" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.8"/>
+      <path d="M64 89 q56 -39 112 0" stroke="${RAYA}" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.9"/>
       ${cara(a.ojos, a.lenguaRapida)}
     </g></g></g>
     ${brazo(86, a.brazoIzq)}

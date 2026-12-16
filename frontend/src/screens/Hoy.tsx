@@ -7,14 +7,15 @@ import { duracionRutina, sugerida } from '@rutinas'
 import { Cinta, hayBluetooth } from '@cinta'
 import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
-import { Arte } from '@componentes/Arte'
+import { COLORES_ANILLOS } from '@componentes/Anillos'
+import { grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
-import { Degradado } from '@componentes/Degradado'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Llama } from '@componentes/Llama'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra, Fila, Pagina, Panel } from '@componentes/Panel'
+import { Portada } from '@componentes/Portada'
 import { SemanaPuntos } from '@componentes/SemanaPuntos'
 import { Stop } from '@componentes/Stop'
 import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
@@ -23,14 +24,16 @@ import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
-import { sueltasDe } from '@logica/entrenos'
+import { LIMITES_VISTA, sueltasDe } from '@logica/entrenos'
 import { aFecha, aHora } from '@logica/formato'
 import { Meta, OPCIONES_META, TipoMeta, textoMeta } from '@logica/meta'
 import { propuestaDe } from '@logica/propuesta'
 import type { MiSemana } from '@servicios/casa'
+import { aplanar, duracionDe } from '@sesion'
 import { RADIO, useColores } from '@tema'
 
-import { TarjetaAyuno } from './Ayuno'
+import { planDe } from '../planes'
+import { AyunoRapido } from './Ayuno'
 import type { Comun } from './comun'
 
 const ANCHA = 900
@@ -52,14 +55,14 @@ const LaSemana: React.FC = () => {
   if (!s) return null
   const hoy = (new Date(`${s.hoy}T12:00:00`).getDay() + 6) % 7
   const racha = s.racha.semanas
-  const blanco = '#FFFFFF'
+  const blanco = c.tinta
   return (
-    <View style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 16, gap: 12 }}>
-      <Degradado colores={['#FF6A00', '#E8175D']} />
-      <Arte tipo="caminar" sombra={false} />
+    <View
+      style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 16, gap: 12, backgroundColor: c.superficie }}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Texto tam={15} color="rgba(255,255,255,0.85)">
+          <Texto tam={15} color={c.tinta2}>
             {t('hoy.hola', 'Hola, {nombre}', { nombre: activa?.nombre ?? '' })}
           </Texto>
           <Texto tam={24} peso="cifra" color={blanco} role="heading" style={{ textTransform: 'uppercase' }}>
@@ -77,7 +80,7 @@ const LaSemana: React.FC = () => {
         <Anillo
           parte={s.semana.dias / Math.max(1, s.semana.meta)}
           tam={72}
-          colores={['#FFFFFF', '#FFC94D']}
+          colores={COLORES_ANILLOS[0]}
           descripcion={t('hoy.anillo_dias', 'Días: {d} de {m}', { d: s.semana.dias, m: s.semana.meta })}
         >
           <Texto tam={20} peso="cifra" color={blanco}>{`${s.semana.dias}/${s.semana.meta}`}</Texto>
@@ -88,7 +91,7 @@ const LaSemana: React.FC = () => {
         <Anillo
           parte={s.semana.minutos / Math.max(1, s.semana.metaMinutos)}
           tam={72}
-          colores={['#FFFFFF', '#2EE6A6']}
+          colores={COLORES_ANILLOS[1]}
           descripcion={t('hoy.anillo_min', 'Minutos: {d} de {m}', { d: s.semana.minutos, m: s.semana.metaMinutos })}
         >
           <Texto tam={20} peso="cifra" color={blanco}>
@@ -100,14 +103,14 @@ const LaSemana: React.FC = () => {
           <Texto tam={15} peso="fuerte" color={blanco}>
             {fraseDeRacha(s, t)}
           </Texto>
-          <Texto tam={13} color="rgba(255,255,255,0.85)">
+          <Texto tam={13} color={c.tinta2}>
             {s.racha.comodines === 1
               ? t('hoy.comodin1', '1 comodín')
               : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
           </Texto>
         </View>
       </View>
-      <View style={{ backgroundColor: 'rgba(10,10,18,0.28)', borderRadius: 18, padding: 12 }}>
+      <View style={{ backgroundColor: c.hundido, borderRadius: 18, padding: 12 }}>
         <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} />
       </View>
       {deAntes && (
@@ -216,7 +219,7 @@ const OtraCosa: React.FC<Comun & { alLibre: () => void }> = ({ ir, alLibre }) =>
       </Texto>
       <Carrusel>
         <Tarjeta
-          tipo="meta"
+          tipo="correr"
           ancho={210}
           alto={150}
           marca={t('libre.marca', 'Tú mandas')}
@@ -313,7 +316,7 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
   }
   return (
     <Panel>
-      <Mascota pose="hola" tam={72} dice={t('mascota.empezar', 'Enciende la cinta y toca Empezar: me conecto sola.')} />
+      <Mascota pose="hola" tam={72} dice={t('mascota.empezar', 'Enciende la cinta y toca Empezar: yo la conecto.')} />
       {!hayBluetooth() && (
         <Texto color={c.aviso}>
           {t(
@@ -402,6 +405,37 @@ const Propuesta: React.FC<Comun> = (p) => {
       </Panel>
     )
   }
+  const otros = (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      <Boton texto={t('hoy.otro', 'Elegir otro')} clase="plano" alTocar={() => ir('planes')} />
+      <Boton texto={t('hoy.descanso_boton', 'Hoy descanso')} clase="plano" alTocar={() => setDescanso(true)} />
+    </View>
+  )
+  if (x.tipo === 'sesion') {
+    const plan = perfil.plan ? planDe(perfil.plan.id) : null
+    const min = Math.round(duracionDe(aplanar(x.sesion, e.cinta?.limites ?? LIMITES_VISTA, ajustes).tramos) / 60)
+    return (
+      <View style={{ gap: 8 }}>
+        <Portada
+          grupo={plan ? grupoDePlan(plan) : 'caminar'}
+          semilla={`${x.sesion.id}-${aFecha()}`}
+          encima={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+          titulo={x.sesion.name}
+          sub={[plan?.nombre, `${min} min`].filter(Boolean).join(' · ')}
+          boton={e.conectando ? t('cinta.conectando', 'Conectando…') : t('hoy.empezar', 'Empezar')}
+          inactivo={!puede}
+          alTocar={() => void e.empezar(x.sesion)}
+        />
+        {x.mensaje && <Texto color={c.tinta2}>{x.mensaje}</Texto>}
+        {(conConsejos() ? x.sesion.avisos : []).map((m) => (
+          <Texto key={m} tam={15} color={c.tinta2}>
+            {m}
+          </Texto>
+        ))}
+        {otros}
+      </View>
+    )
+  }
   return (
     <Panel titulo={t('hoy.propongo', 'Hoy te propongo')}>
       {x.mensaje && <Texto>{x.mensaje}</Texto>}
@@ -421,37 +455,9 @@ const Propuesta: React.FC<Comun> = (p) => {
           />
         </>
       )}
-      {x.tipo === 'sesion' && (
-        <>
-          <FilaEntreno
-            entreno={x.sesion}
-            limites={e.cinta?.limites}
-            topes={ajustes}
-            accion={e.conectando ? t('cinta.conectando', 'Conectando…') : t('hoy.empezar', 'Empezar')}
-            destacada
-            alto={64}
-            inactivo={!puede}
-            alTocar={() => void e.empezar(x.sesion)}
-          />
-          {(conConsejos() ? x.sesion.avisos : []).map((a) => (
-            <Texto key={a} tam={15} color={c.tinta2}>
-              {a}
-            </Texto>
-          ))}
-        </>
-      )}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Boton texto={t('hoy.otro', 'Elegir otro')} clase="plano" alTocar={() => ir('planes')} />
-        <Boton texto={t('hoy.descanso_boton', 'Hoy descanso')} clase="plano" alTocar={() => setDescanso(true)} />
-      </View>
+      {otros}
     </Panel>
   )
-}
-
-/** Solo aparece si hay un ayuno abierto: así se ve el anillo sin entrar a Cuerpo. */
-const AyunoEnCurso: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
-  const { dato } = useDatos('ayunos', (a) => a.ayunos())
-  return dato?.activo ? <TarjetaAyuno ir={ir} activo={dato.activo} /> : null
 }
 
 export const Hoy: React.FC<Comun> = (p) => {
@@ -504,7 +510,7 @@ export const Hoy: React.FC<Comun> = (p) => {
           </View>
           <View style={{ flex: 1, gap: 16 }}>
             {activa && perfil && <LaSemana />}
-            {activa && <AyunoEnCurso ir={p.ir} />}
+            {activa && <AyunoRapido ir={p.ir} />}
             {activa && perfil && <Juntos />}
             {otra}
           </View>
@@ -512,10 +518,10 @@ export const Hoy: React.FC<Comun> = (p) => {
       ) : (
         <>
           {activa && perfil && <LaSemana />}
+          {activa && <AyunoRapido ir={p.ir} />}
           {nuevo}
           <Propuesta {...p} />
           <LaCinta {...p} />
-          {activa && <AyunoEnCurso ir={p.ir} />}
           {activa && perfil && <Juntos />}
           {otra}
         </>

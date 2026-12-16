@@ -1039,7 +1039,7 @@ const animar = (atributo: string, valores: number[], dura: number) => {
   return `<animate attributeName="${atributo}" values="${lista.map(f).join(';')}" keyTimes="${tiempos}" calcMode="spline" keySplines="${curvas}" dur="${dura}s" repeatCount="indefinite"/>`
 }
 
-const COLORES_FIGURA = { a: '#FF8A00', b: '#FF2E63', atras: '#7C5CFF', pesa: '#E9E7F5', banda: '#2EC7E6' }
+const COLORES_FIGURA = { a: '#A6F43C', b: '#22D88B', atras: '#2E8FA6', pesa: '#E9E7F5', banda: '#2EC7E6' }
 
 /** El SVG completo de una animación; con `quieto` muestra solo el primer cuadro (para miniaturas o movimiento reducido). */
 export const svgMovimiento = (id: IdMovimiento, quieto = false): string => {
@@ -1118,7 +1118,7 @@ export const svgMovimiento = (id: IdMovimiento, quieto = false): string => {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -20 200 180">` +
     `<defs><linearGradient id="cuerpo" gradientUnits="userSpaceOnUse" x1="20" y1="-10" x2="180" y2="160"><stop offset="0" stop-color="${COLORES_FIGURA.a}"/><stop offset="1" stop-color="${COLORES_FIGURA.b}"/></linearGradient>` +
-    `<radialGradient id="brillo"><stop offset="0" stop-color="#FF2E63" stop-opacity=".22"/><stop offset="1" stop-color="#FF2E63" stop-opacity="0"/></radialGradient></defs>` +
+    `<radialGradient id="brillo"><stop offset="0" stop-color="#A6F43C" stop-opacity=".18"/><stop offset="1" stop-color="#A6F43C" stop-opacity="0"/></radialGradient></defs>` +
     `<circle cx="100" cy="82" r="86" fill="url(#brillo)"/>${suelo}${pared}${banda}${lineas}${cabeza}${pesas}${rueda}</svg>`
   )
 }

@@ -1,6 +1,6 @@
 /* Guarda la interfaz para abrir sin red. Nunca guarda respuestas del servidor ni nada de la cinta.
    Una versión nueva entra al volver a abrir la web: jamás durante un entreno. */
-const CAJA = 'mwas-v2'
+const CAJA = 'mwas-v3'
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CAJA).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icono.svg', '/icono-192.png']))))
 self.addEventListener('activate', (e) =>
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CAJA).map((k) => caches.delete(k))))),

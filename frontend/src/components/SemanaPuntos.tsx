@@ -36,7 +36,7 @@ export const SemanaPuntos: React.FC<{ minutos: number[]; hoy: number }> = ({ min
                 borderColor: '#FFFFFF',
               }}
             >
-              {hecho && <Degradado colores={['#FFC94D', '#FF8A00']} radio={19} />}
+              {hecho && <Degradado colores={['#C6FF3D', '#22D88B']} radio={19} />}
               <Texto tam={hecho ? 18 : 14} peso="fuerte" color={hecho ? '#24130A' : 'rgba(255,255,255,0.75)'}>
                 {hecho ? '✓' : d}
               </Texto>

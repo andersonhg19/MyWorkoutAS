@@ -17,9 +17,9 @@ export interface UnAnillo {
 
 /** Colores de los tres anillos, como los de actividad del reloj. */
 export const COLORES_ANILLOS: [string, string][] = [
-  ['#FF2E63', '#FF8A00'],
-  ['#9BFF3C', '#14E0A0'],
-  ['#2EC7E6', '#7C5CFF'],
+  ['#FA114F', '#FF5C8A'],
+  ['#8BE42B', '#C6FF3D'],
+  ['#1EC8EF', '#5CF5F5'],
 ]
 
 /** Anillos concéntricos, uno por meta, con lo de adentro en el centro y la leyenda al lado o debajo. */

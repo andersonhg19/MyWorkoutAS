@@ -754,6 +754,22 @@ export interface Preferencias {
   cuidarRodilla: boolean
   nivel: 1 | 2 | 3 | 4 | 5
   minutos: number
+  /** Para ajustar descansos y repeticiones; no cambia qué ejercicios se pueden hacer. */
+  sexo?: 'M' | 'F' | 'X'
+}
+
+/** De entrada: en mujeres, todo el cuerpo con énfasis en piernas y glúteos (en casa, sin gimnasio). */
+export const preferenciasIniciales = (sexo?: Preferencias['sexo']): Preferencias =>
+  sexo === 'F'
+    ? { ...PREFERENCIAS_INICIALES, regiones: ['inferior', 'superior', 'core', 'cardio'], cuidarRodilla: false, sexo }
+    : { ...PREFERENCIAS_INICIALES, sexo }
+
+/** Las mujeres se fatigan menos entre series a la misma intensidad relativa (Hunter 2014): descansan
+ *  15 s menos y, en los niveles de inicio, hacen 2 repeticiones más. */
+export const dosisPara = (nivel: Preferencias['nivel'], sexo?: Preferencias['sexo']): Prescripcion => {
+  const d = PRESCRIPCION[nivel]
+  if (sexo !== 'F') return d
+  return { ...d, descanso: Math.max(45, d.descanso - 15), reps: nivel <= 3 ? d.reps + 2 : d.reps }
 }
 
 export const PREFERENCIAS_INICIALES: Preferencias = {
@@ -866,8 +882,10 @@ export const armarRutina = (p: Preferencias, dia: string, ultima: string[] = [])
   const soloCardio = p.regiones.every((r) => r === 'cardio')
   const cardio = conCardio ? (soloCardio ? libre : Math.round(libre * 0.35)) : 0
   let cupo = (libre - cardio) * 60
-  const dosis = PRESCRIPCION[p.nivel]
-  const zonas = (['superior', 'core', 'inferior'] as const).filter((r) => p.regiones.includes(r))
+  const dosis = dosisPara(p.nivel, p.sexo)
+  const orden =
+    p.sexo === 'F' ? (['inferior', 'superior', 'core'] as const) : (['superior', 'core', 'inferior'] as const)
+  const zonas = orden.filter((r) => p.regiones.includes(r))
   const colas = zonas.map((r) => [...PLANTILLA[r]])
   const usados = new Set<string>()
   const bloques: Bloque[] = []

@@ -6,9 +6,11 @@ import {
   Preferencias,
   aRutina,
   armarRutina,
+  dosisPara,
   duracionBloque,
   ejercicio,
   posibles,
+  preferenciasIniciales,
 } from '..'
 
 const p = (x: Partial<Preferencias> = {}): Preferencias => ({ ...PREFERENCIAS_INICIALES, ...x })
@@ -106,4 +108,19 @@ it('nunca menos de 2 series por ejercicio, en ningún nivel ni tiempo', () => {
   for (const nivel of [1, 2, 3, 4, 5] as const)
     for (const minutos of [15, 20, 30, 45, 60])
       for (const b of armarRutina(p({ nivel, minutos }), 'x').bloques) expect(b.series).toBeGreaterThanOrEqual(2)
+})
+
+describe('fuerza según el sexo', () => {
+  it('en mujeres: todo el cuerpo de entrada, piernas primero, menos descanso y más repeticiones al inicio', () => {
+    const f = preferenciasIniciales('F')
+    expect(f.regiones).toContain('inferior')
+    expect(f.cuidarRodilla).toBe(false)
+    expect(preferenciasIniciales('M').regiones).not.toContain('inferior')
+    expect(dosisPara(1, 'F')).toMatchObject({ descanso: 45, reps: 14 })
+    expect(dosisPara(5, 'F')).toMatchObject({ descanso: 75, reps: 10 })
+    expect(dosisPara(1, 'M')).toMatchObject({ descanso: 60, reps: 12 })
+    const r = armarRutina({ ...f, minutos: 30, nivel: 1 }, '2026-12-16')
+    expect(r.bloques[0].ejercicio.region).toBe('inferior')
+    expect(r.bloques.every((b) => b.descanso === 45)).toBe(true)
+  })
 })
