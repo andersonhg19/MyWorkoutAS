@@ -104,6 +104,18 @@ export interface SesionServidor {
   muestras: Muestra[] | null
 }
 export type Sensacion = 'facil' | 'bien' | 'cansancio' | 'dolor'
+export type Protocolo = '12:12' | '14:10' | '16:8' | '18:6' | '20:4' | '23:1' | 'libre'
+export interface Ayuno {
+  id: string
+  protocolo: Protocolo
+  metaHoras: number
+  inicio: string
+  fin: string | null
+}
+export interface MisAyunos {
+  activo: Ayuno | null
+  historial: Ayuno[]
+}
 export interface Pagina<T> {
   content: T[]
   page: number
@@ -191,6 +203,13 @@ export const crearCasa = (pedir: Pedir) => {
     borrarSesion: (id: string) => e<boolean>(`/sesion/delete/${id}`),
     reloj: () => e<Reloj>('/reloj/estado'),
     bitacoraCinta: (lineas: string[]) => e<number>('/diagnostico/cinta', { lineas }),
+    ayunos: () => e<MisAyunos>('/ayuno/mio'),
+    empezarAyuno: (protocolo: Protocolo, metaHoras: number, inicio?: string) =>
+      e<Ayuno>('/ayuno/empezar', { protocolo, metaHoras, inicio: inicio ?? null }),
+    terminarAyuno: (hora?: string) => e<Ayuno | null>('/ayuno/terminar', { hora: hora ?? null }),
+    inicioAyuno: (hora: string) => e<Ayuno>('/ayuno/inicio', { hora }),
+    descartarAyuno: () => e<boolean>('/ayuno/descartar'),
+    borrarAyuno: (id: string) => e<boolean>(`/ayuno/delete/${id}`),
     vincularReloj: () => e<Reloj>('/reloj/vincular'),
     desvincularReloj: () => e<boolean>('/reloj/desvincular'),
     empezarReloj: (tipo: 'caminar' | 'correr' | 'prueba') => e<boolean>('/reloj/empezar', { tipo }),

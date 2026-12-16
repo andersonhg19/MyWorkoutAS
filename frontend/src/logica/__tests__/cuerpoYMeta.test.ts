@@ -145,3 +145,49 @@ describe('errores y fotos', () => {
     expect(reducir(800, 600)).toEqual({ ancho: 800, alto: 600 })
   })
 })
+
+describe('ayuno', () => {
+  const y = require('../ayuno') as typeof import('../ayuno')
+  const a = (inicio: string, fin: string | null, metaHoras = 16) => ({
+    id: inicio,
+    protocolo: '16:8' as const,
+    metaHoras,
+    inicio,
+    fin,
+  })
+  it('fases orientativas y consejo de entreno', () => {
+    expect(y.faseDe(1).nombre).toBe('Digiriendo')
+    expect(y.faseDe(13).nombre).toBe('Usando más grasa')
+    expect(y.faseDe(30).nombre).toBe('Ayuno largo')
+    expect(y.consejoEntreno(10)).toBeNull()
+    expect(y.consejoEntreno(17)).toMatch(/después de tu primera comida/)
+    expect(y.consejoEntreno(21)).toMatch(/suave/)
+    expect(y.consejoEntreno(25)).toMatch(/24 h/)
+  })
+  it('horas, cumplido y texto', () => {
+    expect(y.horasEntre('2026-12-14T20:00:00Z', '2026-12-15T12:30:00Z')).toBe(16.5)
+    expect(y.cumplido(a('2026-12-14T20:00:00Z', '2026-12-15T12:00:00Z'))).toBe(true)
+    expect(y.cumplido(a('2026-12-14T20:00:00Z', '2026-12-15T11:00:00Z'))).toBe(false)
+    expect(y.cumplido(a('2026-12-14T20:00:00Z', null))).toBe(false)
+    expect(y.aHorasMin(16.5)).toBe('16 h 30 min')
+    expect(y.protocoloDe('16:8')?.horas).toBe(16)
+    expect(y.protocoloDe('libre')).toBeUndefined()
+    expect(y.horasEntre(new Date(Date.now() - 3_600_000).toISOString())).toBeCloseTo(1, 1)
+  })
+  it('semana: cuenta por día de fin y solo los de esta semana', () => {
+    const hoy = new Date('2026-12-16T15:00:00')
+    const s = y.semanaDeAyunos(
+      [
+        a('2026-12-14T20:00:00', '2026-12-15T12:00:00'),
+        a('2026-12-15T21:00:00', '2026-12-16T10:00:00'),
+        a('2026-12-06T20:00:00', '2026-12-07T13:00:00'),
+        a('2026-12-16T20:00:00', null),
+      ],
+      hoy,
+    )
+    expect(s.horas[1]).toBe(16)
+    expect(s.horas[2]).toBe(13)
+    expect(s.horas[0]).toBe(0)
+    expect(s.cumplidos).toBe(1)
+  })
+})

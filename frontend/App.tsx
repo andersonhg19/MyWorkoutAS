@@ -5,6 +5,7 @@ import { Pressable, View, useWindowDimensions } from 'react-native'
 import { useFonts } from 'expo-font'
 import { StatusBar } from 'expo-status-bar'
 
+import { Icono, NombreIcono } from '@componentes/Icono'
 import { Texto } from '@componentes/Texto'
 import { ProveedorCuenta, useCuenta } from '@contextos/Cuenta'
 import { ProveedorIdioma, useT } from '@contextos/Idioma'
@@ -14,7 +15,6 @@ import { AJUSTES_INICIALES, Ajustes, cambiarSesion, guardarAjustes, leerAjustes 
 import { aFecha } from '@logica/formato'
 import { MiPlan, alVolver, registrar } from '@logica/miPlan'
 import { Amigos } from '@pantallas/Amigos'
-import { Icono, NombreIcono } from '@componentes/Icono'
 import { Consola } from '@pantallas/Consola'
 import { Cuerpo } from '@pantallas/Cuerpo'
 import { Entrar } from '@pantallas/Entrar'
@@ -189,7 +189,7 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
     ruta === 'planes' ? (
       <Planes {...comun} id={sub} />
     ) : ruta === 'cuerpo' ? (
-      <Cuerpo {...comun} />
+      <Cuerpo {...comun} sub={sub} />
     ) : ruta === 'rutina' ? (
       <PantallaRutina {...comun} id={sub} />
     ) : ruta === 'amigos' ? (

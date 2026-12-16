@@ -35,6 +35,7 @@ import {
   sesionDelPlan,
   sesionesDeLaSemana,
 } from '../planes'
+import { PantallaFuerza, TarjetaFuerza } from './Fuerza'
 import { ListaRutinas } from './Rutina'
 import { ListaSeries, PantallaSerie } from './Series'
 import type { Comun } from './comun'
@@ -320,6 +321,7 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
   const elegido = PLANES.find((x) => x.id === id)
   if (elegido) return <Detalle {...p} id={elegido.id} key={elegido.id} />
   if (id?.startsWith('serie-')) return <PantallaSerie {...p} id={id.slice(6)} />
+  if (id === 'fuerza') return <PantallaFuerza {...p} />
   const trota = !!perfil && perfilDeEntreno(perfil).correPermitido
   const miPlan = perfil?.plan && !perfil.plan.terminado ? perfil.plan : null
   return (
@@ -335,6 +337,7 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
       )}
       <ListaSeries ir={ir} trota={trota} />
       <Catalogo {...p} />
+      <TarjetaFuerza ir={ir} />
       <ListaRutinas ir={ir} />
       <Sueltos {...p} />
     </Pagina>

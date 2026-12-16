@@ -17,6 +17,7 @@ import { aReloj, uuid } from '@logica/formato'
 import { RADIO, useColores } from '@tema'
 import { decir, mantenerPantalla, pitar } from '@utils/dispositivo'
 
+import { leerRutinaMia } from './Fuerza'
 import type { Comun } from './comun'
 
 /** Lo mínimo para que cuente como entreno. */
@@ -257,8 +258,13 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
 }
 
 export const PantallaRutina: React.FC<Comun & { id?: string }> = ({ id, ir, ajustes }) => {
-  const r = RUTINAS.find((x) => x.id === id)
+  const [mia, setMia] = useState<Rutina | null | undefined>(id === 'mia' ? undefined : null)
+  useEffect(() => {
+    if (id === 'mia') void leerRutinaMia().then(setMia)
+  }, [id])
+  const r = id === 'mia' ? mia : RUTINAS.find((x) => x.id === id)
   const t = useT()
+  if (id === 'mia' && mia === undefined) return null
   if (!r) {
     return (
       <Pagina

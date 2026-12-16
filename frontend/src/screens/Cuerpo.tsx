@@ -10,6 +10,7 @@ import { Aviso, Campo, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
+import { useDatos } from '@hooks/useDatos'
 import {
   ClaveMedida,
   MEDIDAS,
@@ -36,6 +37,7 @@ import type { Foto, PoseFoto } from '@servicios/casa'
 import { useColores } from '@tema'
 import { elegirFoto } from '@utils/dispositivo'
 
+import { PantallaAyuno, TarjetaAyuno } from './Ayuno'
 import type { Comun } from './comun'
 
 const nombreMedida = (t: T): Record<ClaveMedida, string> => ({
@@ -325,7 +327,7 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
   )
 }
 
-export const Cuerpo: React.FC<Comun> = ({ ajustes, alAjustar }) => {
+const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const { api, perfil, sincronizar } = useCuenta()
   const t = useT()
   const c = useColores()
@@ -335,6 +337,7 @@ export const Cuerpo: React.FC<Comun> = ({ ajustes, alAjustar }) => {
   const [historial, setHistorial] = useState(false)
   const falla = (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló')
   const cargar = useCallback(() => void api?.medidas().then(setMedidas, falla), [api])
+  const ayunos = useDatos('ayunos', (a) => a.ayunos())
   useEffect(cargar, [cargar])
 
   const nombres = nombreMedida(t)
@@ -368,6 +371,7 @@ export const Cuerpo: React.FC<Comun> = ({ ajustes, alAjustar }) => {
   if (!perfil) {
     return (
       <Pagina titulo={t('menu.cuerpo', 'Mi cuerpo')}>
+        {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} />}
         <Panel>
           <Texto>{t('cuerpo.sin_perfil', 'Primero cuéntanos de ti en Perfil para seguir tu progreso.')}</Texto>
         </Panel>
@@ -377,6 +381,7 @@ export const Cuerpo: React.FC<Comun> = ({ ajustes, alAjustar }) => {
 
   return (
     <Pagina titulo={t('menu.cuerpo', 'Mi cuerpo')}>
+      {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} />}
       <Panel destacado>
         <Mascota
           pose={bajo ? 'celebra' : 'pesa'}
@@ -503,3 +508,6 @@ const Dato: React.FC<{ rotulo: string; valor: string; color?: string }> = ({ rot
     </View>
   )
 }
+
+export const Cuerpo: React.FC<Comun & { sub?: string }> = ({ sub, ...p }) =>
+  sub === 'ayuno' ? <PantallaAyuno {...p} /> : <CuerpoInicio {...p} />

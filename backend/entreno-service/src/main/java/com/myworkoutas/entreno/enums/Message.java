@@ -37,6 +37,9 @@ public final class Message {
         fotoNoEncontrada,
         fotoInvalida,
         demasiadasFotos,
-        fechaInvalida
+        fechaInvalida,
+        ayunoAbierto,
+        sinAyuno,
+        horaInvalida
     }
 }
