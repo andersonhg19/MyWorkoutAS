@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react'
 
 import { Pressable, View } from 'react-native'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
 import { Degradado } from '@componentes/Degradado'
+import { Movimiento } from '@componentes/Movimiento'
 import { Pagina, Panel } from '@componentes/Panel'
 import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
+import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { escribir, leer } from '@logica/almacen'
@@ -140,6 +143,12 @@ export const PantallaFuerza: React.FC<Comun> = ({ ir, ajustes }) => {
   if (!p || !rutina) return null
   const cuantos = posibles(p).length
   const minutosFuerza = Math.round(rutina.bloques.reduce((a, b) => a + duracionBloque(b), 0) / 60)
+  const resumen = [
+    t('fuerza.nivel_n', 'Nivel {n}', { n: p.nivel }),
+    `${p.minutos} min`,
+    p.regiones.map((r) => NOMBRE_REGION[r]).join(', '),
+    p.implementos.map((x) => NOMBRE_IMPLEMENTO[x]).join(', '),
+  ].join(' · ')
   const empezar = async () => {
     await escribir(CLAVE_RUTINA_MIA, aRutina(rutina))
     await escribir(
@@ -153,7 +162,51 @@ export const PantallaFuerza: React.FC<Comun> = ({ ir, ajustes }) => {
       titulo={t('fuerza.titulo', 'Fuerza en casa')}
       alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}
     >
-      <Panel>
+      <Panel titulo={t('fuerza.hoy', 'Tu rutina de hoy')} destacado>
+        <Texto tam={15} color={c.tinta2}>
+          {`${rutina.calentar} min ${t('fuerza.calentar', 'de calentamiento')} · ${minutosFuerza} min ${t('fuerza.de_fuerza', 'de fuerza')}${rutina.cardio ? ` · ${rutina.cardio} min ${t('fuerza.de_cardio', 'de cardio')}` : ''} · ${rutina.enfriar} min ${t('fuerza.estirar', 'para estirar')}`}
+        </Texto>
+        {rutina.bloques.map((b) => (
+          <View
+            key={b.ejercicio.id}
+            style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}
+            accessibilityLabel={`${b.ejercicio.nombre}, ${dosis(b)}`}
+          >
+            <View style={{ width: 52, height: 47, borderRadius: 12, backgroundColor: c.hundido, overflow: 'hidden' }}>
+              <Movimiento nombre={b.ejercicio.nombre} tam={52} quieto />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Texto peso="fuerte">{b.ejercicio.nombre}</Texto>
+              <Texto tam={14} color={c.tinta2}>
+                {`${b.ejercicio.grupo} · ${t('fuerza.descanso', 'descanso {s} s', { s: b.descanso })}`}
+              </Texto>
+            </View>
+            <Texto tam={18} peso="cifra">
+              {dosis(b)}
+            </Texto>
+          </View>
+        ))}
+        {!rutina.bloques.length && !rutina.cardio && (
+          <Texto>{t('fuerza.nada', 'Con eso no hay ejercicios: suma un implemento o una zona.')}</Texto>
+        )}
+        {conConsejos() && (
+          <Texto tam={14} color={c.tinta2}>
+            {t(
+              'fuerza.reserva',
+              'Termina cada serie sintiendo que podrías hacer 2 o 3 más. Si algo duele, para y cámbialo.',
+            )}
+          </Texto>
+        )}
+        <Boton
+          texto={t('fuerza.empezar', 'Empezar rutina')}
+          clase="principal"
+          alto={60}
+          inactivo={!rutina.bloques.length && !rutina.cardio}
+          alTocar={() => void empezar()}
+        />
+        <Boton texto={t('fuerza.otra', 'Dame otra')} clase="plano" alTocar={() => setOtra((x) => x + 1)} />
+      </Panel>
+      <Acordeon titulo={t('fuerza.ajustar', 'Ajustar mi rutina')} resumen={resumen}>
         <Varios
           rotulo={t('fuerza.tengo', 'Tengo')}
           opciones={(Object.keys(NOMBRE_IMPLEMENTO) as Implemento[]).map((k) => [k, NOMBRE_IMPLEMENTO[k]] as const)}
@@ -187,56 +240,16 @@ export const PantallaFuerza: React.FC<Comun> = ({ ir, ajustes }) => {
         <Texto tam={14} color={c.tinta2}>
           {t('fuerza.cuantos', '{n} ejercicios posibles con lo que elegiste.', { n: cuantos })}
         </Texto>
-      </Panel>
-      <Panel titulo={t('fuerza.hoy', 'Tu rutina de hoy')} destacado>
-        <Texto tam={15} color={c.tinta2}>
-          {`${rutina.calentar} min ${t('fuerza.calentar', 'de calentamiento')} · ${minutosFuerza} min ${t('fuerza.de_fuerza', 'de fuerza')}${rutina.cardio ? ` · ${rutina.cardio} min ${t('fuerza.de_cardio', 'de cardio')}` : ''} · ${rutina.enfriar} min ${t('fuerza.estirar', 'para estirar')}`}
-        </Texto>
-        {rutina.bloques.map((b, n) => (
-          <View
-            key={b.ejercicio.id}
-            style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}
-            accessibilityLabel={`${b.ejercicio.nombre}, ${dosis(b)}`}
-          >
-            <Texto tam={22} peso="cifra" color={c.accion} style={{ width: 26 }}>
-              {String(n + 1)}
-            </Texto>
-            <View style={{ flex: 1 }}>
-              <Texto peso="fuerte">{b.ejercicio.nombre}</Texto>
-              <Texto tam={14} color={c.tinta2}>
-                {`${b.ejercicio.grupo} · ${t('fuerza.descanso', 'descanso {s} s', { s: b.descanso })}`}
-              </Texto>
-            </View>
-            <Texto tam={18} peso="cifra">
-              {dosis(b)}
-            </Texto>
-          </View>
-        ))}
-        {!rutina.bloques.length && !rutina.cardio && (
-          <Texto>{t('fuerza.nada', 'Con eso no hay ejercicios: suma un implemento o una zona.')}</Texto>
-        )}
-        <Texto tam={14} color={c.tinta2}>
+      </Acordeon>
+      {conConsejos() && (
+        <Texto tam={13} color={c.tinta2}>
           {t(
-            'fuerza.reserva',
-            'Termina cada serie sintiendo que podrías hacer 2 o 3 más. Si algo duele, para y cámbialo.',
+            'fuerza.base',
+            'Basado en las guías del ACSM: fuerza 2 o 3 días por semana, 2 a 4 series de 10 a 15 repeticiones sin llegar al fallo. Peso: {kg} kg.',
+            { kg: ajustes.pesoKg },
           )}
         </Texto>
-        <Boton
-          texto={t('fuerza.empezar', 'Empezar rutina')}
-          clase="principal"
-          alto={60}
-          inactivo={!rutina.bloques.length && !rutina.cardio}
-          alTocar={() => void empezar()}
-        />
-        <Boton texto={t('fuerza.otra', 'Dame otra')} clase="plano" alTocar={() => setOtra((x) => x + 1)} />
-      </Panel>
-      <Texto tam={13} color={c.tinta2}>
-        {t(
-          'fuerza.base',
-          'Basado en las guías del ACSM: fuerza 2 o 3 días por semana, 2 a 4 series de 10 a 15 repeticiones sin llegar al fallo. Peso: {kg} kg.',
-          { kg: ajustes.pesoKg },
-        )}
-      </Texto>
+      )}
     </Pagina>
   )
 }

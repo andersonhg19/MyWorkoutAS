@@ -2,6 +2,10 @@
  *  Para encenderlas: EXPO_PUBLIC_PREGUNTAS_DE_SALUD=si al construir la web. */
 export const PREGUNTAS_DE_SALUD = process.env.EXPO_PUBLIC_PREGUNTAS_DE_SALUD === 'si'
 
+/** Consejos de salud, avisos médicos y "en qué se basa" cada plan. Para compartir la app con otras personas.
+ *  Apagados, la app queda más limpia para uso en casa. Para encenderlos: EXPO_PUBLIC_CONSEJOS=si al construir. */
+export const conConsejos = (): boolean => process.env.EXPO_PUBLIC_CONSEJOS === 'si'
+
 interface Lugar {
   protocol: string
   hostname: string

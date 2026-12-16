@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 
 import App from '../../App'
 import { CRIBADO } from '../planes'
+import { olvidarSeccion } from '../screens/Planes'
 
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }))
 
@@ -206,6 +207,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch
 })
 afterEach(() => {
+  delete process.env.EXPO_PUBLIC_CONSEJOS
+  olvidarSeccion()
   cleanup()
   jest.useRealTimers()
 })
@@ -295,6 +298,8 @@ it('dice cuánto corre y en Planes ve qué puede seguir y qué le falta', async 
 
   await pestana('Perfil')
   await tocar(/Mis datos y mi meta/)
+  expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
+  await tocar(/^Tu meta/)
   await tocar('¿Cuánto te mueves hoy?: Cada semana')
   await tocar('¿Qué buscas?: Correr 10 km')
   await tocar('Tiempo por sesión: 90 min')
@@ -309,6 +314,7 @@ it('dice cuánto corre y en Planes ve qué puede seguir y qué le falta', async 
 })
 
 it('las preguntas de salud son opcionales; abiertas, una alarma frena el plan', async () => {
+  process.env.EXPO_PUBLIC_CONSEJOS = 'si'
   await entrar()
   await tocar('Cuéntanos de ti')
   escribir('Año de nacimiento', '1996')
@@ -328,6 +334,7 @@ it('las preguntas de salud son opcionales; abiertas, una alarma frena el plan', 
 
 it('la cinta de prueba no sube, no cuenta y no despierta al reloj', async () => {
   await conPerfil()
+  await tocar(/^Opciones de conexión/)
   await tocar('Probar sin cinta')
   await avanzar(1000)
   await tocar('Entreno libre')
@@ -383,6 +390,7 @@ it('amigos: crea el grupo, ve la tabla, invita, cambia el código y sale', async
   await conPerfil()
   await pestana('Amigos')
   expect(screen.getByText(/Entrenar en compañía es opcional/)).toBeTruthy()
+  await tocar(/^Crear un grupo/)
   escribir('Nombre del grupo', 'La casa')
   await tocar('Crear')
   await avanzar()
@@ -414,7 +422,12 @@ it('planes: filtra, abre, cambia de semana, lo sigue y lo deja', async () => {
   await tocar('Seguir este plan')
   expect(de('/perfil/plan')).toHaveLength(1)
   await pestana('Planes')
-  await tocar(/^Crear el hábito: Semana 1/)
+  expect(screen.getByText('Semana 1 de 8 · sesión 1 de 3')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Empezar sesión 1/ })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^Crear el hábito/ })).toBeNull()
+  await tocar('Ver el plan completo')
+  await tocar('Qué esperar')
+  expect(screen.queryByText('En qué se basa')).toBeNull()
   await tocar('Dejar este plan')
   expect(de('/perfil/plan')[1].cuerpo).toEqual({})
 })
@@ -431,6 +444,7 @@ it('importa un entreno de otra app, lo lista y lo quita', async () => {
   Object.assign(document, { createElement: () => campo })
   await conPerfil()
   await pestana('Planes')
+  await tocar('Sueltos')
   await tocar('Importar de Zwift o QZ')
   expect(screen.getByText('mi cuesta')).toBeTruthy()
   campo.files = [{ name: 'foto.xml', text: async () => '<otro/>' }]
@@ -467,7 +481,7 @@ it('perfil: pausa, recordatorio, límites, idioma y cambio de persona', async ()
   expect(de('/perfil/save')[1].cuerpo).toMatchObject({ velMax: 9 })
   await tocar('FitShow')
   await tocar(/‹ Perfil/)
-  await tocar('Idioma: English')
+  await tocar('Idioma: Español')
   expect(screen.getByRole('tab', { name: 'Today' })).toBeTruthy()
   await tocar('Cambiar de persona')
   expect(screen.getByText('¿Quién entrena?')).toBeTruthy()
@@ -566,6 +580,7 @@ it('si la sesión vence pide solo la clave, y deja entrenar sin ella', async () 
 
 const correrReal = async () => {
   cintaCerca = true
+  await tocar(/^Opciones de conexión/)
   await tocar('Conectar cinta')
   await avanzar(1000)
   await tocar('Entreno libre')
@@ -659,10 +674,13 @@ it('si la banda anda sin entreno abierto, el STOP está en Hoy', async () => {
 })
 
 it('mi cuerpo: ve cuánto bajó, anota peso y medidas, cambia unidades, pone meta, ve fotos y borra', async () => {
+  process.env.EXPO_PUBLIC_CONSEJOS = 'si'
   await conPerfil()
   await pestana('Cuerpo')
   expect(screen.getByText(/Has bajado 2.0 kg/)).toBeTruthy()
   expect(screen.getByText('−2.0 kg')).toBeTruthy()
+  await tocar('Anotar peso y medidas')
+  expect(screen.getByText(/pésate en ayunas/)).toBeTruthy()
   escribir('Peso (kg)', '77,4')
   await tocar('Añadir medidas con cinta métrica')
   escribir('Cintura (cm)', '95')
@@ -672,19 +690,23 @@ it('mi cuerpo: ve cuánto bajó, anota peso y medidas, cambia unidades, pone met
   expect(screen.getByText(/Has bajado 2.6 kg/)).toBeTruthy()
   expect(screen.getByText(/Cintura entre estatura: 0.56/)).toBeTruthy()
 
+  await tocar(/^Mi meta de peso/)
   escribir('Nueva meta (kg)', '72')
   fireEvent.press(screen.getAllByRole('button', { name: 'Guardar' }).pop()!)
   await avanzar()
   expect(de('/perfil/save').pop()?.cuerpo).toMatchObject({ entreno: { metaPesoKg: 72 } })
   expect(screen.getByText(/Te faltan 5.4 kg/)).toBeTruthy()
 
-  await tocar('Unidades: lb · in')
+  await tocar(/^Unidades/)
+  await tocar('lb · in')
+  await tocar('Anotar peso y medidas')
   expect(screen.getByLabelText('Peso (lb)')).toBeTruthy()
   escribir('Peso (lb)', '170')
   await tocar('Guardar')
   expect(Number(de('/cuerpo/medida/save')[1].cuerpo.pesoKg)).toBeCloseTo(77.11, 1)
-  await tocar('Unidades: kg · cm')
+  await tocar('kg · cm')
 
+  await tocar('Antes y después')
   await tocar(/Ver mis fotos/)
   await avanzar(300)
   expect(de('/cuerpo/foto/get/f1')).toHaveLength(1)
@@ -692,13 +714,15 @@ it('mi cuerpo: ve cuánto bajó, anota peso y medidas, cambia unidades, pone met
   await tocar('Lado')
   expect(screen.getAllByText('Sin foto')).toHaveLength(2)
 
+  await tocar('Registro')
   await tocar(/^15.*feb.*78/)
   expect(llamadas.filter((l) => l.ruta === '/cuerpo/medida/delete/2026-02-15')).toHaveLength(1)
 })
 
 it('rutina en casa: cuenta, habla, salta, termina y queda como entreno a mano', async () => {
   await conPerfil()
-  await tocar(/Ver todas las rutinas/)
+  await tocar('Ver planes y rutinas')
+  await tocar('En casa')
   await tocar(/Tabata suave sin saltos/)
   expect(screen.getByText('Marcha en el sitio')).toBeTruthy()
   await tocar('Empezar')
@@ -723,6 +747,7 @@ it('rutina en casa: cuenta, habla, salta, termina y queda como entreno a mano', 
 it('rutina corta: si sale antes del minuto no guarda nada', async () => {
   await conPerfil()
   await pestana('Planes')
+  await tocar('En casa')
   await tocar(/Movilidad y estiramiento/)
   await tocar('Empezar')
   await avanzar(10_000)
@@ -734,6 +759,7 @@ it('rutina corta: si sale antes del minuto no guarda nada', async () => {
 it('entreno libre con meta de pasos: cuenta los pasos y avisa al cumplir', async () => {
   await conPerfil()
   cintaCerca = true
+  await tocar(/^Opciones de conexión/)
   await tocar('Conectar cinta')
   await avanzar(1000)
   await tocar('Entreno libre')
@@ -751,6 +777,7 @@ it('con el reloj vinculado, empezar y terminar en el reloj mueve la cinta sola',
   servidor['/reloj/estado'] = { vinculado: true, ultimoArranque: null, ultimoFin: null }
   await conPerfil()
   cintaCerca = true
+  await tocar(/^Opciones de conexión/)
   await tocar('Conectar cinta')
   await avanzar(4000)
   expect(screen.getByText(/empezar "Caminata en interior" en tu reloj/)).toBeTruthy()
@@ -774,6 +801,7 @@ it('series con niveles: elige nivel, entrena, cuenta la sensación y sugiere el 
   await conPerfil()
   cintaCerca = true
   await pestana('Planes')
+  await tocar('Series')
   expect(screen.getByText('Series con niveles')).toBeTruthy()
   await tocar('Cuestas, nivel 1')
   expect(screen.getByText(/Pirámide de inclinación/)).toBeTruthy()
@@ -805,9 +833,12 @@ it('fuerza en casa: elige implementos y zonas, ve la rutina y la empieza', async
   }
   await conPerfil()
   await pestana('Planes')
+  await tocar('Fuerza')
   await tocar('Fuerza en casa')
   expect(screen.getByText('Tu rutina de hoy')).toBeTruthy()
   expect(screen.queryByText(/Sentadilla/)).toBeNull()
+  expect(screen.queryByText(/2 o 3 más/)).toBeNull()
+  await tocar(/^Ajustar mi rutina/)
   await marcar('Tengo: Mancuernas')
   await marcar('Tengo: Banda elástica larga')
   await marcar('Tengo: Rueda abdominal')
@@ -829,6 +860,7 @@ it('fuerza en casa: elige implementos y zonas, ve la rutina y la empieza', async
 })
 
 it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la fase y termina', async () => {
+  process.env.EXPO_PUBLIC_CONSEJOS = 'si'
   await conPerfil()
   await pestana('Cuerpo')
   await tocar('Ayuno intermitente')
@@ -844,6 +876,7 @@ it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la f
   await tocar('Empezar ayuno de 16 h')
   expect(de('/ayuno/empezar')[0].cuerpo).toMatchObject({ protocolo: '16:8', metaHoras: 16 })
   expect(screen.getByText('2 h 00 min')).toBeTruthy()
+  await tocar(/^Corregir/)
   await tocar('15 min antes')
   expect(de('/ayuno/inicio')).toHaveLength(1)
   await avanzar(17 * 3_600_000)
@@ -856,9 +889,38 @@ it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la f
   expect(screen.getByText(/1 ayunos cumplidos/)).toBeTruthy()
   expect(screen.getByText(/✓/)).toBeTruthy()
   await tocar('Empezar ayuno de 14 h')
+  await tocar(/^Corregir/)
   await tocar('Lo empecé por error')
   await tocar('Sí, descartar')
   expect(de('/ayuno/descartar')).toHaveLength(1)
   await tocar('‹ Cuerpo')
   expect(screen.getByText('Ayuno intermitente')).toBeTruthy()
+})
+
+it('sin consejos (uso en casa): el ayuno empieza directo, sin aviso de salud ni notas', async () => {
+  await conPerfil()
+  await pestana('Cuerpo')
+  expect(screen.queryByText(/IMC de/)).toBeNull()
+  await tocar('Ayuno intermitente')
+  expect(screen.queryByText(/no es para todos/)).toBeNull()
+  expect(screen.queryByText(/Agua, café o té/)).toBeNull()
+  await tocar('Ver protocolos avanzados')
+  await tocar('Protocolo: 20:4')
+  expect(screen.queryByText(/protocolo avanzado/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Empezar ayuno de 20 h' })).toBeTruthy()
+})
+
+it('hoy: lo demás va en una fila; libre se abre y se cierra, y perfil lleva a la guía del ícono', async () => {
+  await conPerfil()
+  expect(screen.getByText('¿Otra cosa hoy?')).toBeTruthy()
+  await tocar('Entreno libre')
+  expect(screen.getByRole('button', { name: 'Empezar entreno libre' })).toBeTruthy()
+  await tocar('Cancelar')
+  expect(screen.queryByRole('button', { name: 'Empezar entreno libre' })).toBeNull()
+  await tocar('Fuerza en casa')
+  expect(screen.getByText('Tu rutina de hoy')).toBeTruthy()
+  await pestana('Perfil')
+  expect(screen.getByText('Semanas cumplidas')).toBeTruthy()
+  await tocar('Ícono en tu pantalla')
+  expect(screen.getByText('Ícono en tu pantalla')).toBeTruthy()
 })

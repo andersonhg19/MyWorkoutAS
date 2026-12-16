@@ -9,7 +9,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-ENV TZ=America/Bogota
+# Interruptores de la web (se fijan al construir): "si" los enciende. Ver .env.ejemplo.
+ARG EXPO_PUBLIC_CONSEJOS=no
+ARG EXPO_PUBLIC_PREGUNTAS_DE_SALUD=no
+ENV TZ=America/Bogota EXPO_PUBLIC_CONSEJOS=${EXPO_PUBLIC_CONSEJOS} EXPO_PUBLIC_PREGUNTAS_DE_SALUD=${EXPO_PUBLIC_PREGUNTAS_DE_SALUD}
 RUN npx expo export --platform web && test -f dist/serve.json
 
 FROM node:${NODE_VERSION} AS servidor

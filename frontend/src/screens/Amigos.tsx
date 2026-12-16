@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 
 import { View } from 'react-native'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
 import { Arte } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
@@ -48,14 +49,14 @@ const SinCasa: React.FC<{ alEntrar: () => void }> = ({ alEntrar }) => {
           alTocar={() => hacer(api?.unirse(codigo))}
         />
       </Panel>
-      <Panel titulo={t('amigos.crear', 'Crear un grupo')}>
+      <Acordeon titulo={t('amigos.crear', 'Crear un grupo')} resumen={t('amigos.crear_nota', 'Y compartes el código')}>
         <Campo rotulo={t('amigos.nombre', 'Nombre del grupo')} value={nombre} onChangeText={setNombre} maxLength={60} />
         <Boton
           texto={t('amigos.crear_boton', 'Crear')}
           inactivo={!nombre.trim()}
           alTocar={() => hacer(api?.crearCasa(nombre))}
         />
-      </Panel>
+      </Acordeon>
     </>
   )
 }

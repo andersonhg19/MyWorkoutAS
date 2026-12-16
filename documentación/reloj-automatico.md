@@ -1,5 +1,51 @@
 # Reloj y cinta juntos
 
+## Replanteamiento (2026-12-16, tarde): eliges en la app, el reloj registra
+
+El camino "empiezo en el reloj y la cinta obedece" solo sirve para la cinta y para el plan de hoy. No resuelve:
+fuerza, tabata, series, entreno libre, ni el día en que no sé qué voy a hacer. Y la tablet no puede ser la que dispara.
+El modelo correcto es al revés: **la app (tablet o teléfono) es donde se elige y se empieza cualquier cosa, y el reloj o
+Salud registran lo que se hizo, con su tipo**.
+
+| Lo que haga en la app | Tipo en el reloj / Salud |
+|---|---|
+| Plan o serie en la cinta caminando | Caminata en interior |
+| Con tramos corriendo | Carrera en interior |
+| Fuerza a tu medida, rutinas de fuerza | Fuerza tradicional |
+| Tabata, HIIT | Entrenamiento de intervalos de alta intensidad |
+| Movilidad, estiramiento | Flexibilidad |
+
+### Dos niveles
+
+1. **Registro garantizado (sin app nativa):** al terminar cualquier entreno, el servidor avisa al iPhone (ntfy) y una
+   automatización de iOS 27 ("cuando recibo una notificación") corre un Atajo con **Registrar entrenamiento**: tipo,
+   inicio, duración, kcal y distancia. Según Apple, un entreno guardado así suma a los anillos Moverse y Ejercicio
+   ([HKWorkout](https://developer.apple.com/documentation/healthkit/hkworkout)). Sin pulso en vivo. Si el entreno ya lo
+   grabó el reloj (empezó en el reloj), no se registra otra vez.
+2. **En vivo en el reloj, con pulso:** que el iPhone arranque el entreno del reloj del tipo correcto. Dos vías:
+   - Acción **"Iniciar entrenamiento"** de Atajos ejecutada desde el iPhone. Se cree que solo corre en el reloj: hay que
+     probarlo (prueba R1). Si funciona, es el camino ideal y sin app nativa.
+   - App nativa de reloj con `startWatchApp(with:)`, que sí elige el tipo. Requiere firmarla cada 7 días con Xcode en una
+     Mac (AltStore y SideStore no firman apps de reloj). Experimental.
+
+### La Mac: qué aporta y qué tan viable es
+
+| Uso | Viabilidad | Esfuerzo | Notas |
+|---|---|---|---|
+| Firmar Atajos (`shortcuts sign`) para entregarlos listos: un toque en "Agregar atajo" | **Alta** | Bajo | Destraba lo que bloqueó el reloj desde el principio: no armar Atajos a mano. Pide una cuenta de iCloud en la Mac. Los Atajos firmados no se vencen |
+| App de iPhone propia (Bluetooth nativo, ícono propio, Salud directo) | Media-alta | Medio-alto | Cuenta gratis: HealthKit y Bluetooth en segundo plano sí; avisos push no. Se instala con SideStore o AltStore, que la renuevan solos cada semana |
+| App de reloj propia (arranca desde la tablet, con pulso) | Media-baja | Alto | Re-firma semanal con Xcode, iPhone desbloqueado y en el mismo Wi-Fi. Sin confirmar: instalación de apps de reloj con cuenta gratis y `startWatchApp` en segundo plano |
+
+Acceso remoto propuesto: usuario aparte en la Mac, "Sesión remota" (SSH) solo por Tailscale y con llave, nada de claves.
+
+### Pruebas que deciden el camino
+
+| # | Prueba | Si sale bien |
+|---|---|---|
+| R1 | En el iPhone: Atajos → nuevo → buscar "Iniciar entrenamiento" (o "Start Workout"). Si aparece, correrlo con el reloj puesto | Nivel 2 sin app nativa |
+| R2 | Versión de iOS del iPhone (Ajustes → General → Información) | Con iOS 27 hay disparador por notificación |
+| R3 | Notificación de ntfy con el iPhone bloqueado, 10 veces | Con 9 o más, el registro es confiable |
+
 ## Camino principal (2026-12-16): empezar en el reloj, la cinta obedece
 
 Sin Atajo compartido, sin ntfy y sin iOS 27. Funciona desde iOS 17, que permite poner acciones dentro de la automatización.

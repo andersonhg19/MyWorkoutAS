@@ -101,7 +101,11 @@ services:
   web:
     <<: *seguro
     image: mwas/web:${TAG:-latest}
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        EXPO_PUBLIC_CONSEJOS: ${CONSEJOS:-no}
+        EXPO_PUBLIC_PREGUNTAS_DE_SALUD: ${PREGUNTAS_DE_SALUD:-no}
     ports: ["127.0.0.1:${PUERTO_WEB:-3150}:3150"]
     read_only: true
     tmpfs: [/tmp]

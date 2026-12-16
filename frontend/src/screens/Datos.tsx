@@ -2,10 +2,11 @@ import React, { useState } from 'react'
 
 import { View } from 'react-native'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
 import { Aviso, Campo, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
-import { PREGUNTAS_DE_SALUD } from '@config'
+import { PREGUNTAS_DE_SALUD, conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { aFecha } from '@logica/formato'
@@ -33,6 +34,21 @@ const aRitmo = (minutos: number) => Number((300 / minutos).toFixed(2))
 
 const numero = (texto: string) => Number(texto.replace(',', '.'))
 
+/** Al editar, cada parte va cerrada con su resumen; la primera vez, todo abierto. */
+const Bloque: React.FC<React.PropsWithChildren<{ plegado: boolean; titulo: string; resumen: string }>> = ({
+  plegado,
+  titulo,
+  resumen,
+  children,
+}) =>
+  plegado ? (
+    <Acordeon titulo={titulo} resumen={resumen}>
+      {children}
+    </Acordeon>
+  ) : (
+    <Panel titulo={titulo}>{children}</Panel>
+  )
+
 export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
   const { perfil, activa, api, ponerPerfil } = useCuenta()
   const c = useColores()
@@ -45,6 +61,8 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
   })
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  /* Al editar, "Guardar" aparece solo si algo cambió: un botón menos a la vista. */
+  const [inicial] = useState(() => JSON.stringify([p, textos]))
   const poner = (x: Partial<Perfil>) => setP((a) => ({ ...a, ...x }))
   const ponerEntreno = (x: Partial<Perfil['entreno']>) => setP((a) => ({ ...a, entreno: { ...a.entreno, ...x } }))
   const { cribado } = p.entreno
@@ -88,6 +106,17 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
     }
   }
 
+  const objetivos = [
+    ['peso', t('objetivo.peso', 'Bajar de peso')],
+    ['habito', t('objetivo.habito', 'Crear el hábito')],
+    ['resistencia', t('objetivo.resistencia', 'Aguantar más')],
+    ['cinco_k', t('objetivo.cinco_k', 'Correr 5 km')],
+    ['diez_k', t('objetivo.diez_k', 'Correr 10 km')],
+    ['montana', t('objetivo.montana', 'Subir una montaña')],
+    ['poco_tiempo', t('objetivo.poco_tiempo', 'Tengo poco tiempo')],
+    ['vo2', t('objetivo.vo2', 'Mejorar mi capacidad')],
+    ['mantener', t('objetivo.mantener', 'Mantenerme')],
+  ] as const
   const dias = ([2, 3, 4, 5] as const).map((n) => [n, String(n)] as const)
   const minutos = [10, 15, 20, 30, 45, 60, 75, 90].map((n) => [n, `${n} min`] as const)
   const siNo = [
@@ -99,7 +128,11 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
       titulo={perfil ? t('datos.titulo', 'Mis datos y mi meta') : t('datos.nuevo', 'Cuéntanos de ti')}
       alVolver={{ texto: t('comun.volver', 'Volver'), ir: alTerminar }}
     >
-      <Panel titulo={t('datos.tu', 'Tú')}>
+      <Bloque
+        plegado={!!perfil}
+        titulo={t('datos.tu', 'Tú')}
+        resumen={`${p.nombre} · ${textos.peso} kg · ${textos.altura} cm`}
+      >
         <Campo
           rotulo={t('datos.nombre', 'Nombre')}
           value={p.nombre}
@@ -144,9 +177,13 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
         <Texto tam={15} color={c.tinta2}>
           {t('datos.privado', 'Solo lo ves tú. Sirve para calcular energía y elegir el plan.')}
         </Texto>
-      </Panel>
+      </Bloque>
 
-      <Panel titulo={t('datos.meta', 'Tu meta')}>
+      <Bloque
+        plegado={!!perfil}
+        titulo={t('datos.meta', 'Tu meta')}
+        resumen={`${objetivos.find(([x]) => x === p.entreno.objetivo)?.[1] ?? ''} · ${p.diasSemana} ${t('datos.dias_corto', 'días')} · ${p.entreno.minutos} min`}
+      >
         <Opciones
           rotulo={t('datos.nivel', '¿Cuánto te mueves hoy?')}
           valor={p.entreno.nivel}
@@ -161,17 +198,7 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
         <Opciones
           rotulo={t('datos.objetivo', '¿Qué buscas?')}
           valor={p.entreno.objetivo}
-          opciones={[
-            ['peso', t('objetivo.peso', 'Bajar de peso')],
-            ['habito', t('objetivo.habito', 'Crear el hábito')],
-            ['resistencia', t('objetivo.resistencia', 'Aguantar más')],
-            ['cinco_k', t('objetivo.cinco_k', 'Correr 5 km')],
-            ['diez_k', t('objetivo.diez_k', 'Correr 10 km')],
-            ['montana', t('objetivo.montana', 'Subir una montaña')],
-            ['poco_tiempo', t('objetivo.poco_tiempo', 'Tengo poco tiempo')],
-            ['vo2', t('objetivo.vo2', 'Mejorar mi capacidad')],
-            ['mantener', t('objetivo.mantener', 'Mantenerme')],
-          ]}
+          opciones={objetivos}
           alElegir={(objetivo) => ponerEntreno({ objetivo })}
         />
         <Opciones
@@ -255,9 +282,13 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
             {t('datos.lunes', 'Los días nuevos cuentan desde el próximo lunes.')}
           </Texto>
         )}
-      </Panel>
+      </Bloque>
 
-      <Panel titulo={t('datos.limites', 'Tus límites en la cinta')}>
+      <Bloque
+        plegado={!!perfil}
+        titulo={t('datos.limites', 'Tus límites en la cinta')}
+        resumen={`${p.velMax} km/h · ${p.inclMax} %`}
+      >
         <Contador
           rotulo={t('datos.velmax', 'Velocidad máxima')}
           valor={p.velMax}
@@ -274,9 +305,9 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
           max={15}
           alCambiar={(inclMax) => poner({ inclMax })}
         />
-      </Panel>
+      </Bloque>
 
-      {!verSalud && (
+      {conConsejos() && !verSalud && (
         <Panel titulo={t('datos.salud_opcional', 'Salud (opcional)')}>
           <Texto tam={15} color={c.tinta2}>
             {t(
@@ -329,13 +360,15 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
       )}
 
       <Aviso texto={error} />
-      <Boton
-        texto={guardando ? t('comun.guardando', 'Guardando…') : t('comun.guardar', 'Guardar')}
-        clase="principal"
-        alto={60}
-        inactivo={guardando || !contestadas || !p.nombre.trim()}
-        alTocar={() => void guardar()}
-      />
+      {(!perfil || JSON.stringify([p, textos]) !== inicial) && (
+        <Boton
+          texto={guardando ? t('comun.guardando', 'Guardando…') : t('comun.guardar', 'Guardar')}
+          clase="principal"
+          alto={60}
+          inactivo={guardando || !contestadas || !p.nombre.trim()}
+          alTocar={() => void guardar()}
+        />
+      )}
       {!contestadas && (
         <Texto tam={15} color={c.tinta2}>
           {t('datos.contesta', 'Responde todas las preguntas de salud para guardar.')}

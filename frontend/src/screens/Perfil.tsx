@@ -1,7 +1,9 @@
 import React from 'react'
 
+import { View } from 'react-native'
+
 import { Boton } from '@componentes/Boton'
-import { Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Fila, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
@@ -13,6 +15,7 @@ import type { Comun } from './comun'
 import { Administrar } from './perfil/Administrar'
 import { CintaYPulso } from './perfil/CintaYPulso'
 import { Historial } from './perfil/Historial'
+import { PantallaIcono } from './perfil/Icono'
 import { Pausar } from './perfil/Pausar'
 import { Recordar } from './perfil/Recordar'
 import { Reloj } from './perfil/Reloj'
@@ -25,6 +28,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
   const volver = { texto: t('menu.perfil', 'Perfil'), ir: () => ir('perfil') }
 
   if (sub === 'cinta') return <CintaYPulso {...p} volver={volver} />
+  if (sub === 'icono') return <PantallaIcono volver={volver} />
   if (activa) {
     if (sub === 'datos') return <Datos alTerminar={() => ir(perfil ? 'perfil' : 'hoy')} />
     if (sub === 'historial') return <Historial id={id} ir={ir} volver={volver} />
@@ -33,17 +37,15 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
     if (sub === 'reloj') return <Reloj volver={volver} />
     if (sub === 'administrar' && activa.roles.includes('ADMIN')) return <Administrar volver={volver} />
   }
+  /* Dos idiomas: un toque cambia al otro, sin ocupar una fila de botones. */
   const idioma = (
-    <Opciones
-      rotulo={t('perfil.idioma', 'Idioma')}
-      valor={ajustes.idioma}
-      opciones={[
-        ['es', 'Español'],
-        ['en', 'English'],
-      ]}
-      alElegir={(x) => alAjustar({ idioma: x })}
+    <Fila
+      texto={t('perfil.idioma', 'Idioma')}
+      detalle={ajustes.idioma === 'en' ? 'English' : 'Español'}
+      alTocar={() => alAjustar({ idioma: ajustes.idioma === 'en' ? 'es' : 'en' })}
     />
   )
+  const icono = <Fila texto={t('perfil.icono', 'Ícono en tu pantalla')} alTocar={() => ir('perfil/icono')} />
   if (!activa) {
     return (
       <Pagina titulo={t('menu.perfil', 'Perfil')}>
@@ -51,6 +53,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
           <Texto>{t('perfil.sin', 'Entrenas sin cuenta: tus recorridos se quedan en este dispositivo.')}</Texto>
           <Boton texto={t('entrar.entrar', 'Entrar')} clase="principal" alTocar={() => ir('entrar')} />
           <Fila texto={t('perfil.cinta', 'Cinta y límites')} alTocar={() => ir('perfil/cinta')} />
+          {icono}
           {idioma}
         </Panel>
       </Pagina>
@@ -59,12 +62,12 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
   return (
     <Pagina titulo={perfil?.nombre ?? activa.nombre}>
       {semana && (
-        <Texto>
-          {t('perfil.cumplidas', 'Semanas cumplidas: {n}. Mejor racha: {m}.', {
-            n: semana.racha.cumplidas,
-            m: semana.racha.mejor,
-          })}
-        </Texto>
+        <Panel destacado>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Dato rotulo={t('perfil.semanas', 'Semanas cumplidas')} valor={String(semana.racha.cumplidas)} />
+            <Dato rotulo={t('perfil.mejor', 'Mejor racha')} valor={String(semana.racha.mejor)} />
+          </View>
+        </Panel>
       )}
       <Panel>
         <Fila
@@ -93,6 +96,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
           detalle={`${ajustes.velMax} km/h, ${ajustes.inclMax} %`}
           alTocar={() => ir('perfil/cinta')}
         />
+        {icono}
         {activa.roles.includes('ADMIN') && (
           <Fila texto={t('perfil.administrar', 'Administrar')} alTocar={() => ir('perfil/administrar')} />
         )}
@@ -103,3 +107,12 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
     </Pagina>
   )
 }
+
+const Dato: React.FC<{ rotulo: string; valor: string }> = ({ rotulo, valor }) => (
+  <View style={{ flex: 1, gap: 2 }}>
+    <Texto tam={14}>{rotulo}</Texto>
+    <Texto tam={34} peso="cifra">
+      {valor}
+    </Texto>
+  </View>
+)

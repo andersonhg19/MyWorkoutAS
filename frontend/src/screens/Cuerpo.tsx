@@ -2,12 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { Image, View } from 'react-native'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
+import { Chips } from '@componentes/Chips'
 import { FiguraCuerpo, Marca } from '@componentes/FiguraCuerpo'
 import { Grafica } from '@componentes/Grafica'
 import { Mascota } from '@componentes/Mascota'
-import { Aviso, Campo, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Aviso, Barra, Campo, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
+import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
@@ -64,6 +67,7 @@ const haceDias = (n: number) => aFecha(new Date(Date.now() - n * 86400000))
 
 const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }> = ({ u, alGuardar }) => {
   const t = useT()
+  const c = useColores()
   const nombres = nombreMedida(t)
   const [hace, setHace] = useState(0)
   const [peso, setPeso] = useState('')
@@ -92,7 +96,7 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
     }
   }
   return (
-    <Panel titulo={t('cuerpo.anotar', 'Anotar peso y medidas')}>
+    <View style={{ gap: 14 }}>
       <Opciones
         rotulo={t('historial.cuando', '¿Cuándo?')}
         valor={hace}
@@ -110,9 +114,11 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
         keyboardType="decimal-pad"
         maxLength={6}
       />
-      <Texto tam={14} color={useColores().tinta2}>
-        {t('cuerpo.consejo', 'Consejo: pésate en ayunas, después del baño y con poca ropa, siempre igual.')}
-      </Texto>
+      {conConsejos() && (
+        <Texto tam={14} color={c.tinta2}>
+          {t('cuerpo.consejo', 'Consejo: pésate en ayunas, después del baño y con poca ropa, siempre igual.')}
+        </Texto>
+      )}
       {verMedidas ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {MEDIDAS.map((k) => (
@@ -141,7 +147,7 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
         inactivo={!algo || guardando}
         alTocar={() => void guardar()}
       />
-    </Panel>
+    </View>
   )
 }
 
@@ -232,7 +238,7 @@ const Fotos: React.FC = () => {
     </View>
   )
   return (
-    <Panel titulo={t('cuerpo.fotos', 'Antes y después')}>
+    <View style={{ gap: 14 }}>
       <Texto tam={15} color={c.tinta2}>
         {t(
           'cuerpo.fotos_nota',
@@ -261,7 +267,7 @@ const Fotos: React.FC = () => {
         inactivo={subiendo}
         alTocar={() => void subir()}
       />
-    </Panel>
+    </View>
   )
 }
 
@@ -286,7 +292,10 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
   }
   const falta = metaKg && actualKg ? actualKg - metaKg : null
   return (
-    <Panel titulo={t('cuerpo.meta', 'Mi meta de peso')}>
+    <Acordeon
+      titulo={t('cuerpo.meta', 'Mi meta de peso')}
+      resumen={metaKg ? `${uno(pesoA(metaKg, u))} ${unidadPeso(u)}` : t('cuerpo.sin_meta', 'Sin meta todavía')}
+    >
       {metaKg ? (
         <Texto peso="fuerte">
           {falta && falta > 0
@@ -298,13 +307,15 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
             : t('cuerpo.meta_lograda', 'Meta: {m} {u}. ¡Lograda!', { m: uno(pesoA(metaKg, u)), u: unidadPeso(u) })}
         </Texto>
       ) : (
-        <Texto>
-          {t(
-            'cuerpo.meta_sugerida',
-            'Una meta realista para empezar: bajar el 5 % al 10 % de tu peso. Con tu estatura, el peso saludable llega hasta {s} {u}.',
-            { s: uno(pesoA(sano, u)), u: unidadPeso(u) },
-          )}
-        </Texto>
+        conConsejos() && (
+          <Texto>
+            {t(
+              'cuerpo.meta_sugerida',
+              'Una meta realista para empezar: bajar el 5 % al 10 % de tu peso. Con tu estatura, el peso saludable llega hasta {s} {u}.',
+              { s: uno(pesoA(sano, u)), u: unidadPeso(u) },
+            )}
+          </Texto>
+        )
       )}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
@@ -323,9 +334,11 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
         />
       </View>
       <Aviso texto={error} />
-    </Panel>
+    </Acordeon>
   )
 }
+
+type Seccion = 'medidas' | 'fotos' | 'registro'
 
 const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const { api, perfil, sincronizar } = useCuenta()
@@ -335,6 +348,8 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const [medidas, setMedidas] = useState<Medida[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [historial, setHistorial] = useState(false)
+  const [anotar, setAnotar] = useState(false)
+  const [seccion, setSeccion] = useState<Seccion>('medidas')
   const falla = (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló')
   const cargar = useCallback(() => void api?.medidas().then(setMedidas, falla), [api])
   const ayunos = useDatos('ayunos', (a) => a.ayunos())
@@ -371,7 +386,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   if (!perfil) {
     return (
       <Pagina titulo={t('menu.cuerpo', 'Mi cuerpo')}>
-        {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} />}
+        {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} alto={132} />}
         <Panel>
           <Texto>{t('cuerpo.sin_perfil', 'Primero cuéntanos de ti en Perfil para seguir tu progreso.')}</Texto>
         </Panel>
@@ -379,47 +394,68 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
     )
   }
 
+  const metaKg = perfil.entreno.metaPesoKg
+  const conPeso = medidas?.filter((m) => m.pesoKg) ?? []
+  const secciones: [Seccion, string][] = [
+    ['medidas', t('cuerpo.medidas', 'Mis medidas')],
+    ['fotos', t('cuerpo.fotos', 'Antes y después')],
+  ]
+  if (medidas?.length) secciones.push(['registro', t('cuerpo.registro', 'Registro')])
+
   return (
     <Pagina titulo={t('menu.cuerpo', 'Mi cuerpo')}>
-      {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} />}
-      <Panel destacado>
-        <Mascota
-          pose={bajo ? 'celebra' : 'pesa'}
-          tam={96}
-          dice={
-            bajo && peso
-              ? t('coco.bajaste', '¡Has bajado {k} {u}! Cada paso cuenta.', {
-                  k: uno(pesoA(peso.primera - peso.ultima, u)),
-                  u: unidadPeso(u),
-                })
-              : t('coco.pesate', 'Pésate una vez por semana, el mismo día y a la misma hora.')
-          }
-        />
-      </Panel>
       <Aviso texto={error} />
-      <Panel titulo={t('cuerpo.resumen', 'Cómo vas')}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-          <Dato
-            rotulo={t('cuerpo.peso', 'Peso')}
-            valor={actualKg ? `${uno(pesoA(actualKg, u))} ${unidadPeso(u)}` : '—'}
-          />
-          {peso && (
+      <Panel destacado>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
             <Dato
-              rotulo={t('cuerpo.desde', 'Desde el {d}', { d: aDia(peso.desde) })}
-              valor={`${conSigno(pesoA(peso.ultima - peso.primera, u))} ${unidadPeso(u)}`}
-              color={peso.ultima <= peso.primera ? c.recuperar : c.accion}
+              rotulo={t('cuerpo.peso', 'Peso')}
+              valor={actualKg ? `${uno(pesoA(actualKg, u))} ${unidadPeso(u)}` : '—'}
             />
-          )}
-          {ritmo !== null && (
-            <Dato
-              rotulo={t('cuerpo.ritmo', 'Por semana')}
-              valor={`${conSigno(pesoA(ritmo, u))} ${unidadPeso(u)}`}
-              color={ritmo <= 0 ? c.recuperar : c.accion}
-            />
-          )}
-          {indice !== null && <Dato rotulo={t('cuerpo.imc', 'IMC')} valor={indice.toFixed(1)} />}
+            {peso && (
+              <Dato
+                rotulo={t('cuerpo.desde', 'Desde el {d}', { d: aDia(peso.desde) })}
+                valor={`${conSigno(pesoA(peso.ultima - peso.primera, u))} ${unidadPeso(u)}`}
+                color={peso.ultima <= peso.primera ? c.recuperar : c.accion}
+              />
+            )}
+            {ritmo !== null && (
+              <Dato
+                rotulo={t('cuerpo.ritmo', 'Por semana')}
+                valor={`${conSigno(pesoA(ritmo, u))} ${unidadPeso(u)}`}
+                color={ritmo <= 0 ? c.recuperar : c.accion}
+              />
+            )}
+            {indice !== null && <Dato rotulo={t('cuerpo.imc', 'IMC')} valor={indice.toFixed(1)} />}
+          </View>
+          {bajo && peso && <Mascota pose="celebra" tam={72} />}
         </View>
-        {indice !== null && (
+        {bajo && peso && (
+          <Texto peso="fuerte" color={c.recuperar}>
+            {t('coco.bajaste', '¡Has bajado {k} {u}! Cada paso cuenta.', {
+              k: uno(pesoA(peso.primera - peso.ultima, u)),
+              u: unidadPeso(u),
+            })}
+          </Texto>
+        )}
+        {metaKg && actualKg ? (
+          <Barra
+            parte={peso ? (peso.primera - actualKg) / Math.max(0.1, peso.primera - metaKg) : 0}
+            descripcion={t('cuerpo.meta_barra', 'Camino a tu meta de {m} {u}', {
+              m: uno(pesoA(metaKg, u)),
+              u: unidadPeso(u),
+            })}
+          />
+        ) : null}
+        {conPeso.length > 1 && (
+          <Grafica
+            puntos={conPeso.map((m) => ({ fecha: m.fecha, valor: pesoA(m.pesoKg!, u) }))}
+            unidad={unidadPeso(u)}
+            meta={metaKg ? Math.round(pesoA(metaKg, u)) : undefined}
+            descripcion={t('cuerpo.grafica', 'Evolución del peso')}
+          />
+        )}
+        {conConsejos() && indice !== null && (
           <Texto tam={15} color={c.tinta2}>
             {t('cuerpo.imc_nota', 'IMC de {imc}: {tramo}. Es una guía: no distingue grasa de músculo.', {
               imc: indice.toFixed(1),
@@ -427,7 +463,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
             })}
           </Texto>
         )}
-        {ritmo !== null && ritmo < -1.2 && (
+        {conConsejos() && ritmo !== null && ritmo < -1.2 && (
           <Texto tam={15} color={c.aviso}>
             {t(
               'cuerpo.muy_rapido',
@@ -435,15 +471,64 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
             )}
           </Texto>
         )}
-        {cintura && (
+        {conConsejos() && cintura && (
           <Texto tam={15} color={c.tinta2}>
             {t('cuerpo.cintura_nota', 'Cintura entre estatura: {r}. Por debajo de 0,5 es la zona de menor riesgo.', {
               r: cinturaEstatura(cintura.ultima, perfil.alturaCm).toFixed(2),
             })}
           </Texto>
         )}
+        {anotar ? (
+          <Anotar
+            u={u}
+            alGuardar={async (m) => {
+              await guardar(m)
+              setAnotar(false)
+            }}
+          />
+        ) : (
+          <Boton
+            texto={t('cuerpo.anotar', 'Anotar peso y medidas')}
+            clase="principal"
+            alto={56}
+            alTocar={() => setAnotar(true)}
+          />
+        )}
+      </Panel>
+      {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} alto={132} />}
+      <Chips valor={seccion} opciones={secciones} alElegir={setSeccion} />
+      <Panel>
+        {seccion === 'medidas' && (
+          <FiguraCuerpo marcas={marcas} descripcion={t('cuerpo.figura', 'Figura con tus medidas y su cambio')} />
+        )}
+        {seccion === 'fotos' && <Fotos />}
+        {seccion === 'registro' && medidas && (
+          <>
+            {(historial ? [...medidas].reverse() : [...medidas].reverse().slice(0, 5)).map((m) => (
+              <Fila
+                key={m.fecha}
+                texto={aDia(m.fecha)}
+                detalle={[
+                  m.pesoKg ? `${uno(pesoA(m.pesoKg, u))} ${unidadPeso(u)}` : null,
+                  m.cinturaCm ? `${t('cuerpo.cintura', 'Cintura')} ${uno(largoA(m.cinturaCm, u))}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                alTocar={() => void api?.borrarMedida(m.fecha).then(cargar, falla)}
+              />
+            ))}
+            <Texto tam={14} color={c.tinta2}>
+              {t('cuerpo.tocar_borra', 'Toca un día para borrarlo.')}
+            </Texto>
+            {!historial && medidas.length > 5 && (
+              <Boton texto={t('cuerpo.ver_todo', 'Ver todo')} clase="plano" alTocar={() => setHistorial(true)} />
+            )}
+          </>
+        )}
+      </Panel>
+      <MetaDePeso u={u} actualKg={actualKg} />
+      <Acordeon titulo={t('cuerpo.unidades', 'Unidades')} resumen={u === 'imperial' ? 'lb · in' : 'kg · cm'}>
         <Opciones
-          rotulo={t('cuerpo.unidades', 'Unidades')}
           valor={u}
           opciones={[
             ['metrico', 'kg · cm'],
@@ -451,46 +536,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
           ]}
           alElegir={(unidades) => alAjustar({ unidades })}
         />
-      </Panel>
-      <Anotar u={u} alGuardar={guardar} />
-      {medidas && medidas.some((m) => m.pesoKg) && (
-        <Panel titulo={t('cuerpo.evolucion', 'Mi peso')}>
-          <Grafica
-            puntos={medidas.flatMap((m) => (m.pesoKg ? [{ fecha: m.fecha, valor: pesoA(m.pesoKg, u) }] : []))}
-            unidad={unidadPeso(u)}
-            meta={perfil.entreno.metaPesoKg ? Math.round(pesoA(perfil.entreno.metaPesoKg, u)) : undefined}
-            descripcion={t('cuerpo.grafica', 'Evolución del peso')}
-          />
-        </Panel>
-      )}
-      <MetaDePeso u={u} actualKg={actualKg} />
-      <Panel titulo={t('cuerpo.medidas', 'Mis medidas')}>
-        <FiguraCuerpo marcas={marcas} descripcion={t('cuerpo.figura', 'Figura con tus medidas y su cambio')} />
-      </Panel>
-      <Fotos />
-      {medidas && medidas.length > 0 && (
-        <Panel titulo={t('cuerpo.registro', 'Registro')}>
-          {(historial ? [...medidas].reverse() : [...medidas].reverse().slice(0, 5)).map((m) => (
-            <Fila
-              key={m.fecha}
-              texto={aDia(m.fecha)}
-              detalle={[
-                m.pesoKg ? `${uno(pesoA(m.pesoKg, u))} ${unidadPeso(u)}` : null,
-                m.cinturaCm ? `${t('cuerpo.cintura', 'Cintura')} ${uno(largoA(m.cinturaCm, u))}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              alTocar={() => void api?.borrarMedida(m.fecha).then(cargar, falla)}
-            />
-          ))}
-          <Texto tam={14} color={c.tinta2}>
-            {t('cuerpo.tocar_borra', 'Toca un día para borrarlo.')}
-          </Texto>
-          {!historial && medidas.length > 5 && (
-            <Boton texto={t('cuerpo.ver_todo', 'Ver todo')} clase="plano" alTocar={() => setHistorial(true)} />
-          )}
-        </Panel>
-      )}
+      </Acordeon>
     </Pagina>
   )
 }

@@ -5,6 +5,7 @@ import { View, useWindowDimensions } from 'react-native'
 import { duracionRutina, sugerida } from '@rutinas'
 
 import { Cinta, hayBluetooth } from '@cinta'
+import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
 import { Arte } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
@@ -16,8 +17,9 @@ import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra, Fila, Pagina, Panel } from '@componentes/Panel'
 import { SemanaPuntos } from '@componentes/SemanaPuntos'
 import { Stop } from '@componentes/Stop'
-import { Tarjeta } from '@componentes/Tarjeta'
+import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
+import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
@@ -52,7 +54,7 @@ const LaSemana: React.FC = () => {
   const racha = s.racha.semanas
   const blanco = '#FFFFFF'
   return (
-    <View style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 20, gap: 16 }}>
+    <View style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 16, gap: 12 }}>
       <Degradado colores={['#FF6A00', '#E8175D']} />
       <Arte tipo="caminar" sombra={false} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -60,12 +62,12 @@ const LaSemana: React.FC = () => {
           <Texto tam={15} color="rgba(255,255,255,0.85)">
             {t('hoy.hola', 'Hola, {nombre}', { nombre: activa?.nombre ?? '' })}
           </Texto>
-          <Texto tam={30} peso="cifra" color={blanco} role="heading" style={{ textTransform: 'uppercase' }}>
+          <Texto tam={24} peso="cifra" color={blanco} role="heading" style={{ textTransform: 'uppercase' }}>
             {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
           </Texto>
         </View>
         <View style={{ alignItems: 'center' }}>
-          <Llama viva={racha > 0} tam={46} />
+          <Llama viva={racha > 0} tam={38} />
           <Texto tam={13} peso="fuerte" color={blanco}>
             {racha === 1 ? t('hoy.racha1', 'Racha: 1 semana') : t('hoy.racha', 'Racha: {n} semanas', { n: racha })}
           </Texto>
@@ -74,22 +76,22 @@ const LaSemana: React.FC = () => {
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
         <Anillo
           parte={s.semana.dias / Math.max(1, s.semana.meta)}
-          tam={84}
+          tam={72}
           colores={['#FFFFFF', '#FFC94D']}
           descripcion={t('hoy.anillo_dias', 'Días: {d} de {m}', { d: s.semana.dias, m: s.semana.meta })}
         >
-          <Texto tam={24} peso="cifra" color={blanco}>{`${s.semana.dias}/${s.semana.meta}`}</Texto>
+          <Texto tam={20} peso="cifra" color={blanco}>{`${s.semana.dias}/${s.semana.meta}`}</Texto>
           <Texto tam={11} color={blanco}>
             {t('hoy.dias_corto', 'días')}
           </Texto>
         </Anillo>
         <Anillo
           parte={s.semana.minutos / Math.max(1, s.semana.metaMinutos)}
-          tam={84}
+          tam={72}
           colores={['#FFFFFF', '#2EE6A6']}
           descripcion={t('hoy.anillo_min', 'Minutos: {d} de {m}', { d: s.semana.minutos, m: s.semana.metaMinutos })}
         >
-          <Texto tam={24} peso="cifra" color={blanco}>
+          <Texto tam={20} peso="cifra" color={blanco}>
             {String(s.semana.minutos)}
           </Texto>
           <Texto tam={11} color={blanco}>{`/ ${s.semana.metaMinutos} min`}</Texto>
@@ -142,10 +144,9 @@ const TOPE_META: Record<TipoMeta, [number, number]> = {
 }
 
 /** Entreno libre: la persona elige la meta (tiempo, distancia, calorías o pasos) o va sin meta. */
-const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void }> = ({ alEmpezar }) => {
+const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void; alCerrar: () => void }> = ({ alEmpezar, alCerrar }) => {
   const t = useT()
   const c = useColores()
-  const [abierto, setAbierto] = useState(false)
   const [tipo, setTipo] = useState<TipoMeta | 'nada'>('pasos')
   const [valor, setValor] = useState(OPCIONES_META.pasos[2])
   const nombres: Record<TipoMeta | 'nada', string> = {
@@ -154,20 +155,6 @@ const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void }> = ({ alEmpezar }) =>
     km: t('meta.km', 'Distancia'),
     kcal: t('meta.kcal', 'Calorías'),
     pasos: t('meta.pasos', 'Pasos'),
-  }
-  if (!abierto) {
-    return (
-      <Tarjeta
-        tipo="meta"
-        pose="corre"
-        marca={t('libre.marca', 'Tú mandas')}
-        titulo={t('cinta.libre', 'Entreno libre')}
-        sub={t('libre.sub', 'Elige tu meta: pasos, calorías, distancia o tiempo.')}
-        datos={[nombres.pasos, nombres.kcal, nombres.km, nombres.min]}
-        etiqueta={t('cinta.libre', 'Entreno libre')}
-        alTocar={() => setAbierto(true)}
-      />
-    )
   }
   const elegirTipo = (x: TipoMeta | 'nada') => {
     setTipo(x)
@@ -211,32 +198,65 @@ const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void }> = ({ alEmpezar }) =>
         alto={60}
         alTocar={() => alEmpezar(tipo === 'nada' ? undefined : { tipo, valor })}
       />
+      <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={alCerrar} />
     </Panel>
   )
 }
 
-const SinCinta: React.FC<Comun> = ({ ir }) => {
+/** Lo demás que se puede hacer hoy, en una fila que se desliza: no ocupa la pantalla. */
+const OtraCosa: React.FC<Comun & { alLibre: () => void }> = ({ ir, alLibre }) => {
   const { perfil } = useCuenta()
   const t = useT()
-  const c = useColores()
   const hoy = (new Date().getDay() + 6) % 7
   const r = sugerida(perfil?.entreno.nivel ?? 'poco', hoy)
   return (
-    <Panel titulo={t('hoy.sin_cinta', 'También hoy, sin cinta')}>
-      <Texto tam={15} color={c.tinta2}>
-        {t('hoy.sin_cinta_nota', 'La fuerza 2 o 3 veces por semana ayuda a bajar grasa sin perder músculo.')}
+    <View style={{ gap: 10 }}>
+      <Texto tam={20} peso="fuerte" role="heading">
+        {t('hoy.otra_cosa', '¿Otra cosa hoy?')}
       </Texto>
-      <Tarjeta
-        tipo={r.categoria}
-        pose="pesa"
-        marca={t('hoy.para_hoy', 'Para hoy')}
-        titulo={r.nombre}
-        datos={[`${Math.round(duracionRutina(r) / 60)} min`, '●'.repeat(r.nivel)]}
-        etiqueta={r.nombre}
-        alTocar={() => ir(`rutina/${r.id}`)}
-      />
-      <Boton texto={t('hoy.mas_rutinas', 'Ver todas las rutinas')} clase="plano" alTocar={() => ir('rutina')} />
-    </Panel>
+      <Carrusel>
+        <Tarjeta
+          tipo="meta"
+          ancho={210}
+          alto={150}
+          marca={t('libre.marca', 'Tú mandas')}
+          titulo={t('cinta.libre', 'Entreno libre')}
+          datos={[t('libre.metas', 'Pasos, kcal, km o tiempo')]}
+          etiqueta={t('cinta.libre', 'Entreno libre')}
+          alTocar={alLibre}
+        />
+        <Tarjeta
+          tipo={r.categoria}
+          ancho={210}
+          alto={150}
+          marca={t('hoy.sin_cinta_corto', 'Sin cinta')}
+          titulo={r.nombre}
+          datos={[`${Math.round(duracionRutina(r) / 60)} min`]}
+          etiqueta={r.nombre}
+          alTocar={() => ir(`rutina/${r.id}`)}
+        />
+        {perfil && (
+          <Tarjeta
+            tipo="fuerza"
+            ancho={210}
+            alto={150}
+            marca={t('fuerza.marca', 'A tu medida')}
+            titulo={t('fuerza.titulo', 'Fuerza en casa')}
+            etiqueta={t('fuerza.titulo', 'Fuerza en casa')}
+            alTocar={() => ir('planes/fuerza')}
+          />
+        )}
+        <Tarjeta
+          tipo="cuesta"
+          ancho={210}
+          alto={150}
+          marca={t('hoy.todo', 'Todo')}
+          titulo={t('hoy.ver_todo', 'Ver planes y rutinas')}
+          etiqueta={t('hoy.ver_todo', 'Ver planes y rutinas')}
+          alTocar={() => ir('planes')}
+        />
+      </Carrusel>
+    </View>
   )
 }
 
@@ -281,7 +301,8 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
   }
   if (e.cinta) {
     return (
-      <Panel titulo={t('cinta.conectada', '{nombre} conectada', { nombre: e.cinta.nombre })}>
+      <Panel>
+        <Mascota pose="corre" tam={72} dice={t('cinta.conectada', '{nombre} conectada', { nombre: e.cinta.nombre })} />
         {!e.cinta.controlable && (
           <Aviso texto={t('cinta.lectura', 'Esta cinta solo deja leer. Maneja la velocidad desde la máquina.')} />
         )}
@@ -291,23 +312,9 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
     )
   }
   return (
-    <Panel titulo={t('cinta.titulo', 'Tu cinta')}>
-      <Texto>{t('cinta.antes', 'Enciende la cinta, pon la llave de seguridad y cierra FitShow y StrideFree.')}</Texto>
-      {hayBluetooth() ? (
-        <Boton
-          texto={e.conectando ? t('cinta.conectando', 'Conectando…') : t('cinta.conectar', 'Conectar cinta')}
-          inactivo={e.conectando}
-          alTocar={() => void e.conectar(false)}
-        />
-      ) : null}
-      {hayBluetooth() ? (
-        <Boton
-          texto={t('cinta.todos', '¿No aparece? Ver todos los equipos')}
-          clase="plano"
-          inactivo={e.conectando}
-          alTocar={() => void e.conectar(false, true)}
-        />
-      ) : (
+    <Panel>
+      <Mascota pose="hola" tam={72} dice={t('mascota.empezar', 'Enciende la cinta y toca Empezar: me conecto sola.')} />
+      {!hayBluetooth() && (
         <Texto color={c.aviso}>
           {t(
             'cinta.sin_bluetooth',
@@ -315,12 +322,32 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
           )}
         </Texto>
       )}
-      <Boton
-        texto={t('cinta.probar', 'Probar sin cinta')}
-        clase="plano"
-        inactivo={e.conectando}
-        alTocar={() => void e.conectar(true)}
-      />
+      <Acordeon plano titulo={t('cinta.opciones', 'Opciones de conexión')}>
+        {hayBluetooth() && (
+          <Boton
+            texto={e.conectando ? t('cinta.conectando', 'Conectando…') : t('cinta.conectar', 'Conectar cinta')}
+            inactivo={e.conectando}
+            alTocar={() => void e.conectar(false)}
+          />
+        )}
+        {hayBluetooth() && (
+          <Boton
+            texto={t('cinta.todos', '¿No aparece? Ver todos los equipos')}
+            clase="plano"
+            inactivo={e.conectando}
+            alTocar={() => void e.conectar(false, true)}
+          />
+        )}
+        <Texto tam={14} color={c.tinta2}>
+          {t('cinta.antes', 'Enciende la cinta, pon la llave de seguridad y cierra FitShow y StrideFree.')}
+        </Texto>
+        <Boton
+          texto={t('cinta.probar', 'Probar sin cinta')}
+          clase="plano"
+          inactivo={e.conectando}
+          alTocar={() => void e.conectar(true)}
+        />
+      </Acordeon>
     </Panel>
   )
 }
@@ -406,7 +433,7 @@ const Propuesta: React.FC<Comun> = (p) => {
             inactivo={!puede}
             alTocar={() => void e.empezar(x.sesion)}
           />
-          {x.sesion.avisos.map((a) => (
+          {(conConsejos() ? x.sesion.avisos : []).map((a) => (
             <Texto key={a} tam={15} color={c.tinta2}>
               {a}
             </Texto>
@@ -432,31 +459,22 @@ export const Hoy: React.FC<Comun> = (p) => {
   const t = useT()
   const c = useColores()
   const ancha = useWindowDimensions().width >= ANCHA
-  const semana = (
-    <>
-      {activa && perfil && <LaSemana />}
-      {activa && <AyunoEnCurso ir={p.ir} />}
-      {activa && perfil && <Juntos />}
-      <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} />
-      <LaCinta {...p} />
-    </>
+  const [libre, setLibre] = useState(false)
+  const nuevo = activa && perfil === null && (
+    <Panel titulo={t('hoy.hola', 'Hola, {nombre}', { nombre: activa.nombre })}>
+      <Texto>{t('hoy.primero', 'Responde unas preguntas y te proponemos un plan a tu medida.')}</Texto>
+      <Boton
+        texto={t('datos.nuevo', 'Cuéntanos de ti')}
+        clase="principal"
+        alto={60}
+        alTocar={() => p.ir('perfil/datos')}
+      />
+    </Panel>
   )
-  const plan = (
-    <>
-      {activa && perfil === null && (
-        <Panel titulo={t('hoy.hola', 'Hola, {nombre}', { nombre: activa.nombre })}>
-          <Texto>{t('hoy.primero', 'Responde unas preguntas y te proponemos un plan a tu medida.')}</Texto>
-          <Boton
-            texto={t('datos.nuevo', 'Cuéntanos de ti')}
-            clase="principal"
-            alto={60}
-            alTocar={() => p.ir('perfil/datos')}
-          />
-        </Panel>
-      )}
-      <Propuesta {...p} />
-      {activa && perfil && <SinCinta {...p} />}
-    </>
+  const otra = libre ? (
+    <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} alCerrar={() => setLibre(false)} />
+  ) : (
+    <OtraCosa {...p} alLibre={() => setLibre(true)} />
   )
   return (
     <Pagina titulo={perfil ? t('menu.hoy', 'Hoy') : 'MyWorkoutAS'} ancho={ancha ? 1160 : 720}>
@@ -477,30 +495,29 @@ export const Hoy: React.FC<Comun> = (p) => {
         </Texto>
       )}
       <Aviso texto={p.entrenando.error} />
-      <Panel destacado>
-        <Mascota
-          pose={p.entrenando.cinta ? 'corre' : 'hola'}
-          tam={96}
-          dice={
-            p.entrenando.cinta
-              ? t('mascota.lista', '¡La cinta está lista! Elige tu entreno y vamos.')
-              : t('mascota.hola', 'Soy Chadacami. Conecta la cinta y entrenamos juntos.')
-          }
-        />
-      </Panel>
       {ancha ? (
         <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1, gap: 16 }}>{semana}</View>
-          <View style={{ flex: 1, gap: 16 }}>{plan}</View>
+          <View style={{ flex: 1, gap: 16 }}>
+            {nuevo}
+            <Propuesta {...p} />
+            <LaCinta {...p} />
+          </View>
+          <View style={{ flex: 1, gap: 16 }}>
+            {activa && perfil && <LaSemana />}
+            {activa && <AyunoEnCurso ir={p.ir} />}
+            {activa && perfil && <Juntos />}
+            {otra}
+          </View>
         </View>
       ) : (
         <>
           {activa && perfil && <LaSemana />}
-          {activa && <AyunoEnCurso ir={p.ir} />}
-          {plan}
-          {activa && perfil && <Juntos />}
-          <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} />
+          {nuevo}
+          <Propuesta {...p} />
           <LaCinta {...p} />
+          {activa && <AyunoEnCurso ir={p.ir} />}
+          {activa && perfil && <Juntos />}
+          {otra}
         </>
       )}
     </Pagina>

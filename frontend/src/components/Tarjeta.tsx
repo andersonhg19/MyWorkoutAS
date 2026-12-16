@@ -2,7 +2,7 @@ import React from 'react'
 
 import { Pressable, PressableStateCallbackType, ScrollView, StyleProp, View, ViewStyle } from 'react-native'
 
-import { RADIO } from '@tema'
+import { RADIO, useColores } from '@tema'
 
 import { Arte, TipoArte } from './Arte'
 import { Mascota, Pose } from './Mascota'
@@ -131,5 +131,74 @@ export const Carrusel: React.FC<React.PropsWithChildren> = ({ children }) => {
     >
       {children}
     </ScrollView>
+  )
+}
+
+/** Datos cortos en pastillas sobre fondo oscuro: "12 semanas", "4 días/sem". */
+export const Pastillas: React.FC<{ datos: string[] }> = ({ datos }) => {
+  const c = useColores()
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {datos.map((d) => (
+        <View
+          key={d}
+          style={{
+            backgroundColor: c.hundido,
+            borderRadius: RADIO.pastilla,
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+          }}
+        >
+          <Texto tam={14} peso="fuerte">
+            {d}
+          </Texto>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+interface PropsFila {
+  tipo: TipoArte
+  titulo: string
+  sub?: string
+  etiqueta?: string
+  alTocar: () => void
+}
+
+/** La versión compacta de la tarjeta: una miniatura y dos líneas. Para listas largas sin saturar. */
+export const FilaConArte: React.FC<PropsFila> = ({ tipo, titulo, sub, etiqueta, alTocar }) => {
+  const c = useColores()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta ?? titulo}
+      onPress={alTocar}
+      style={({ pressed }) => ({
+        minHeight: 72,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        opacity: pressed ? 0.75 : 1,
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+      })}
+    >
+      <View style={{ width: 60, height: 60, borderRadius: 16, overflow: 'hidden' }}>
+        <Arte tipo={tipo} radio={16} sombra={false} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Texto peso="fuerte" numberOfLines={1}>
+          {titulo}
+        </Texto>
+        {sub && (
+          <Texto tam={14} color={c.tinta2} numberOfLines={2}>
+            {sub}
+          </Texto>
+        )}
+      </View>
+      <Texto tam={22} color={c.tinta2}>
+        ›
+      </Texto>
+    </Pressable>
   )
 }

@@ -74,6 +74,7 @@ describe('recorrido completo con la cinta de prueba', () => {
     render(<App />)
     await avanzar(100)
     await tocar('Entrenar sin cuenta')
+    await tocar(/^Opciones de conexión/)
     await tocar('Probar sin cinta')
     await avanzar(1000)
     await tocar('Entreno libre')

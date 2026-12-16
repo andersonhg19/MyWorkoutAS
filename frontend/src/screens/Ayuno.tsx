@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 
 import { View } from 'react-native'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
@@ -9,6 +10,7 @@ import { Degradado } from '@componentes/Degradado'
 import { Aviso, Pagina, Panel } from '@componentes/Panel'
 import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
+import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
@@ -46,7 +48,11 @@ const useAhora = (activo: boolean) => {
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
 
 /** Entrada en Cuerpo: muestra el ayuno abierto o invita a empezar. */
-export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoServidor | null }> = ({ ir, activo }) => {
+export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoServidor | null; alto?: number }> = ({
+  ir,
+  activo,
+  alto,
+}) => {
   const t = useT()
   const horas = activo ? horasEntre(activo.inicio) : 0
   return (
@@ -60,6 +66,7 @@ export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoSer
           : t('ayuno.sub', 'Lleva tus horas sin comer con un anillo y tu semana.')
       }
       etiqueta={t('ayuno.titulo', 'Ayuno intermitente')}
+      alto={alto}
       alTocar={() => ir('cuerpo/ayuno')}
     />
   )
@@ -135,7 +142,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
       </Pagina>
     )
   }
-  if (aviso === false) {
+  if (conConsejos() && aviso === false) {
     return (
       <Pagina titulo={t('ayuno.titulo', 'Ayuno intermitente')} alVolver={volver}>
         <Panel titulo={t('ayuno.antes', 'Antes de empezar')}>
@@ -159,7 +166,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
     )
   }
   const horas = activo ? horasEntre(activo.inicio, Math.max(ahora, Date.now())) : 0
-  const consejo = activo ? consejoEntreno(horas) : null
+  const consejo = conConsejos() && activo ? consejoEntreno(horas) : null
   const visibles = PROTOCOLOS.filter((p) => avanzados || !p.avanzado)
   const info = protocoloDe(protocolo)
   const correr = (minutos: number) => {
@@ -203,9 +210,11 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
             <Texto tam={15} color={c.tinta2}>
               {faseDe(horas).que}
             </Texto>
-            <Texto tam={12} color={c.tinta2}>
-              {t('ayuno.orientativo', 'Orientativo: cada cuerpo va a su ritmo.')}
-            </Texto>
+            {conConsejos() && (
+              <Texto tam={12} color={c.tinta2}>
+                {t('ayuno.orientativo', 'Orientativo: cada cuerpo va a su ritmo.')}
+              </Texto>
+            )}
           </View>
           {consejo && <Aviso texto={consejo} />}
           <Boton
@@ -214,28 +223,35 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
             alto={60}
             alTocar={() => hacer(api.terminarAyuno())}
           />
-          <Texto tam={14} color={c.tinta2} style={{ textAlign: 'center' }}>
-            {t('ayuno.empezo', 'Empezó: {hora} · ¿Fue a otra hora?', { hora: hora(Date.parse(activo.inicio)) })}
-          </Texto>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Boton texto={t('ayuno.antes15', '15 min antes')} alTocar={() => correr(-15)} style={{ flex: 1 }} />
-            <Boton texto={t('ayuno.despues15', '15 min después')} alTocar={() => correr(15)} style={{ flex: 1 }} />
-          </View>
-          {seguro ? (
-            <>
-              <Texto color={c.aviso}>{t('ayuno.seguro', 'Se borra y no cuenta. ¿Seguro?')}</Texto>
+          <Acordeon
+            plano
+            titulo={t('ayuno.corregir', 'Corregir')}
+            resumen={t('ayuno.empezo', 'Empezó: {hora} · ¿Fue a otra hora?', { hora: hora(Date.parse(activo.inicio)) })}
+          >
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Boton texto={t('ayuno.antes15', '15 min antes')} alTocar={() => correr(-15)} style={{ flex: 1 }} />
+              <Boton texto={t('ayuno.despues15', '15 min después')} alTocar={() => correr(15)} style={{ flex: 1 }} />
+            </View>
+            {seguro ? (
+              <>
+                <Texto color={c.aviso}>{t('ayuno.seguro', 'Se borra y no cuenta. ¿Seguro?')}</Texto>
+                <Boton
+                  texto={t('ayuno.si_descartar', 'Sí, descartar')}
+                  alTocar={() => {
+                    setSeguro(false)
+                    hacer(api.descartarAyuno())
+                  }}
+                />
+                <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={() => setSeguro(false)} />
+              </>
+            ) : (
               <Boton
-                texto={t('ayuno.si_descartar', 'Sí, descartar')}
-                alTocar={() => {
-                  setSeguro(false)
-                  hacer(api.descartarAyuno())
-                }}
+                texto={t('ayuno.descartar', 'Lo empecé por error')}
+                clase="plano"
+                alTocar={() => setSeguro(true)}
               />
-              <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={() => setSeguro(false)} />
-            </>
-          ) : (
-            <Boton texto={t('ayuno.descartar', 'Lo empecé por error')} clase="plano" alTocar={() => setSeguro(true)} />
-          )}
+            )}
+          </Acordeon>
         </Panel>
       ) : (
         dato && (
@@ -254,7 +270,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
                 alTocar={() => setAvanzados(true)}
               />
             )}
-            {info?.avanzado && (
+            {conConsejos() && info?.avanzado && (
               <Aviso
                 texto={t('ayuno.avanzado', 'Es un protocolo avanzado: empieza por 14:10 o 16:8 si nunca has ayunado.')}
               />
@@ -302,12 +318,14 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
           ))}
         </Panel>
       )}
-      <Texto tam={13} color={c.tinta2}>
-        {t(
-          'ayuno.tip',
-          'Agua, café o té sin azúcar están bien. Al comer, prioriza proteína y verduras. La fuerza 2 o 3 veces por semana ayuda a no perder músculo.',
-        )}
-      </Texto>
+      {conConsejos() && (
+        <Texto tam={13} color={c.tinta2}>
+          {t(
+            'ayuno.tip',
+            'Agua, café o té sin azúcar están bien. Al comer, prioriza proteína y verduras. La fuerza 2 o 3 veces por semana ayuda a no perder músculo.',
+          )}
+        </Texto>
+      )}
     </Pagina>
   )
 }
