@@ -187,13 +187,13 @@ const ojo = (x: number, como: Movimiento['ojos']) => {
     return `<path d="M${x - 8} 72 q8 7 16 0" stroke="${OSCURO}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`
   }
   return `<g>
-    <ellipse cx="${x}" cy="71" rx="8" ry="9" fill="#FFFFFF"/>
-    <ellipse cx="${x + 0.5}" cy="72" rx="6.4" ry="7.4" fill="#4A2A12"/>
-    <ellipse cx="${x + 0.5}" cy="72.5" rx="4" ry="4.8" fill="${OSCURO}"/>
-    <circle cx="${x + 2.6}" cy="68.6" r="2.4" fill="#fff"/>
-    <circle cx="${x - 1.8}" cy="75" r="1.1" fill="#fff" opacity="0.8"/>
-    <rect x="${x - 9}" y="61" width="18" height="0" fill="${PELO}">
-      <animate attributeName="height" dur="4.2s" repeatCount="indefinite" values="0;0;19;0" keyTimes="0;0.93;0.965;1"/>
+    <ellipse cx="${x}" cy="72" rx="9.5" ry="10.5" fill="#FFFFFF"/>
+    <ellipse cx="${x + 0.5}" cy="73" rx="8" ry="9" fill="#3A1F0C"/>
+    <ellipse cx="${x + 0.5}" cy="74" rx="5.4" ry="6.2" fill="${OSCURO}"/>
+    <circle cx="${x + 3}" cy="69" r="3.2" fill="#fff"/>
+    <circle cx="${x - 2.4}" cy="77" r="1.6" fill="#fff" opacity="0.85"/>
+    <rect x="${x - 10}" y="61" width="20" height="0" fill="${PELO}">
+      <animate attributeName="height" dur="4.2s" repeatCount="indefinite" values="0;0;22;0" keyTimes="0;0.93;0.965;1"/>
     </rect>
   </g>`
 }
@@ -250,7 +250,7 @@ export const svgMascota = (pose: Pose): string => {
            <animateTransform attributeName="transform" type="translate" dur="1.2s" repeatCount="indefinite" values="0 0;3 10"/>
          </path>`
       : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 0 244 320">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 -36 244 356">
   <defs>
     <linearGradient id="ropa" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="${ROPA[0]}"/><stop offset="1" stop-color="${ROPA[1]}"/>
@@ -280,6 +280,8 @@ export const svgMascota = (pose: Pose): string => {
     <animateTransform attributeName="transform" type="translate" dur="${m.dur}s" repeatCount="indefinite"
       values="0 0;0 ${-m.salto};0 0"/>
     <g transform="rotate(${m.inclinar[0]} 100 300)">
+     <g transform="translate(0 16)">
+      <g transform="translate(100 118) scale(0.8) translate(-100 -118)">
       ${m.inclinar.length > 2 ? giro(m.inclinar, 100, 300, m.dur * 2) : ''}
       <path d="M126 206 q22 -6 22 -30 q2 -6 -4 -4 q-2 18 -20 26 z" fill="${PELO}">
         ${giro([-14, 16, -14], 126, 206, 0.45)}
@@ -299,20 +301,23 @@ export const svgMascota = (pose: Pose): string => {
       </g>
       ${toalla}
       ${arriba ? '' : brazos}
-      <g>
+      </g>
+      <g transform="translate(100 110) scale(1.42) translate(-100 -110)">
         ${pose === 'descansa' ? giro([0, 4, 0], 100, 110, m.dur) : ''}
         <rect x="88" y="100" width="24" height="26" rx="10" fill="${PELO}"/>
         <path d="M88 118 q12 10 24 0 l0 8 q-12 6 -24 0 z" fill="${PELO_LUZ}"/>
         ${oreja(-1, m.dur)}${oreja(1, m.dur)}
         <path d="M60 64 C58 32 80 14 100 14 C120 14 142 32 140 64 C140 88 128 104 100 106 C72 104 60 88 60 64 Z" fill="url(#cabeza)"/>
-        <path d="M80 22 q20 -14 40 0 q-20 -4 -40 0 z" fill="${PELO_LUZ}" opacity="0.8"/>
+        <circle cx="90" cy="18" r="9" fill="${PELO_LUZ}"/><circle cx="101" cy="13" r="10" fill="${PELO_LUZ}"/>
+        <circle cx="112" cy="18" r="9" fill="${PELO_LUZ}"/>
+        <path d="M95 10 q6 -8 12 -2" stroke="${PELO_SOMBRA}" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path d="M84 18 q6 -8 14 -4 M100 14 q8 -8 16 0" stroke="${PELO_SOMBRA}" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.6"/>
         <path d="M61 46 q39 -20 78 0 l-1 9 q-38 -17 -76 0 z" fill="#FF2E63"/>
         <path d="M66 44 q34 -14 68 0" stroke="#FF8AA6" stroke-width="1.5" fill="none"/>
         <path d="M76 60 q8 -5 15 -1 M109 59 q7 -4 15 1" stroke="${PELO_SOMBRA}" stroke-width="3" fill="none" stroke-linecap="round"/>
         ${ojo(84, m.ojos)}${ojo(116, m.ojos)}
-        <ellipse cx="76" cy="86" rx="6" ry="4" fill="#FF6B8A" opacity="0.35"/>
-        <ellipse cx="124" cy="86" rx="6" ry="4" fill="#FF6B8A" opacity="0.35"/>
+        <ellipse cx="74" cy="88" rx="7" ry="4.5" fill="#FF6B8A" opacity="0.55"/>
+        <ellipse cx="126" cy="88" rx="7" ry="4.5" fill="#FF6B8A" opacity="0.55"/>
         <path d="M78 84 q0 -8 10 -8 h24 q10 0 10 8 v6 q0 16 -22 16 q-22 0 -22 -16 z" fill="${HOCICO}"/>
         <path d="M100 80 v10" stroke="${PELO_SOMBRA}" stroke-width="1.5" opacity="0.4"/>
         <path d="M91 80 q9 -6 18 0 q-1 8 -9 9 q-8 -1 -9 -9 z" fill="${OSCURO}"/>
@@ -327,7 +332,8 @@ export const svgMascota = (pose: Pose): string => {
         }
         ${sudor}
       </g>
-      ${arriba ? brazos : ''}
+      ${arriba ? `<g transform="translate(100 118) scale(0.8) translate(-100 -118)">${brazos}</g>` : ''}
+     </g>
     </g>
   </g>
 </svg>`
@@ -355,7 +361,7 @@ export const Mascota: React.FC<Props> = ({ pose = 'hola', tam = 120, dice }) => 
     <Image
       source={{ uri }}
       accessibilityLabel={FRASE[pose]}
-      style={{ width: tam, height: (tam * 320) / 244 }}
+      style={{ width: tam, height: (tam * 356) / 244 }}
       resizeMode="contain"
     />
   )

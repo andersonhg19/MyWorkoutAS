@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native'
 
 import { hayBluetooth } from '@cinta'
 import { Boton } from '@componentes/Boton'
+import { Chips } from '@componentes/Chips'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Aviso, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
@@ -196,8 +197,8 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
   if (perfil) opciones.unshift(['mios', t('planes.mios', 'Para ti')])
   return (
     <>
-      <Opciones valor={filtro} opciones={opciones} alElegir={setFiltro} />
-      <Opciones
+      <Chips valor={filtro} opciones={opciones} alElegir={setFiltro} />
+      <Chips
         rotulo={t('planes.tiempo', 'Sesiones de hasta')}
         valor={tiempo}
         opciones={[

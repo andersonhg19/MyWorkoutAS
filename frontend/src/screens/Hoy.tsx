@@ -5,12 +5,17 @@ import { View, useWindowDimensions } from 'react-native'
 import { duracionRutina, sugerida } from '@rutinas'
 
 import { Cinta, hayBluetooth } from '@cinta'
+import { Anillo } from '@componentes/Anillo'
+import { Arte } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
-import { Cordillera } from '@componentes/Cordillera'
+import { Degradado } from '@componentes/Degradado'
 import { FilaEntreno } from '@componentes/FilaEntreno'
+import { Llama } from '@componentes/Llama'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { SemanaPuntos } from '@componentes/SemanaPuntos'
 import { Stop } from '@componentes/Stop'
+import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
@@ -20,7 +25,7 @@ import { aFecha, aHora } from '@logica/formato'
 import { Meta, OPCIONES_META, TipoMeta, textoMeta } from '@logica/meta'
 import { propuestaDe } from '@logica/propuesta'
 import type { MiSemana } from '@servicios/casa'
-import { useColores } from '@tema'
+import { RADIO, useColores } from '@tema'
 
 import type { Comun } from './comun'
 
@@ -38,34 +43,75 @@ const fraseDeRacha = (s: MiSemana, t: T): string => {
 const LaSemana: React.FC = () => {
   const c = useColores()
   const t = useT()
+  const { activa } = useCuenta()
   const { dato: s, deAntes } = useDatos('semana', (api) => api.miSemana())
   if (!s) return null
   const hoy = (new Date(`${s.hoy}T12:00:00`).getDay() + 6) % 7
+  const racha = s.racha.semanas
+  const blanco = '#FFFFFF'
   return (
-    <Panel>
-      <Texto tam={26} peso="fuerte" role="heading">
-        {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
-      </Texto>
-      <Cordillera minutos={s.minutosPorDia} hoy={hoy} />
-      <Texto>{fraseDeRacha(s, t)}</Texto>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <Texto peso="fuerte">
-          {s.racha.semanas === 1
-            ? t('hoy.racha1', 'Racha: 1 semana')
-            : t('hoy.racha', 'Racha: {n} semanas', { n: s.racha.semanas })}
-        </Texto>
-        <Texto color={c.tinta2}>
-          {s.racha.comodines === 1
-            ? t('hoy.comodin1', '1 comodín')
-            : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
-        </Texto>
+    <View style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 20, gap: 16 }}>
+      <Degradado colores={['#FF6A00', '#E8175D']} />
+      <Arte tipo="caminar" sombra={false} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Texto tam={15} color="rgba(255,255,255,0.85)">
+            {t('hoy.hola', 'Hola, {nombre}', { nombre: activa?.nombre ?? '' })}
+          </Texto>
+          <Texto tam={30} peso="cifra" color={blanco} role="heading" style={{ textTransform: 'uppercase' }}>
+            {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
+          </Texto>
+        </View>
+        <View style={{ alignItems: 'center' }}>
+          <Llama viva={racha > 0} tam={46} />
+          <Texto tam={13} peso="fuerte" color={blanco}>
+            {racha === 1 ? t('hoy.racha1', 'Racha: 1 semana') : t('hoy.racha', 'Racha: {n} semanas', { n: racha })}
+          </Texto>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+        <Anillo
+          parte={s.semana.dias / Math.max(1, s.semana.meta)}
+          tam={84}
+          colores={['#FFFFFF', '#FFC94D']}
+          descripcion={t('hoy.anillo_dias', 'Días: {d} de {m}', { d: s.semana.dias, m: s.semana.meta })}
+        >
+          <Texto tam={24} peso="cifra" color={blanco}>{`${s.semana.dias}/${s.semana.meta}`}</Texto>
+          <Texto tam={11} color={blanco}>
+            {t('hoy.dias_corto', 'días')}
+          </Texto>
+        </Anillo>
+        <Anillo
+          parte={s.semana.minutos / Math.max(1, s.semana.metaMinutos)}
+          tam={84}
+          colores={['#FFFFFF', '#2EE6A6']}
+          descripcion={t('hoy.anillo_min', 'Minutos: {d} de {m}', { d: s.semana.minutos, m: s.semana.metaMinutos })}
+        >
+          <Texto tam={24} peso="cifra" color={blanco}>
+            {String(s.semana.minutos)}
+          </Texto>
+          <Texto tam={11} color={blanco}>{`/ ${s.semana.metaMinutos} min`}</Texto>
+        </Anillo>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Texto tam={15} peso="fuerte" color={blanco}>
+            {fraseDeRacha(s, t)}
+          </Texto>
+          <Texto tam={13} color="rgba(255,255,255,0.85)">
+            {s.racha.comodines === 1
+              ? t('hoy.comodin1', '1 comodín')
+              : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
+          </Texto>
+        </View>
+      </View>
+      <View style={{ backgroundColor: 'rgba(10,10,18,0.28)', borderRadius: 18, padding: 12 }}>
+        <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} />
       </View>
       {deAntes && (
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam={13} color={c.tinta}>
           {t('comun.actualizado', 'Actualizado a las {hora}', { hora: aHora(deAntes) })}
         </Texto>
       )}
-    </Panel>
+    </View>
   )
 }
 
@@ -139,9 +185,13 @@ const SinCinta: React.FC<Comun> = ({ ir }) => {
       <Texto tam={15} color={c.tinta2}>
         {t('hoy.sin_cinta_nota', 'La fuerza 2 o 3 veces por semana ayuda a bajar grasa sin perder músculo.')}
       </Texto>
-      <Fila
-        texto={r.nombre}
-        detalle={`${Math.round(duracionRutina(r) / 60)} min`}
+      <Tarjeta
+        tipo={r.categoria}
+        pose="pesa"
+        marca={t('hoy.para_hoy', 'Para hoy')}
+        titulo={r.nombre}
+        datos={[`${Math.round(duracionRutina(r) / 60)} min`, '●'.repeat(r.nivel)]}
+        etiqueta={r.nombre}
         alTocar={() => ir(`rutina/${r.id}`)}
       />
       <Boton texto={t('hoy.mas_rutinas', 'Ver todas las rutinas')} clase="plano" alTocar={() => ir('rutina')} />

@@ -7,7 +7,8 @@ import { Categoria, RUTINAS, Rutina, duracionRutina, kcalRutina, pasoEn } from '
 import { Boton } from '@componentes/Boton'
 import { Degradado } from '@componentes/Degradado'
 import { Mascota } from '@componentes/Mascota'
-import { Barra, Fila, Pagina, Panel } from '@componentes/Panel'
+import { Barra, Pagina, Panel } from '@componentes/Panel'
+import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
@@ -39,14 +40,25 @@ export const ListaRutinas: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
           'Sin saltos y con lo que hay en casa: una silla, la pared y una toalla. Cuentan para tu racha.',
         )}
       </Texto>
-      {RUTINAS.map((r) => (
-        <Fila
-          key={r.id}
-          texto={`${r.nombre} · ${NOMBRE_CATEGORIA[r.categoria]} ${'●'.repeat(r.nivel)}`}
-          detalle={`${Math.round(duracionRutina(r) / 60)} min`}
-          alTocar={() => ir(`rutina/${r.id}`)}
-        />
-      ))}
+      <Carrusel>
+        {RUTINAS.map((r) => (
+          <Tarjeta
+            key={r.id}
+            tipo={r.categoria}
+            ancho={236}
+            alto={188}
+            marca={NOMBRE_CATEGORIA[r.categoria]}
+            titulo={r.nombre}
+            datos={[
+              `${Math.round(duracionRutina(r) / 60)} min`,
+              `${Math.round(kcalRutina(r, 80))} kcal`,
+              '●'.repeat(r.nivel),
+            ]}
+            etiqueta={`${r.nombre} · ${NOMBRE_CATEGORIA[r.categoria]}, ${Math.round(duracionRutina(r) / 60)} min`}
+            alTocar={() => ir(`rutina/${r.id}`)}
+          />
+        ))}
+      </Carrusel>
     </Panel>
   )
 }
