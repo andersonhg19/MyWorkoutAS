@@ -101,3 +101,9 @@ describe('rutina', () => {
     expect(vacia.met).toBe(4)
   })
 })
+
+it('nunca menos de 2 series por ejercicio, en ningún nivel ni tiempo', () => {
+  for (const nivel of [1, 2, 3, 4, 5] as const)
+    for (const minutos of [15, 20, 30, 45, 60])
+      for (const b of armarRutina(p({ nivel, minutos }), 'x').bloques) expect(b.series).toBeGreaterThanOrEqual(2)
+})

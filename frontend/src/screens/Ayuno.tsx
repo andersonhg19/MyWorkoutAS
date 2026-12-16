@@ -215,7 +215,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
             alTocar={() => hacer(api.terminarAyuno())}
           />
           <Texto tam={14} color={c.tinta2} style={{ textAlign: 'center' }}>
-            {t('ayuno.empezo', 'Empezó a las {hora}. ¿Fue a otra hora?', { hora: hora(Date.parse(activo.inicio)) })}
+            {t('ayuno.empezo', 'Empezó: {hora} · ¿Fue a otra hora?', { hora: hora(Date.parse(activo.inicio)) })}
           </Texto>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Boton texto={t('ayuno.antes15', '15 min antes')} alTocar={() => correr(-15)} style={{ flex: 1 }} />

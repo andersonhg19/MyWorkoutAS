@@ -804,6 +804,8 @@ export const PRESCRIPCION: Record<Preferencias['nivel'], Prescripcion> = {
 
 /** Segundos que toma una repetición controlada (2 bajando, 1 subiendo, una pausa). */
 const SEG_POR_REP = 3.5
+/** ACSM: al menos 2 series por ejercicio. */
+const MIN_SERIES = 2
 /** Lo que se tarda en cambiar de ejercicio. */
 const CAMBIO = 20
 
@@ -878,8 +880,8 @@ export const armarRutina = (p: Preferencias, dia: string, ultima: string[] = [])
     const puntaje = (e: EjercicioFuerza) =>
       Math.abs(e.nivel - p.nivel) * 2 + (ultima.includes(e.id) ? 3 : 0) + (e.nivel > p.nivel ? 1 : 0) + azar()
     const elegido = [...opciones].sort((a, b) => puntaje(a) - puntaje(b))[0]
-    /* El ejercicio de un nivel más arriba va con una serie menos. */
-    const series = Math.max(1, dosis.series - (elegido.nivel > p.nivel ? 1 : 0))
+    /* Un nivel más arriba: una serie menos, pero nunca menos de 2 (ACSM). */
+    const series = Math.max(MIN_SERIES, dosis.series - (elegido.nivel > p.nivel ? 1 : 0))
     const b: Bloque = {
       ejercicio: elegido,
       series,
@@ -889,7 +891,7 @@ export const armarRutina = (p: Preferencias, dia: string, ultima: string[] = [])
       rir: dosis.rir,
     }
     let dura = duracionBloque(b)
-    while (dura > cupo && b.series > 1) {
+    while (dura > cupo && b.series > MIN_SERIES) {
       b.series -= 1
       dura = duracionBloque(b)
     }
