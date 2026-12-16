@@ -23,21 +23,11 @@ export const Anillo: React.FC<Props> = ({ parte, tam = 96, grosor = 10, colores,
   const c = useColores()
   const id = useId().replace(/:/g, '')
   const meta = Math.max(0, Math.min(1, parte))
+  /* Empieza vacío y se llena con una transición del navegador: sin cuadros a mano ni renders extra. */
   const [visto, setVisto] = useState(quieto() ? meta : 0)
   useEffect(() => {
-    if (quieto() || typeof requestAnimationFrame === 'undefined') return setVisto(meta)
-    let desde: number | null = null
-    let cuadro = 0
-    const inicio = visto
-    const paso = (t: number) => {
-      desde ??= t
-      const k = Math.min(1, (t - desde) / 700)
-      setVisto(inicio + (meta - inicio) * (1 - (1 - k) ** 3))
-      if (k < 1) cuadro = requestAnimationFrame(paso)
-    }
-    cuadro = requestAnimationFrame(paso)
-    return () => cancelAnimationFrame(cuadro)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const t = setTimeout(() => setVisto(meta), 30)
+    return () => clearTimeout(t)
   }, [meta])
   const r = (tam - grosor) / 2
   const largo = 2 * Math.PI * r
@@ -63,6 +53,8 @@ export const Anillo: React.FC<Props> = ({ parte, tam = 96, grosor = 10, colores,
           strokeDasharray={`${largo} ${largo}`}
           strokeDashoffset={largo * (1 - visto)}
           transform={`rotate(-90 ${tam / 2} ${tam / 2})`}
+          // @ts-expect-error: en la web el estilo llega al <circle> y anima el cambio.
+          style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(.2,.8,.2,1)' }}
         />
       </Svg>
       <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>{children}</View>

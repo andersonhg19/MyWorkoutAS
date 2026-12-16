@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { View, useWindowDimensions } from 'react-native'
 
 import { Cinta, redondearA } from '@cinta'
-import { Anillo } from '@componentes/Anillo'
+import { Anillos, COLORES_ANILLOS, UnAnillo } from '@componentes/Anillos'
 import { Boton } from '@componentes/Boton'
 import { Control } from '@componentes/Control'
 import { Dato } from '@componentes/Dato'
@@ -136,8 +136,36 @@ export const Consola: React.FC<Props> = (p) => {
   const esfuerzo = e.pulso
     ? { rotulo: 'Pulso', valor: String(e.pulso) }
     : { rotulo: 'Ritmo por km', valor: aRitmo(l.velocidad) }
-  /** El anillo: la meta si hay; si no, el plan; si no, el minuto en curso. */
-  const progreso = p.meta ? parte : total ? e.segundos / total : (e.segundos % 60) / 60
+  /* Tres anillos como el reloj: calorías, minutos y distancia (o pasos). La meta elegida manda en el suyo. */
+  const metaDe = (tipo: Meta['tipo'], porDefecto: number) => (p.meta?.tipo === tipo ? p.meta.valor : porDefecto)
+  const minutosMeta = total ? Math.round(total / 60) : metaDe('min', 30)
+  const anillos: UnAnillo[] = [
+    {
+      nombre: 'Calorías',
+      texto: `${Math.round(e.kcal)} / ${metaDe('kcal', 300)} kcal`,
+      parte: e.kcal / metaDe('kcal', 300),
+      colores: COLORES_ANILLOS[0],
+    },
+    {
+      nombre: 'Minutos',
+      texto: `${Math.floor(e.segundos / 60)} / ${minutosMeta} min`,
+      parte: e.segundos / 60 / minutosMeta,
+      colores: COLORES_ANILLOS[1],
+    },
+    p.meta?.tipo === 'pasos' && pasos !== null
+      ? {
+          nombre: 'Pasos',
+          texto: `${pasos.toLocaleString('es-CO')} / ${p.meta.valor.toLocaleString('es-CO')}`,
+          parte: pasos / p.meta.valor,
+          colores: COLORES_ANILLOS[2],
+        }
+      : {
+          nombre: 'Distancia',
+          texto: `${aKm(e.distanciaM)} / ${metaDe('km', 3)} km`,
+          parte: e.distanciaM / 1000 / metaDe('km', 3),
+          colores: COLORES_ANILLOS[2],
+        },
+  ]
   const cambio = aReloj(Math.ceil(e.restanTramo ?? 0))
   const tiempo = <Dato rotulo="Tiempo" valor={aReloj(e.segundos)} tam={grande} tamRotulo={rotulo} />
   const distancia = (
@@ -195,17 +223,9 @@ export const Consola: React.FC<Props> = (p) => {
         </>
       ) : (
         <>
-          <View style={{ alignItems: 'center' }}>
-            <Anillo
-              parte={progreso}
-              tam={Math.min(width - 48, baja ? 220 : 280)}
-              grosor={16}
-              descripcion={`Avance ${Math.floor(progreso * 100)} %`}
-            >
-              <Dato rotulo="Tiempo" valor={aReloj(e.segundos)} tam={baja ? 56 : 72} tamRotulo={rotulo} centro />
-              <Texto tam={15} color={c.tinta2}>{`${Math.round(e.kcal)} kcal`}</Texto>
-            </Anillo>
-          </View>
+          <Anillos anillos={anillos} tam={Math.min(width - 64, baja ? 200 : 250)}>
+            <Dato rotulo="Tiempo" valor={aReloj(e.segundos)} tam={baja ? 44 : 56} tamRotulo={14} centro />
+          </Anillos>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Dato rotulo="Distancia" valor={aKm(e.distanciaM)} unidad="km" tam={36} tamRotulo={14} ficha />
             {p.meta?.tipo === 'pasos' && pasos !== null ? (

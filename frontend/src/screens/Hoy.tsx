@@ -8,11 +8,12 @@ import { Cinta, hayBluetooth } from '@cinta'
 import { Anillo } from '@componentes/Anillo'
 import { Arte } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
+import { Chips } from '@componentes/Chips'
 import { Degradado } from '@componentes/Degradado'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Llama } from '@componentes/Llama'
 import { Mascota } from '@componentes/Mascota'
-import { Aviso, Barra, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Aviso, Barra, Fila, Pagina, Panel } from '@componentes/Panel'
 import { SemanaPuntos } from '@componentes/SemanaPuntos'
 import { Stop } from '@componentes/Stop'
 import { Tarjeta } from '@componentes/Tarjeta'
@@ -130,14 +131,22 @@ const Juntos: React.FC = () => {
 }
 
 /** Entreno libre, solo o con una meta de tiempo, distancia, calorías o pasos. */
+/** Cuánto sube o baja cada toque de − y +. */
+const PASO_META: Record<TipoMeta, number> = { min: 5, km: 0.5, kcal: 50, pasos: 500 }
+const TOPE_META: Record<TipoMeta, [number, number]> = {
+  min: [5, 180],
+  km: [0.5, 30],
+  kcal: [50, 2000],
+  pasos: [500, 40000],
+}
+
+/** Entreno libre: la persona elige la meta (tiempo, distancia, calorías o pasos) o va sin meta. */
 const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void }> = ({ alEmpezar }) => {
   const t = useT()
+  const c = useColores()
   const [abierto, setAbierto] = useState(false)
-  const [tipo, setTipo] = useState<TipoMeta | 'nada'>('min')
-  const [valor, setValor] = useState(30)
-  if (!abierto) {
-    return <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => setAbierto(true)} />
-  }
+  const [tipo, setTipo] = useState<TipoMeta | 'nada'>('pasos')
+  const [valor, setValor] = useState(OPCIONES_META.pasos[2])
   const nombres: Record<TipoMeta | 'nada', string> = {
     nada: t('meta.nada', 'Sin meta'),
     min: t('meta.min', 'Tiempo'),
@@ -145,32 +154,63 @@ const Libre: React.FC<{ alEmpezar: (meta?: Meta) => void }> = ({ alEmpezar }) =>
     kcal: t('meta.kcal', 'Calorías'),
     pasos: t('meta.pasos', 'Pasos'),
   }
+  if (!abierto) {
+    return (
+      <Tarjeta
+        tipo="meta"
+        pose="corre"
+        marca={t('libre.marca', 'Tú mandas')}
+        titulo={t('cinta.libre', 'Entreno libre')}
+        sub={t('libre.sub', 'Elige tu meta: pasos, calorías, distancia o tiempo.')}
+        datos={[nombres.pasos, nombres.kcal, nombres.km, nombres.min]}
+        etiqueta={t('cinta.libre', 'Entreno libre')}
+        alTocar={() => setAbierto(true)}
+      />
+    )
+  }
   const elegirTipo = (x: TipoMeta | 'nada') => {
     setTipo(x)
     if (x !== 'nada') setValor(OPCIONES_META[x][2])
   }
+  const mover = (signo: 1 | -1) => {
+    if (tipo === 'nada') return
+    const [min, max] = TOPE_META[tipo]
+    setValor((v) => Math.min(max, Math.max(min, Math.round((v + signo * PASO_META[tipo]) * 10) / 10)))
+  }
   return (
-    <View style={{ gap: 12 }}>
-      <Opciones
+    <Panel titulo={t('cinta.libre', 'Entreno libre')} destacado>
+      <Chips
         rotulo={t('meta.cual', '¿Con qué meta?')}
         valor={tipo}
-        opciones={(['min', 'km', 'kcal', 'pasos', 'nada'] as const).map((x) => [x, nombres[x]] as const)}
+        opciones={(['pasos', 'kcal', 'km', 'min', 'nada'] as const).map((x) => [x, nombres[x]] as const)}
         alElegir={elegirTipo}
       />
       {tipo !== 'nada' && (
-        <Opciones
-          valor={valor}
-          opciones={OPCIONES_META[tipo].map((v) => [v, textoMeta({ tipo, valor: v })] as const)}
-          alElegir={setValor}
-        />
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+            <Boton texto="−" etiqueta={t('meta.menos', 'Menos')} alto={56} tam={28} alTocar={() => mover(-1)} />
+            <Texto tam={40} peso="cifra" style={{ minWidth: 170, textAlign: 'center' }} role="status">
+              {textoMeta({ tipo, valor })}
+            </Texto>
+            <Boton texto="+" etiqueta={t('meta.mas', 'Más')} alto={56} tam={28} alTocar={() => mover(1)} />
+          </View>
+          <Chips
+            valor={valor}
+            opciones={OPCIONES_META[tipo].map((v) => [v, textoMeta({ tipo, valor: v })] as const)}
+            alElegir={setValor}
+          />
+        </>
       )}
+      <Texto tam={14} color={c.tinta2}>
+        {t('libre.nota', 'Tú manejas la velocidad y la inclinación. Te aviso al cumplir la meta.')}
+      </Texto>
       <Boton
         texto={t('meta.empezar', 'Empezar entreno libre')}
         clase="principal"
         alto={60}
         alTocar={() => alEmpezar(tipo === 'nada' ? undefined : { tipo, valor })}
       />
-    </View>
+    </Panel>
   )
 }
 
@@ -244,7 +284,6 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
         {!e.cinta.controlable && (
           <Aviso texto={t('cinta.lectura', 'Esta cinta solo deja leer. Maneja la velocidad desde la máquina.')} />
         )}
-        <Libre alEmpezar={(meta) => void e.empezar(null, { meta })} />
         <DesdeElReloj conCinta />
         <Boton texto={t('cinta.desconectar', 'Desconectar')} clase="plano" alTocar={e.desconectar} />
       </Panel>
@@ -390,6 +429,7 @@ export const Hoy: React.FC<Comun> = (p) => {
     <>
       {activa && perfil && <LaSemana />}
       {activa && perfil && <Juntos />}
+      <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} />
       <LaCinta {...p} />
     </>
   )
@@ -450,6 +490,7 @@ export const Hoy: React.FC<Comun> = (p) => {
           {activa && perfil && <LaSemana />}
           {plan}
           {activa && perfil && <Juntos />}
+          <Libre alEmpezar={(meta) => void p.entrenando.empezar(null, { meta })} />
           <LaCinta {...p} />
         </>
       )}
