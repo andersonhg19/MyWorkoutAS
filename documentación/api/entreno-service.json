@@ -53,6 +53,36 @@
         "required" : [ "codigo" ],
         "type" : "object"
       },
+      "DiaDeCicloDTO" : {
+        "properties" : {
+          "energia" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "fecha" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "regla" : {
+            "format" : "int32",
+            "maximum" : 3,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "sintomas" : {
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 12,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "fecha", "regla", "sintomas" ],
+        "type" : "object"
+      },
       "EmpezarAyunoDTO" : {
         "properties" : {
           "inicio" : {
@@ -596,7 +626,7 @@
     },
     "/v1/ayuno/delete/{id}" : {
       "post" : {
-        "operationId" : "borrar_2",
+        "operationId" : "borrar_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -840,6 +870,82 @@
         },
         "summary" : "Entra a una casa con su codigo",
         "tags" : [ "Casa" ]
+      }
+    },
+    "/v1/ciclo/dia/all" : {
+      "post" : {
+        "operationId" : "todos",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mis dias del ciclo de los ultimos 400 dias, del mas viejo al mas nuevo",
+        "tags" : [ "Ciclo" ]
+      }
+    },
+    "/v1/ciclo/dia/delete/{fecha}" : {
+      "post" : {
+        "operationId" : "borrar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fecha",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Borra el registro de un dia",
+        "tags" : [ "Ciclo" ]
+      }
+    },
+    "/v1/ciclo/dia/save" : {
+      "post" : {
+        "operationId" : "guardar_5",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DiaDeCicloDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Guarda la regla, los sintomas y la energia de un dia; el mismo dia se reemplaza",
+        "tags" : [ "Ciclo" ]
       }
     },
     "/v1/cuerpo/foto/all" : {

@@ -41,6 +41,7 @@ import { useColores } from '@tema'
 import { elegirFoto } from '@utils/dispositivo'
 
 import { PantallaAyuno, TarjetaAyuno } from './Ayuno'
+import { PantallaCiclo, TarjetaCiclo, usaCiclo } from './Ciclo'
 import type { Comun } from './comun'
 
 const nombreMedida = (t: T): Record<ClaveMedida, string> => ({
@@ -496,6 +497,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
         )}
       </Panel>
       {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} alto={132} />}
+      {api && usaCiclo(perfil.sexo) && <TarjetaCiclo ir={ir} />}
       <Chips valor={seccion} opciones={secciones} alElegir={setSeccion} />
       <Panel>
         {seccion === 'medidas' && (
@@ -556,4 +558,4 @@ const Dato: React.FC<{ rotulo: string; valor: string; color?: string }> = ({ rot
 }
 
 export const Cuerpo: React.FC<Comun & { sub?: string }> = ({ sub, ...p }) =>
-  sub === 'ayuno' ? <PantallaAyuno {...p} /> : <CuerpoInicio {...p} />
+  sub === 'ayuno' ? <PantallaAyuno {...p} /> : sub === 'ciclo' ? <PantallaCiclo {...p} /> : <CuerpoInicio {...p} />

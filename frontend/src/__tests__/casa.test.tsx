@@ -4,6 +4,8 @@ import React from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 
+import { aFecha } from '@logica/formato'
+
 import App from '../../App'
 import { CRIBADO } from '../planes'
 import { olvidarSeccion } from '../screens/Planes'
@@ -109,6 +111,7 @@ beforeEach(() => {
     ),
     '/pausa/terminar': () => ((servidor['/semana/mia'] = SEMANA), true),
     '/sesion/save': (c: Record<string, unknown>) => c,
+    '/ciclo/dia/all': [],
     '/sesion/all': (c: Record<string, unknown>) => ({
       content: [{ id: `s${String(c.page)}`, dia: '2026-03-02', nombre: 'Cuesta', segundos: 1800, distanciaM: 2400 }],
       page: c.page,
@@ -756,6 +759,53 @@ it('rutina en casa: cuenta, habla, salta, termina y queda como entreno a mano', 
   expect(Number(guardado.kcal)).toBeGreaterThan(25)
   await tocar('Listo')
   expect(screen.getByText('Sin cinta: en casa')).toBeTruthy()
+})
+
+it('mi ciclo: solo con sexo F o X; anotar, ver lo suave en Hoy y borrar con confirmación', async () => {
+  let dias: Record<string, unknown>[] = []
+  servidor['/ciclo/dia/all'] = () => dias
+  servidor['/ciclo/dia/save'] = (c: Record<string, unknown>) => (
+    (dias = [...dias.filter((x) => x.fecha !== c.fecha), c]),
+    c
+  )
+  const hoy = aFecha()
+  servidor[`/ciclo/dia/delete/${hoy}`] = () => ((dias = []), true)
+  await entrar()
+  await tocar('Cuéntanos de ti')
+  escribir('Año de nacimiento', '2000')
+  escribir('Peso (kg)', '70')
+  escribir('Altura (cm)', '160')
+  await tocar('Femenino')
+  await tocar('Guardar')
+  await pestana('Cuerpo')
+  await tocar('Mi ciclo')
+  await tocar('Media')
+  await tocar('Cólicos')
+  await tocar('Baja')
+  await tocar('Guardar hoy')
+  expect(de('/ciclo/dia/save')[0].cuerpo).toMatchObject({ regla: 2, sintomas: ['colicos'], energia: 2 })
+  expect(screen.getByText(/Día 1 de tu ciclo/)).toBeTruthy()
+  await pestana('Hoy')
+  expect(screen.getByText(/Hoy anotaste cólicos/)).toBeTruthy()
+  await tocar('Hoy descanso')
+  expect(screen.queryByText(/Hoy anotaste cólicos/)).toBeNull()
+  await pestana('Cuerpo')
+  await tocar('Mi ciclo')
+  await tocar(/Media · Cólicos/)
+  await tocar(/^Borrar el/)
+  expect(de(`/ciclo/dia/delete/${hoy}`)).toHaveLength(1)
+})
+
+it('mi ciclo no aparece para quien marcó masculino', async () => {
+  await entrar()
+  await tocar('Cuéntanos de ti')
+  escribir('Año de nacimiento', '1996')
+  escribir('Peso (kg)', '90')
+  escribir('Altura (cm)', '176')
+  await tocar('Masculino')
+  await tocar('Guardar')
+  await pestana('Cuerpo')
+  expect(screen.queryByText('Mi ciclo')).toBeNull()
 })
 
 it('mis metas: sin metas no hay anillos; al ponerlas, Hoy muestra lo hecho contra cada una', async () => {

@@ -117,6 +117,23 @@ export interface Ayuno {
   inicio: string
   fin: string | null
 }
+export interface DiaDeCiclo {
+  fecha: string
+  /** 0 sin regla, 1 leve, 2 media, 3 abundante. */
+  regla: 0 | 1 | 2 | 3
+  sintomas: Sintoma[]
+  energia: 1 | 2 | 3 | 4 | 5 | null
+}
+export type Sintoma =
+  | 'colicos'
+  | 'cansancio'
+  | 'dolor_cabeza'
+  | 'hinchazon'
+  | 'dolor_espalda'
+  | 'sensibilidad'
+  | 'animo_bajo'
+  | 'nauseas'
+  | 'sueno_malo'
 export interface MisAyunos {
   activo: Ayuno | null
   historial: Ayuno[]
@@ -211,6 +228,9 @@ export const crearCasa = (pedir: Pedir) => {
     reloj: () => e<Reloj>('/reloj/estado'),
     bitacoraCinta: (lineas: string[]) => e<number>('/diagnostico/cinta', { lineas }),
     ayunos: () => e<MisAyunos>('/ayuno/mio'),
+    diasDeCiclo: () => e<DiaDeCiclo[]>('/ciclo/dia/all'),
+    guardarDiaDeCiclo: (d: DiaDeCiclo) => e<DiaDeCiclo>('/ciclo/dia/save', d),
+    borrarDiaDeCiclo: (fecha: string) => e<boolean>(`/ciclo/dia/delete/${fecha}`),
     empezarAyuno: (protocolo: Protocolo, metaHoras: number, inicio?: string) =>
       e<Ayuno>('/ayuno/empezar', { protocolo, metaHoras, inicio: inicio ?? null }),
     terminarAyuno: (hora?: string) => e<Ayuno | null>('/ayuno/terminar', { hora: hora ?? null }),

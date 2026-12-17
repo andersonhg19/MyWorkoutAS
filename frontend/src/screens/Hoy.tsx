@@ -35,6 +35,7 @@ import { RADIO, useColores } from '@tema'
 
 import { planDe } from '../planes'
 import { AyunoRapido } from './Ayuno'
+import { CicloEnHoy } from './Ciclo'
 import type { Comun } from './comun'
 
 const ANCHA = 900
@@ -48,86 +49,83 @@ const fraseDeRacha = (s: MiSemana, t: T): string => {
   return t('racha.valles', 'Los valles también cuentan.')
 }
 
-const LaSemana: React.FC = () => {
+/** La semana y, debajo, los anillos del día: comparten la misma consulta. */
+const LaSemana: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
   const c = useColores()
   const t = useT()
-  const { activa } = useCuenta()
+  const { activa, perfil } = useCuenta()
   const { dato: s, deAntes } = useDatos('semana', (api) => api.miSemana())
   if (!s) return null
   const hoy = (new Date(`${s.hoy}T12:00:00`).getDay() + 6) % 7
   const racha = s.racha.semanas
   const blanco = c.tinta
   return (
-    <View
-      style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 16, gap: 12, backgroundColor: c.superficie }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Texto tam={15} color={c.tinta2}>
-            {t('hoy.hola', 'Hola, {nombre}', { nombre: activa?.nombre ?? '' })}
-          </Texto>
-          <Texto tam={24} peso="cifra" color={blanco} role="heading" style={{ textTransform: 'uppercase' }}>
-            {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
-          </Texto>
+    <>
+      <View
+        style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 16, gap: 12, backgroundColor: c.superficie }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Texto tam={15} color={c.tinta2}>
+              {t('hoy.hola', 'Hola, {nombre}', { nombre: activa?.nombre ?? '' })}
+            </Texto>
+            <Texto tam={24} peso="cifra" color={blanco} role="heading" style={{ textTransform: 'uppercase' }}>
+              {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
+            </Texto>
+          </View>
+          <View style={{ alignItems: 'center' }}>
+            <Llama viva={racha > 0} tam={38} />
+            <Texto tam={13} peso="fuerte" color={blanco}>
+              {racha === 1 ? t('hoy.racha1', 'Racha: 1 semana') : t('hoy.racha', 'Racha: {n} semanas', { n: racha })}
+            </Texto>
+          </View>
         </View>
-        <View style={{ alignItems: 'center' }}>
-          <Llama viva={racha > 0} tam={38} />
-          <Texto tam={13} peso="fuerte" color={blanco}>
-            {racha === 1 ? t('hoy.racha1', 'Racha: 1 semana') : t('hoy.racha', 'Racha: {n} semanas', { n: racha })}
-          </Texto>
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+          <Anillo
+            parte={s.semana.dias / Math.max(1, s.semana.meta)}
+            tam={72}
+            colores={COLORES_ANILLOS[0]}
+            descripcion={t('hoy.anillo_dias', 'Días: {d} de {m}', { d: s.semana.dias, m: s.semana.meta })}
+          >
+            <Texto tam={20} peso="cifra" color={blanco}>{`${s.semana.dias}/${s.semana.meta}`}</Texto>
+            <Texto tam={11} color={blanco}>
+              {t('hoy.dias_corto', 'días')}
+            </Texto>
+          </Anillo>
+          <Anillo
+            parte={s.semana.minutos / Math.max(1, s.semana.metaMinutos)}
+            tam={72}
+            colores={COLORES_ANILLOS[1]}
+            descripcion={t('hoy.anillo_min', 'Minutos: {d} de {m}', { d: s.semana.minutos, m: s.semana.metaMinutos })}
+          >
+            <Texto tam={20} peso="cifra" color={blanco}>
+              {String(s.semana.minutos)}
+            </Texto>
+            <Texto tam={11} color={blanco}>{`/ ${s.semana.metaMinutos} min`}</Texto>
+          </Anillo>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Texto tam={15} peso="fuerte" color={blanco}>
+              {fraseDeRacha(s, t)}
+            </Texto>
+            <Texto tam={13} color={c.tinta2}>
+              {s.racha.comodines === 1
+                ? t('hoy.comodin1', '1 comodín')
+                : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
+            </Texto>
+          </View>
         </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-        <Anillo
-          parte={s.semana.dias / Math.max(1, s.semana.meta)}
-          tam={72}
-          colores={COLORES_ANILLOS[0]}
-          descripcion={t('hoy.anillo_dias', 'Días: {d} de {m}', { d: s.semana.dias, m: s.semana.meta })}
-        >
-          <Texto tam={20} peso="cifra" color={blanco}>{`${s.semana.dias}/${s.semana.meta}`}</Texto>
-          <Texto tam={11} color={blanco}>
-            {t('hoy.dias_corto', 'días')}
-          </Texto>
-        </Anillo>
-        <Anillo
-          parte={s.semana.minutos / Math.max(1, s.semana.metaMinutos)}
-          tam={72}
-          colores={COLORES_ANILLOS[1]}
-          descripcion={t('hoy.anillo_min', 'Minutos: {d} de {m}', { d: s.semana.minutos, m: s.semana.metaMinutos })}
-        >
-          <Texto tam={20} peso="cifra" color={blanco}>
-            {String(s.semana.minutos)}
-          </Texto>
-          <Texto tam={11} color={blanco}>{`/ ${s.semana.metaMinutos} min`}</Texto>
-        </Anillo>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Texto tam={15} peso="fuerte" color={blanco}>
-            {fraseDeRacha(s, t)}
-          </Texto>
-          <Texto tam={13} color={c.tinta2}>
-            {s.racha.comodines === 1
-              ? t('hoy.comodin1', '1 comodín')
-              : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
-          </Texto>
+        <View style={{ backgroundColor: c.hundido, borderRadius: 18, padding: 12 }}>
+          <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} />
         </View>
+        {deAntes && (
+          <Texto tam={13} color={c.tinta}>
+            {t('comun.actualizado', 'Actualizado a las {hora}', { hora: aHora(deAntes) })}
+          </Texto>
+        )}
       </View>
-      <View style={{ backgroundColor: c.hundido, borderRadius: 18, padding: 12 }}>
-        <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} />
-      </View>
-      {deAntes && (
-        <Texto tam={13} color={c.tinta}>
-          {t('comun.actualizado', 'Actualizado a las {hora}', { hora: aHora(deAntes) })}
-        </Texto>
-      )}
-    </View>
+      <AnillosDelDia metas={perfil?.entreno.metas} hoy={s.hoy} alPonerMetas={() => ir('perfil/metas')} />
+    </>
   )
-}
-
-const ElDia: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
-  const { perfil } = useCuenta()
-  const { dato: s } = useDatos('semana', (api) => api.miSemana())
-  if (!s || !perfil) return null
-  return <AnillosDelDia metas={perfil.entreno.metas} hoy={s.hoy} alPonerMetas={() => ir('perfil/metas')} />
 }
 
 const Juntos: React.FC = () => {
@@ -517,8 +515,8 @@ export const Hoy: React.FC<Comun> = (p) => {
             <LaCinta {...p} />
           </View>
           <View style={{ flex: 1, gap: 16 }}>
-            {activa && perfil && <LaSemana />}
-            {activa && perfil && <ElDia ir={p.ir} />}
+            {activa && perfil && <LaSemana ir={p.ir} />}
+            {activa && perfil && <CicloEnHoy ir={p.ir} />}
             {activa && <AyunoRapido ir={p.ir} />}
             {activa && perfil && <Juntos />}
             {otra}
@@ -526,8 +524,8 @@ export const Hoy: React.FC<Comun> = (p) => {
         </View>
       ) : (
         <>
-          {activa && perfil && <LaSemana />}
-          {activa && perfil && <ElDia ir={p.ir} />}
+          {activa && perfil && <LaSemana ir={p.ir} />}
+          {activa && perfil && <CicloEnHoy ir={p.ir} />}
           {activa && <AyunoRapido ir={p.ir} />}
           {nuevo}
           <Propuesta {...p} />
