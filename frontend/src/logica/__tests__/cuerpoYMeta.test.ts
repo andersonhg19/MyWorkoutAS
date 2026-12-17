@@ -17,7 +17,8 @@ import {
   uno,
 } from '@logica/cuerpo'
 import { textoDeError } from '@logica/errores'
-import { hechoDe, parteDe, pasosDe, textoMeta, zancadaM } from '@logica/meta'
+import { hechoDe, parteDe, pasosDe, textoMeta } from '@logica/meta'
+import { cadenciaDe, esActivo } from '@sesion/acsm'
 import { reducir } from '@utils/dispositivo'
 
 describe('cuerpo', () => {
@@ -77,17 +78,29 @@ describe('cuerpo', () => {
 })
 
 describe('meta y pasos', () => {
-  it('la zancada crece al trotar y los pasos salen de las muestras', () => {
-    expect(zancadaM(176, 5)).toBeCloseTo(0.73, 2)
-    expect(zancadaM(176, 9)).toBeCloseTo(1.14, 2)
+  it('la cadencia sigue la tabla medida en cinta y los pasos salen de las muestras', () => {
+    expect(cadenciaDe(4.8, 170.7)).toBeCloseTo(114, 0)
+    expect(cadenciaDe(3.2, 170.7)).toBeCloseTo(96, 0)
+    expect(cadenciaDe(10.4, 170)).toBeCloseTo(171.2, 0)
+    expect(cadenciaDe(0, 170)).toBe(0)
+    expect(cadenciaDe(9, 150)).toBeGreaterThan(cadenciaDe(9, 190))
+    expect(cadenciaDe(0.4, 170.7)).toBeCloseTo(22.5, 0)
+    expect(cadenciaDe(7.6, 170.7, false)).toBeGreaterThan(135)
     const muestras = [
       { s: 0, v: 4.5, i: 0, p: null },
       { s: 60, v: 0, i: 0, p: null },
       { s: 120, v: 4.5, i: 0, p: null },
     ]
-    /* 4,5 km/h = 1,25 m/s; 60 s = 75 m; dos minutos andando = 150 m / 0,73 m ≈ 205 pasos. */
-    expect(pasosDe(muestras, 176, 180)).toBe(205)
-    expect(pasosDe(muestras, 176)).toBe(103)
+    /* 4,5 km/h ≈ 111 pasos/min en la tabla; con 176 cm, ×√(170,7/176) ≈ 109 por minuto. */
+    expect(pasosDe(muestras, 176, 180)).toBe(219)
+    expect(pasosDe(muestras, 176)).toBe(109)
+  })
+  it('un minuto es activo desde 3 MET o 100 pasos por minuto', () => {
+    expect(esActivo(2, 0)).toBe(false)
+    expect(esActivo(4.3, 0)).toBe(true)
+    expect(esActivo(3, 5)).toBe(true)
+    expect(esActivo(3.7, 0, 165)).toBe(true)
+    expect(esActivo(3.7, 0)).toBe(false)
   })
   it('avance hacia cada tipo de meta', () => {
     const a = { segundos: 900, distanciaM: 1500, kcal: 120, pasos: 2500 }

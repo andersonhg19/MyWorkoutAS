@@ -11,6 +11,7 @@ import { Barra } from '@componentes/Panel'
 import { Silueta, escalonesDe } from '@componentes/Silueta'
 import { Stop } from '@componentes/Stop'
 import { Texto } from '@componentes/Texto'
+import { useCuenta } from '@contextos/Cuenta'
 import { useAcompanar, useEstadoSesion } from '@hooks/useSesion'
 import { aKm, aReloj, aRitmo } from '@logica/formato'
 import { Meta, parteDe, pasosDe, textoMeta } from '@logica/meta'
@@ -46,6 +47,7 @@ interface Props {
 }
 
 export const Consola: React.FC<Props> = (p) => {
+  const { perfil } = useCuenta()
   const { sesion, cinta, tramos, topes } = p
   const c = useColores()
   const { width, height } = useWindowDimensions()
@@ -69,7 +71,11 @@ export const Consola: React.FC<Props> = (p) => {
   const escalones = useMemo(() => escalonesDe(tramos), [tramos])
   const tramo = e.tramo === null || e.planTerminado ? null : tramos[e.tramo]
   const siguiente = e.tramo === null ? undefined : tramos.slice(e.tramo + 1).find((t) => !t.continua)
-  const pasos = p.alturaCm ? pasosDe(sesion.muestras, p.alturaCm, e.segundos) : null
+  const pasos = p.alturaCm
+    ? e.pasos > 0
+      ? Math.round(e.pasos)
+      : pasosDe(sesion.muestras, p.alturaCm, e.segundos)
+    : null
   const parte = p.meta
     ? parteDe(p.meta, { segundos: e.segundos, distanciaM: e.distanciaM, kcal: e.kcal, pasos: pasos ?? 0 })
     : 0
@@ -136,35 +142,59 @@ export const Consola: React.FC<Props> = (p) => {
   const esfuerzo = e.pulso
     ? { rotulo: 'Pulso', valor: String(e.pulso) }
     : { rotulo: 'Ritmo por km', valor: aRitmo(l.velocidad) }
-  /* Tres anillos como el reloj: calorías, minutos y distancia (o pasos). La meta elegida manda en el suyo. */
-  const metaDe = (tipo: Meta['tipo'], porDefecto: number) => (p.meta?.tipo === tipo ? p.meta.valor : porDefecto)
-  const minutosMeta = total ? Math.round(total / 60) : metaDe('min', 30)
+  /* Anillos como el reloj: minutos activos, kcal, pasos y distancia. Manda la meta de este entreno; si no, la del día
+     que puso la persona; sin ninguna, ese anillo no sale (no se inventan metas). Kcal y pasos son estimados. */
+  const delDia = perfil?.entreno.metas
+  const metaDe = (tipo: Meta['tipo'], delPerfil: number | undefined) =>
+    p.meta?.tipo === tipo ? p.meta.valor : delPerfil
+  const minutosMeta = total ? Math.round(total / 60) : metaDe('min', delDia?.minutosDia)
+  const kcalMeta = metaDe('kcal', delDia?.kcalDia)
+  const pasosMeta = metaDe('pasos', delDia?.pasosDia)
+  const kmMeta = metaDe('km', delDia?.kmDia)
+  /* Con plan o con meta de tiempo manda el reloj, como en FitShow; si no, los minutos a paso vivo o más. */
+  const porTiempo = total > 0 || p.meta?.tipo === 'min'
+  const minutos = (porTiempo ? e.segundos : e.segundosActivos) / 60
   const anillos: UnAnillo[] = [
-    {
-      nombre: 'Calorías',
-      texto: `${Math.round(e.kcal)} / ${metaDe('kcal', 300)} kcal`,
-      parte: e.kcal / metaDe('kcal', 300),
-      colores: COLORES_ANILLOS[0],
-    },
-    {
-      nombre: 'Minutos',
-      texto: `${Math.floor(e.segundos / 60)} / ${minutosMeta} min`,
-      parte: e.segundos / 60 / minutosMeta,
-      colores: COLORES_ANILLOS[1],
-    },
-    p.meta?.tipo === 'pasos' && pasos !== null
-      ? {
-          nombre: 'Pasos',
-          texto: `${pasos.toLocaleString('es-CO')} / ${p.meta.valor.toLocaleString('es-CO')}`,
-          parte: pasos / p.meta.valor,
-          colores: COLORES_ANILLOS[2],
-        }
-      : {
-          nombre: 'Distancia',
-          texto: `${aKm(e.distanciaM)} / ${metaDe('km', 3)} km`,
-          parte: e.distanciaM / 1000 / metaDe('km', 3),
-          colores: COLORES_ANILLOS[2],
-        },
+    ...(minutosMeta
+      ? [
+          {
+            nombre: porTiempo ? 'Tiempo' : 'Minutos activos',
+            texto: `${Math.floor(minutos)} / ${minutosMeta} min`,
+            parte: minutos / minutosMeta,
+            colores: COLORES_ANILLOS[0],
+          },
+        ]
+      : []),
+    ...(kcalMeta
+      ? [
+          {
+            nombre: 'Calorías',
+            texto: `≈ ${Math.round(e.kcal)} / ${kcalMeta} kcal`,
+            parte: e.kcal / kcalMeta,
+            colores: COLORES_ANILLOS[1],
+          },
+        ]
+      : []),
+    ...(pasosMeta && pasos !== null
+      ? [
+          {
+            nombre: 'Pasos',
+            texto: `≈ ${pasos.toLocaleString('es-CO')} / ${pasosMeta.toLocaleString('es-CO')}`,
+            parte: pasos / pasosMeta,
+            colores: COLORES_ANILLOS[2],
+          },
+        ]
+      : []),
+    ...(kmMeta
+      ? [
+          {
+            nombre: 'Distancia',
+            texto: `${aKm(e.distanciaM)} / ${kmMeta} km`,
+            parte: e.distanciaM / 1000 / kmMeta,
+            colores: COLORES_ANILLOS[3],
+          },
+        ]
+      : []),
   ]
   const cambio = aReloj(Math.ceil(e.restanTramo ?? 0))
   const tiempo = <Dato rotulo="Tiempo" valor={aReloj(e.segundos)} tam={grande} tamRotulo={rotulo} />

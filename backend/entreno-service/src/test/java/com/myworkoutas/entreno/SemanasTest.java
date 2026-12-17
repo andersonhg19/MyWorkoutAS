@@ -1,5 +1,6 @@
 package com.myworkoutas.entreno;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -110,6 +111,32 @@ class SemanasTest extends PostgresDeVerdad {
         assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(2);
         reloj.ir("2026-04-06T13:00:00Z");
         assertThat(mia(ANA).at("/semana/meta").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("la meta elegida en Mis metas: subirla vale ya, bajarla espera al lunes")
+    void metaElegida() throws Exception {
+        mia(ANA);
+        ObjectNode p = perfil("Ana", 3);
+        ((ObjectNode) p.get("entreno")).putObject("metas").put("minutosSemana", 200);
+        bien(ANA, "/v1/perfil/save", p);
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(200);
+        ((ObjectNode) p.get("entreno").get("metas")).put("minutosSemana", 900);
+        bien(ANA, "/v1/perfil/save", p);
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(420);
+        ((ObjectNode) p.get("entreno").get("metas")).put("minutosSemana", 100);
+        bien(ANA, "/v1/perfil/save", p);
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(420);
+        reloj.ir("2026-03-09T13:00:00Z");
+        assertThat(mia(ANA).at("/semana/metaMinutos").asInt()).isEqualTo(100);
+    }
+
+    @Test
+    @DisplayName("solo los minutos activos cuentan: un paseo lento no llena la semana")
+    void minutosActivos() throws Exception {
+        mia(ANA);
+        bien(ANA, "/v1/sesion/save", entreno("2026-03-02T10:00:00Z", 40).put("segundosActivos", 600).put("pasos", 4000));
+        assertThat(mia(ANA).at("/semana/minutos").asInt()).isEqualTo(10);
     }
 
     @Test

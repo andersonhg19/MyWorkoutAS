@@ -25,4 +25,6 @@ public record SesionSaveDTO(
         @Size(max = 60) String planRef,
         @NotNull Boolean manual,
         @Pattern(regexp = "facil|bien|cansancio|dolor") String sensacion,
-        @NotNull @Size(max = 20000) List<Muestra> muestras) { }
+        @NotNull @Size(max = 20000) List<Muestra> muestras,
+        @Min(0) @Max(200000) Integer pasos,
+        @Min(0) @Max(43200) Integer segundosActivos) { }

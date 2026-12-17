@@ -297,7 +297,7 @@ it('dice cuánto corre y en Planes ve qué puede seguir y qué le falta', async 
   expect(screen.queryByRole('button', { name: 'Correr: Trote fácil' })).toBeNull()
 
   await pestana('Perfil')
-  await tocar(/Mis datos y mi meta/)
+  await tocar(/^Mis datos/)
   expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
   await tocar(/^Tu meta/)
   await tocar('¿Cuánto te mueves hoy?: Cada semana')
@@ -326,7 +326,7 @@ it('las preguntas de salud son opcionales; abiertas, una alarma frena el plan', 
     entreno: { objetivo: 'peso', cribado: { pecho: false, activo: false } },
   })
   await pestana('Perfil')
-  await tocar(/Mis datos y mi meta/)
+  await tocar(/^Mis datos/)
   await tocar('Responder preguntas de salud')
   await tocar(`Sí: ${CRIBADO[0].texto}`)
   expect(screen.getByText(/Consulta antes de empezar/)).toBeTruthy()
@@ -745,13 +745,54 @@ it('rutina en casa: cuenta, habla, salta, termina y queda como entreno a mano', 
   await avanzar(5000)
   await tocar('Seguir')
   await avanzar(20 * 60_000)
+  expect(screen.getByText(/hiciste la rutina/)).toBeTruthy()
+  expect(de('/sesion/save')).toEqual([])
+  await tocar('Sí, completa')
   expect(screen.getByText(/Lo hiciste/)).toBeTruthy()
   await avanzar(500)
   const guardado = de('/sesion/save')[0].cuerpo
   expect(guardado).toMatchObject({ nombre: 'Tabata suave sin saltos', manual: true, distanciaM: 0 })
-  expect(Number(guardado.kcal)).toBeGreaterThan(50)
+  /* Kcal activas: se descuenta el reposo. */
+  expect(Number(guardado.kcal)).toBeGreaterThan(25)
   await tocar('Listo')
   expect(screen.getByText('Sin cinta: en casa')).toBeTruthy()
+})
+
+it('mis metas: sin metas no hay anillos; al ponerlas, Hoy muestra lo hecho contra cada una', async () => {
+  servidor['/sesion/all'] = {
+    content: [
+      {
+        id: 'h1',
+        dia: '2026-03-04',
+        nombre: 'Cuesta',
+        segundos: 1800,
+        segundosActivos: 1500,
+        distanciaM: 2400,
+        kcal: 150,
+        pasos: 3200,
+      },
+    ],
+    page: 0,
+    totalPages: 1,
+    totalElements: 1,
+  }
+  await conPerfil()
+  expect(screen.getByText(/Hoy llevas 25 min activos y 2.4 km/)).toBeTruthy()
+  await tocar('Poner mis metas')
+  await tocar('Poner meta: Minutos activos')
+  await tocar('Poner meta: Pasos en la cinta')
+  await tocar('Subir pasos en la cinta')
+  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { metas: { minutosDia: 30, pasosDia: 4500 } } })
+  await tocar('Quitar esta meta: Pasos en la cinta')
+  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { metas: { minutosDia: 30 } } })
+  expect(de('/perfil/save').at(-1)?.cuerpo.entreno).not.toHaveProperty('metas.pasosDia')
+  for (let n = 0; n < 7; n++) await tocar('Subir minutos activos')
+  expect(screen.getByText(/mucho más de lo habitual/)).toBeTruthy()
+  await tocar('Subir días de entreno')
+  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ diasSemana: 4 })
+  await pestana('Hoy')
+  expect(screen.getByText(/0 de 1 metas/)).toBeTruthy()
+  expect(screen.getByText(/25 \/ 65 min/)).toBeTruthy()
 })
 
 it('rutina corta: si sale antes del minuto no guarda nada', async () => {
@@ -764,6 +805,27 @@ it('rutina corta: si sale antes del minuto no guarda nada', async () => {
   await tocar('Terminar y guardar')
   expect(screen.getByText(/Muy corto/)).toBeTruthy()
   expect(de('/sesion/save')).toEqual([])
+})
+
+it('rutina sin confirmar: si dice que no la hizo, no se guarda; una parte cuenta la mitad', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  await tocar('En casa')
+  await tocar(/Movilidad y estiramiento/)
+  await tocar('Empezar')
+  await avanzar(4 * 60_000)
+  await tocar('Terminar y guardar')
+  await tocar('No la hice')
+  expect(screen.getByText(/no la guardo/)).toBeTruthy()
+  expect(de('/sesion/save')).toEqual([])
+  await tocar('Listo')
+  await tocar(/Movilidad y estiramiento/)
+  await tocar('Empezar')
+  await avanzar(4 * 60_000)
+  await tocar('Terminar y guardar')
+  await tocar('Hice una parte')
+  await avanzar(500)
+  expect(Number(de('/sesion/save')[0].cuerpo.segundos)).toBe(120)
 })
 
 it('entreno libre con meta de pasos: cuenta los pasos y avisa al cumplir', async () => {

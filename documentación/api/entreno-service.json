@@ -394,6 +394,12 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "pasos" : {
+            "format" : "int32",
+            "maximum" : 200000,
+            "minimum" : 0,
+            "type" : "integer"
+          },
           "planRef" : {
             "maxLength" : 60,
             "minLength" : 0,
@@ -412,6 +418,12 @@
             "type" : "integer"
           },
           "segundos" : {
+            "format" : "int32",
+            "maximum" : 43200,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "segundosActivos" : {
             "format" : "int32",
             "maximum" : 43200,
             "minimum" : 0,

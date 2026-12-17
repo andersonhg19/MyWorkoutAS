@@ -26,11 +26,11 @@ const ENTRENO: Entreno = {
   ],
 }
 
-const preparar = async (conPlan = true) => {
+const preparar = async (conPlan = true, alturaCm?: number) => {
   const sim = new SimuladorCinta({ protocolos: ['ftms'] })
   const cinta = (await CintaFtms.conectar(sim))!
   const tramos = conPlan ? aplanar(ENTRENO, cinta.limites, { velMax: 12, inclMax: 10 }).tramos : undefined
-  const sesion = new Sesion({ cinta, pesoKg: 80, tramos, velocidadInicial: 3 })
+  const sesion = new Sesion({ cinta, pesoKg: 80, alturaCm, tramos, velocidadInicial: 3 })
   const anuncios: Anuncio[] = []
   sesion.alAnunciar((a) => anuncios.push(a))
   return { sim, sesion, anuncios }
@@ -133,6 +133,19 @@ describe('sesión', () => {
     expect(Math.abs(sesion.estado.distanciaM - sim.distancia)).toBeLessThan(1)
     expect(sesion.estado.kcal).toBeGreaterThan(0)
     expect(sesion.muestras.length).toBeGreaterThan(20)
+    expect(sesion.estado.pasos).toBe(0)
+  })
+
+  it('cuenta pasos con estatura y solo los minutos a 3 MET o más como activos', async () => {
+    const { sesion } = await preparar(false, 170)
+    await sesion.empezar()
+    await avanzar(120000)
+    /* A 3 km/h en plano: ≈ 2,8 MET y ≈ 93 pasos/min, por debajo de los dos umbrales. */
+    expect(sesion.estado.pasos).toBeGreaterThan(150)
+    expect(sesion.estado.segundosActivos).toBe(0)
+    await sesion.ajustar({ velocidad: 5 })
+    await avanzar(60000)
+    expect(sesion.estado.segundosActivos).toBeGreaterThan(40)
   })
 
   it('la pausa no suma tiempo y reanudar retoma el tramo', async () => {

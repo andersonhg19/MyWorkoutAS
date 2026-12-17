@@ -48,6 +48,13 @@ public class Sesion {
 
     private Integer kcal;
 
+    /** Estimados por cadencia; null en fuerza y en entrenos viejos. */
+    private Integer pasos;
+
+    /** Segundos a 3 MET o mas; null = se usan todos los segundos. */
+    @Column(name = "segundos_activos")
+    private Integer segundosActivos;
+
     @Column(name = "pulso_medio")
     private Integer pulsoMedio;
 

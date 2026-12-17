@@ -59,6 +59,8 @@ const aGuardada = ({ id, usuario, sesion: s, nombre, entreno, prueba }: EnCurso)
   distanciaM: Math.round(s.estado.distanciaM),
   desnivelM: Math.round(s.estado.desnivelM),
   kcal: Math.round(s.estado.kcal),
+  pasos: s.estado.pasos > 0 ? Math.round(s.estado.pasos) : undefined,
+  segundosActivos: Math.round(s.estado.segundosActivos),
   muestras: s.muestras,
   planRef: entreno?.id.slice(0, 60),
   prueba,
@@ -119,6 +121,7 @@ export const useEntreno = (ajustes: Ajustes) => {
       const sesion = new Sesion({
         cinta: usar,
         pesoKg: ajustes.pesoKg,
+        alturaCm: ajustes.alturaCm,
         tramos,
         velocidadInicial: Math.min(3, ajustes.velMax),
       })

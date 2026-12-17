@@ -142,6 +142,14 @@ public final class Reglas {
         return new Racha(largo, mejor, cumplidas, comodines, enRegreso, paso);
     }
 
+    static final int META_ELEGIDA_MIN = 60;
+    static final int META_ELEGIDA_MAX = 420;
+
+    /** La que la persona eligio, dentro de lo sano: 60 a 420 min (OMS 150-300; mas alla, con aviso en la app). */
+    public static Meta metaElegida(int dias, int minutos) {
+        return new Meta(dias, Math.max(META_ELEGIDA_MIN, Math.min(META_ELEGIDA_MAX, minutos)));
+    }
+
     public static Meta metaInicial(int dias) {
         return new Meta(dias, 20 * dias);
     }

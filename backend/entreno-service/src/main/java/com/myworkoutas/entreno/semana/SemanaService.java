@@ -1,5 +1,6 @@
 package com.myworkoutas.entreno.semana;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.myworkoutas.entreno.motivacion.Reglas;
 import com.myworkoutas.entreno.motivacion.Reglas.Entreno;
 import com.myworkoutas.entreno.motivacion.Reglas.Meta;
@@ -161,18 +162,37 @@ public class SemanaService {
         TreeMap<LocalDate, Meta> porLunes = new TreeMap<>();
         metas.findByUsuarioIdOrderByVigenteDesdeAsc(p.getUsuarioId())
                 .forEach(m -> porLunes.put(m.getVigenteDesde(), new Meta(m.getDias(), m.getMinutos())));
+        Integer elegida = minutosElegidos(p);
         LocalDate l = porLunes.isEmpty() ? Reglas.lunesDe(p.getLlegada()) : porLunes.lastKey().plusWeeks(1);
         for (; !l.isAfter(lunesActual); l = l.plusWeeks(1)) {
-            Meta nueva = porLunes.isEmpty() ? Reglas.metaInicial(p.getDiasSemana())
-                    : siguiente(p, l, porLunes, minutos, pausasDelPerfil);
+            Meta nueva = porLunes.isEmpty()
+                    ? (elegida == null ? Reglas.metaInicial(p.getDiasSemana())
+                        : Reglas.metaElegida(p.getDiasSemana(), elegida))
+                    : siguiente(p, l, porLunes, minutos, pausasDelPerfil, elegida);
             porLunes.put(l, nueva);
             metas.fijar(p.getUsuarioId(), l, nueva.dias(), nueva.minutos());
+        }
+        Meta actual = porLunes.get(lunesActual);
+        if (elegida != null && actual != null) {
+            Meta pedida = Reglas.metaElegida(p.getDiasSemana(), elegida);
+            if (pedida.minutos() > actual.minutos() || pedida.dias() > actual.dias()) {
+                Meta subida = new Meta(Math.max(actual.dias(), pedida.dias()),
+                        Math.max(actual.minutos(), pedida.minutos()));
+                metas.subir(p.getUsuarioId(), lunesActual, subida.dias(), subida.minutos());
+                porLunes.put(lunesActual, subida);
+            }
         }
         return porLunes;
     }
 
+    /** Minutos por semana que la persona eligio en "Mis metas"; null = la meta se ajusta sola. */
+    static Integer minutosElegidos(Perfil p) {
+        JsonNode n = p.getEntreno() == null ? null : p.getEntreno().path("metas").path("minutosSemana");
+        return n != null && n.isInt() ? n.asInt() : null;
+    }
+
     private static Meta siguiente(Perfil p, LocalDate lunes, TreeMap<LocalDate, Meta> porLunes,
-                                  Map<LocalDate, Integer> minutos, List<Pausa> pausasDelPerfil) {
+                                  Map<LocalDate, Integer> minutos, List<Pausa> pausasDelPerfil, Integer elegida) {
         Meta anterior = porLunes.lastEntry().getValue();
         for (Pausa x : pausasDelPerfil) {
             /* El lunes siguiente al fin de la pausa y el otro: dos semanas suaves. */
@@ -182,6 +202,7 @@ public class SemanaService {
                 if (lunes.equals(vuelta.plusWeeks(1))) return anterior;
             }
         }
+        if (elegida != null) return Reglas.metaElegida(p.getDiasSemana(), elegida);
         List<Integer> ultimas = new ArrayList<>();
         for (LocalDate l = lunes.minusWeeks(1); ultimas.size() < 4 && !l.isBefore(p.getLlegada()); l = l.minusWeeks(1)) {
             LocalDate deEsaSemana = l;

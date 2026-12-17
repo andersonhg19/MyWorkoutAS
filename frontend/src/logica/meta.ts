@@ -1,5 +1,6 @@
-/* Entreno libre con meta: tiempo, distancia, calorías o pasos. Los pasos son una estimación por la zancada. */
+/* Entreno libre con meta: tiempo, distancia, calorías o pasos. Los pasos son una estimación por cadencia. */
 import type { Muestra } from '@sesion'
+import { cadenciaDe } from '@sesion/acsm'
 
 export type TipoMeta = 'min' | 'km' | 'kcal' | 'pasos'
 export interface Meta {
@@ -15,17 +16,13 @@ export const OPCIONES_META: Record<TipoMeta, number[]> = {
   pasos: [2000, 3000, 5000, 7000, 10000],
 }
 
-/** Trotando la zancada es más larga. Caminando ≈ 0,415 × la estatura. */
-const TROTE_KMH = 7
-export const zancadaM = (alturaCm: number, kmh: number): number => (alturaCm / 100) * (kmh >= TROTE_KMH ? 0.65 : 0.415)
-
-/** Suma tramo a tramo con la velocidad de cada muestra; el último va hasta `segundos`. */
+/** Suma tramo a tramo con la cadencia estimada para la velocidad y la estatura; el último va hasta `segundos`. */
 export const pasosDe = (muestras: readonly Muestra[], alturaCm: number, segundos?: number): number => {
   let pasos = 0
   muestras.forEach((m, n) => {
     const hasta = muestras[n + 1]?.s ?? segundos ?? m.s
     const dt = Math.max(0, hasta - m.s)
-    if (m.v > 0) pasos += (dt * (m.v / 3.6)) / zancadaM(alturaCm, m.v)
+    if (m.v > 0) pasos += (cadenciaDe(m.v, alturaCm) * dt) / 60
   })
   return Math.round(pasos)
 }

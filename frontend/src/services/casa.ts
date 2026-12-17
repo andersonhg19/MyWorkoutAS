@@ -1,6 +1,7 @@
 /* Todo lo que la web le pide al servidor con sesión. */
 import type { SesionGuardada } from '@logica/almacen'
 import type { Medida } from '@logica/cuerpo'
+import type { Metas } from '@logica/metas'
 import type { MiPlan } from '@logica/miPlan'
 import type { Muestra } from '@sesion'
 
@@ -34,6 +35,8 @@ export interface Perfil {
     ritmo5k?: number
     /** Meta de peso que se pone la persona, en kg. */
     metaPesoKg?: number
+    /** Metas de cada día y de la semana que pone la persona en "Mis metas". */
+    metas?: Metas
   }
   plan?: MiPlan | null
   casa?: Casa | null
@@ -96,6 +99,8 @@ export interface SesionServidor {
   distanciaM: number
   desnivelM: number
   kcal: number
+  pasos: number | null
+  segundosActivos: number | null
   pulsoMedio: number | null
   pulsoMax: number | null
   nombre: string
@@ -178,6 +183,8 @@ export const aServidor = (s: SesionGuardada) => {
     manual: s.manual ?? false,
     sensacion: s.sensacion ?? null,
     muestras: s.muestras,
+    pasos: s.pasos ?? null,
+    segundosActivos: s.segundosActivos ?? null,
   }
 }
 

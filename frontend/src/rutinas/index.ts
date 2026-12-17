@@ -228,14 +228,15 @@ export const RUTINAS: Rutina[] = [
 export const rutina = (id: string): Rutina | undefined => RUTINAS.find((r) => r.id === id)
 export const duracionRutina = (r: Rutina): number => r.pasos.reduce((s, p) => s + p.seg, 0)
 
-/** MET × kg × horas, solo con el tiempo de trabajo y calentamiento; la pausa cuenta como caminar suave. */
+/** Kcal ACTIVAS: (MET − 1) × kg × horas (se descuenta el reposo, como en la cinta). La pausa vale 2 MET y
+    calentar o enfriar 2,5 (Compendio 2024). Estimación: en pantalla va con "≈". */
 export const kcalRutina = (r: Rutina, pesoKg: number, hasta = duracionRutina(r)): number => {
   let t = 0
   let kcal = 0
   for (const p of r.pasos) {
     const seg = Math.max(0, Math.min(p.seg, hasta - t))
     const met = p.tipo === 'trabajo' ? r.met : p.tipo === 'pausa' ? 2 : 2.5
-    kcal += (met * pesoKg * seg) / 3600
+    kcal += ((met - 1) * pesoKg * seg) / 3600
     t += p.seg
     if (t >= hasta) break
   }

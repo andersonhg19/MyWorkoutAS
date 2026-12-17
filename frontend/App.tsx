@@ -134,7 +134,15 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
   useEffect(() => setSinCuenta(false), [quien])
   const ajustes = useMemo<Ajustes>(
     () =>
-      perfil ? { ...delEquipo, pesoKg: perfil.pesoKg, velMax: perfil.velMax, inclMax: perfil.inclMax } : delEquipo,
+      perfil
+        ? {
+            ...delEquipo,
+            pesoKg: perfil.pesoKg,
+            alturaCm: perfil.alturaCm,
+            velMax: perfil.velMax,
+            inclMax: perfil.inclMax,
+          }
+        : delEquipo,
     [delEquipo, perfil],
   )
   const entrenando = useEntreno(ajustes)

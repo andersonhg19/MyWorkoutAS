@@ -8,6 +8,7 @@ import { Cinta, hayBluetooth } from '@cinta'
 import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
 import { COLORES_ANILLOS } from '@componentes/Anillos'
+import { AnillosDelDia } from '@componentes/AnillosDelDia'
 import { grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
@@ -120,6 +121,13 @@ const LaSemana: React.FC = () => {
       )}
     </View>
   )
+}
+
+const ElDia: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+  const { perfil } = useCuenta()
+  const { dato: s } = useDatos('semana', (api) => api.miSemana())
+  if (!s || !perfil) return null
+  return <AnillosDelDia metas={perfil.entreno.metas} hoy={s.hoy} alPonerMetas={() => ir('perfil/metas')} />
 }
 
 const Juntos: React.FC = () => {
@@ -510,6 +518,7 @@ export const Hoy: React.FC<Comun> = (p) => {
           </View>
           <View style={{ flex: 1, gap: 16 }}>
             {activa && perfil && <LaSemana />}
+            {activa && perfil && <ElDia ir={p.ir} />}
             {activa && <AyunoRapido ir={p.ir} />}
             {activa && perfil && <Juntos />}
             {otra}
@@ -518,6 +527,7 @@ export const Hoy: React.FC<Comun> = (p) => {
       ) : (
         <>
           {activa && perfil && <LaSemana />}
+          {activa && perfil && <ElDia ir={p.ir} />}
           {activa && <AyunoRapido ir={p.ir} />}
           {nuevo}
           <Propuesta {...p} />

@@ -24,3 +24,6 @@ datos-dev/
 
 # Solo local: licencia del plan del NHS sin confirmar para publicar
 documentación/planes-entrenamiento.md
+
+# Salidas de pruebas locales
+/*.txt

@@ -17,4 +17,11 @@ public interface MetaRepository extends JpaRepository<MetaSemanal, MetaSemanal.C
             INSERT INTO mwas_meta (usuario_id, vigente_desde, dias, minutos)
             VALUES (:usuario, :lunes, :dias, :minutos) ON CONFLICT DO NOTHING""", nativeQuery = true)
     void fijar(Long usuario, LocalDate lunes, int dias, int minutos);
+
+    /** La persona subio su meta: vale desde esta semana. Bajarla espera al lunes, para no cerrar semanas a la fuerza. */
+    @Modifying
+    @Query(value = """
+            UPDATE mwas_meta SET dias = GREATEST(dias, :dias), minutos = GREATEST(minutos, :minutos)
+            WHERE usuario_id = :usuario AND vigente_desde = :lunes""", nativeQuery = true)
+    void subir(Long usuario, LocalDate lunes, int dias, int minutos);
 }

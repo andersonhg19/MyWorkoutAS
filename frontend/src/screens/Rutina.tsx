@@ -34,7 +34,7 @@ const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   movilidad: 'Movilidad',
 }
 
-export const ListaRutinas: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+export const ListaRutinas: React.FC<{ ir: (r: string) => void; pesoKg?: number }> = ({ ir, pesoKg }) => {
   const t = useT()
   const c = useColores()
   return (
@@ -56,7 +56,7 @@ export const ListaRutinas: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
             titulo={r.nombre}
             datos={[
               `${Math.round(duracionRutina(r) / 60)} min`,
-              `${Math.round(kcalRutina(r, 80))} kcal`,
+              ...(pesoKg ? [`≈ ${Math.round(kcalRutina(r, pesoKg))} kcal`] : []),
               '●'.repeat(r.nivel),
             ]}
             etiqueta={`${r.nombre} · ${NOMBRE_CATEGORIA[r.categoria]}, ${Math.round(duracionRutina(r) / 60)} min`}
@@ -97,7 +97,8 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
   const total = duracionRutina(r)
   const [s, setS] = useState(0)
   const [corriendo, setCorriendo] = useState(false)
-  const [fin, setFin] = useState<{ segundos: number; kcal: number } | null>(null)
+  /* Al acabar no se guarda nada hasta que la persona diga si la hizo: la app no puede medirlo. */
+  const [fin, setFin] = useState<{ segundos: number; kcal: number; hecha?: 'si' | 'parte' | 'no' } | null>(null)
   const inicio = useRef<Date | null>(null)
   const anuncio = useRef(-1)
   const pitido = useRef(-1)
@@ -114,8 +115,17 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
     const segundos = Math.round(hasta)
     const kcal = kcalRutina(r, pesoKg, segundos)
     setFin({ segundos, kcal })
-    if (voz) decir(t('rutinas.fin_voz', '¡Terminaste! Buen trabajo.'))
-    if (segundos < MINIMO_S || !inicio.current) return
+    if (voz) decir(t('rutinas.fin_voz', '¡Terminaste! ¿La hiciste?'))
+  }
+
+  const confirmar = async (hecha: 'si' | 'parte' | 'no') => {
+    if (!fin) return
+    /* "Una parte" cuenta la mitad: mejor quedarse corto que inflar minutos que no se hicieron. */
+    const parte = hecha === 'si' ? 1 : hecha === 'parte' ? 0.5 : 0
+    const segundos = Math.round(fin.segundos * parte)
+    const kcal = Math.round(fin.kcal * parte)
+    setFin({ segundos, kcal, hecha })
+    if (hecha === 'no' || segundos < MINIMO_S || !inicio.current) return
     await guardarSesion({
       id: uuid(),
       inicio: inicio.current.toISOString(),
@@ -157,20 +167,45 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s, total, fin])
 
-  if (fin) {
+  if (fin && !fin.hecha && fin.segundos >= MINIMO_S) {
     return (
       <Pagina titulo={r.nombre} alVolver={{ texto: t('comun.volver', 'Volver'), ir: alSalir }}>
         <Panel destacado>
           <Mascota
-            pose="celebra"
+            pose="hola"
+            tam={130}
+            dice={t('rutinas.pregunta', 'Yo no te puedo ver desde aquí: ¿hiciste la rutina?')}
+          />
+        </Panel>
+        <Boton
+          texto={t('rutinas.si', 'Sí, completa')}
+          clase="principal"
+          alto={60}
+          alTocar={() => void confirmar('si')}
+        />
+        <Boton texto={t('rutinas.parte', 'Hice una parte')} alto={56} alTocar={() => void confirmar('parte')} />
+        <Boton texto={t('rutinas.no', 'No la hice')} clase="plano" alTocar={() => void confirmar('no')} />
+      </Pagina>
+    )
+  }
+
+  if (fin) {
+    const guardada = fin.hecha !== 'no' && fin.segundos >= MINIMO_S
+    return (
+      <Pagina titulo={r.nombre} alVolver={{ texto: t('comun.volver', 'Volver'), ir: alSalir }}>
+        <Panel destacado>
+          <Mascota
+            pose={guardada ? 'celebra' : 'hola'}
             tam={140}
             dice={
-              fin.segundos >= MINIMO_S
+              guardada
                 ? t('rutinas.bien', '¡Lo hiciste! {m} min y unas {k} kcal. Ya cuenta para tu racha.', {
                     m: Math.round(fin.segundos / 60),
                     k: fin.kcal,
                   })
-                : t('rutinas.corto', 'Muy corto para guardarlo. ¡La próxima vamos completos!')
+                : fin.hecha === 'no'
+                  ? t('rutinas.no_hecha', 'Tranquilo, no la guardo. Otro día la hacemos juntos.')
+                  : t('rutinas.corto', 'Muy corto para guardarlo. ¡La próxima vamos completos!')
             }
           />
         </Panel>
@@ -344,7 +379,7 @@ export const PantallaRutina: React.FC<Comun & { id?: string }> = ({ id, ir, ajus
         titulo={t('rutinas.titulo', 'Sin cinta: en casa')}
         alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}
       >
-        <ListaRutinas ir={ir} />
+        <ListaRutinas ir={ir} pesoKg={ajustes.pesoKg} />
       </Pagina>
     )
   }

@@ -17,6 +17,7 @@ import { CintaYPulso } from './perfil/CintaYPulso'
 import { Historial } from './perfil/Historial'
 import { PantallaIcono } from './perfil/Icono'
 import { PantallaLogros, TarjetaLogros } from './perfil/Logros'
+import { PantallaMetas } from './perfil/Metas'
 import { Pausar } from './perfil/Pausar'
 import { Recordar } from './perfil/Recordar'
 import { Reloj } from './perfil/Reloj'
@@ -34,6 +35,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
     if (sub === 'datos') return <Datos alTerminar={() => ir(perfil ? 'perfil' : 'hoy')} />
     if (sub === 'historial') return <Historial id={id} ir={ir} volver={volver} />
     if (sub === 'logros') return <PantallaLogros volver={volver} />
+    if (sub === 'metas') return <PantallaMetas volver={volver} />
     if (sub === 'pausa') return <Pausar volver={volver} />
     if (sub === 'recordatorio') return <Recordar volver={volver} />
     if (sub === 'reloj') return <Reloj volver={volver} />
@@ -73,13 +75,14 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
       )}
       {perfil && <TarjetaLogros alTocar={() => ir('perfil/logros')} />}
       <Panel>
-        <Fila
-          texto={t('perfil.meta', 'Mis datos y mi meta')}
-          detalle={perfil ? t('perfil.dias', '{n} días', { n: perfil.diasSemana }) : undefined}
-          alTocar={() => ir('perfil/datos')}
-        />
+        <Fila texto={t('perfil.datos', 'Mis datos')} alTocar={() => ir('perfil/datos')} />
         {perfil && (
           <>
+            <Fila
+              texto={t('perfil.metas', 'Mis metas')}
+              detalle={t('perfil.dias', '{n} días', { n: perfil.diasSemana })}
+              alTocar={() => ir('perfil/metas')}
+            />
             <Fila texto={t('perfil.historial', 'Historial')} alTocar={() => ir('perfil/historial')} />
             <Fila
               texto={t('perfil.pausa', 'Pausar mi racha')}

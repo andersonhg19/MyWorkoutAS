@@ -63,6 +63,9 @@ public class SesionService {
                 .pulsoMedio(d.pulsoMedio()).pulsoMax(d.pulsoMax())
                 .nombre(d.nombre().trim()).planRef(d.planRef()).manual(d.manual())
                 .sensacion(d.sensacion()).muestras(d.muestras())
+                .pasos(d.pasos())
+                .segundosActivos(d.segundosActivos() == null ? null
+                        : (int) Math.min(d.segundosActivos(), Math.min(d.segundos(), pasaron)))
                 .active(true).creation(ahora).lastUpdate(ahora).build());
         return SesionDTO.de(s, null);
     }

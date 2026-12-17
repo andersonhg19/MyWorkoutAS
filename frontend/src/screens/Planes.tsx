@@ -421,7 +421,7 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
         {seccion === 'planes' && <Catalogo {...p} />}
         {seccion === 'series' && <ListaSeries ir={ir} trota={trota} />}
         {seccion === 'fuerza' && <TarjetaFuerza ir={ir} />}
-        {seccion === 'casa' && <ListaRutinas ir={ir} />}
+        {seccion === 'casa' && <ListaRutinas ir={ir} pesoKg={p.ajustes.pesoKg} />}
         {seccion === 'sueltos' && <Sueltos {...p} />}
       </Aparecer>
     </Pagina>

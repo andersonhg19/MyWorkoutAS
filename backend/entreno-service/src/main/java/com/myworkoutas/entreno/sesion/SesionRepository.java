@@ -20,13 +20,13 @@ public interface SesionRepository extends JpaRepository<Sesion, UUID> {
     @Query("""
             SELECT new com.myworkoutas.entreno.sesion.SesionDTO(s.id, s.inicio, s.fin, s.diaLocal, s.segundos,
                 s.distanciaM, s.desnivelM, s.kcal, s.pulsoMedio, s.pulsoMax, s.nombre, s.planRef, s.manual,
-                s.sensacion, NULL)
+                s.sensacion, NULL, s.pasos, s.segundosActivos)
             FROM Sesion s WHERE s.usuarioId = :usuario AND s.active = TRUE ORDER BY s.inicio DESC""")
     Page<SesionDTO> historial(Long usuario, Pageable pagina);
 
     @Query("""
             SELECT new com.myworkoutas.entreno.motivacion.Reglas$Entreno(s.inicio, s.fin, s.diaLocal,
-                s.segundos, s.manual)
+                COALESCE(s.segundosActivos, s.segundos), s.manual)
             FROM Sesion s WHERE s.usuarioId = :usuario AND s.active = TRUE AND s.diaLocal >= :desde""")
     List<Reglas.Entreno> paraReglas(Long usuario, LocalDate desde);
 

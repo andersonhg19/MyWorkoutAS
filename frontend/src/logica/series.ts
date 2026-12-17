@@ -342,7 +342,7 @@ export interface Ficha {
   metPico: number
 }
 
-/** Lo que cuesta un nivel: minutos, kcal estimadas (ACSM, kcal/min = VO2 × kg / 1000 × 5), máximos y pico. */
+/** Lo que cuesta un nivel: minutos, kcal ACTIVAS estimadas (ACSM, (VO2 − 3,5) × kg / 200 por minuto), máximos y pico. */
 export const fichaDe = (entreno: Entreno, pesoKg: number, trota: boolean): Ficha => {
   let s = 0
   let kcal = 0
@@ -354,7 +354,7 @@ export const fichaDe = (entreno: Entreno, pesoKg: number, trota: boolean): Ficha
     const v = p.type === 'steady' ? p.speed : (p.from.speed + p.to.speed) / 2
     const i = p.type === 'steady' ? (p.incline ?? 0) : ((p.from.incline ?? 0) + (p.to.incline ?? 0)) / 2
     s += p.duration
-    kcal += ((vo2(v, i, vaCorriendo(v, trota)) * pesoKg) / 1000) * 5 * (p.duration / 60)
+    kcal += (((vo2(v, i, vaCorriendo(v, trota)) - 3.5) * pesoKg) / 200) * (p.duration / 60)
     velMax = Math.max(velMax, v)
     inclMax = Math.max(inclMax, i)
     metPico = Math.max(metPico, metDe(v, i, trota))

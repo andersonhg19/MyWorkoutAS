@@ -2,7 +2,7 @@
    No depende del servidor: si se cae la red, el entreno sigue. */
 import { Cinta, Lectura, Objetivo } from '@cinta'
 
-import { kcalActivasPorMinuto, vaCorriendo } from './acsm'
+import { cadenciaDe, esActivo, kcalActivasPorMinuto, vaCorriendo } from './acsm'
 import { Tramo, duracionDe } from './plan'
 
 export type Fase = 'lista' | 'cuenta' | 'andando' | 'pausada' | 'terminada' | 'desconectada'
@@ -21,6 +21,10 @@ export interface EstadoSesion {
   distanciaM: number
   desnivelM: number
   kcal: number
+  /** Estimados por cadencia; 0 si no hay estatura. */
+  pasos: number
+  /** Segundos a 3 MET o más: los que cierran la meta de minutos activos. */
+  segundosActivos: number
   pulso: number | null
   tramo: number | null
   restanTramo: number | null
@@ -39,6 +43,7 @@ export type Anuncio =
 interface Opciones {
   cinta: Cinta
   pesoKg: number
+  alturaCm?: number
   tramos?: Tramo[]
   velocidadInicial?: number
   ahora?: () => number
@@ -82,6 +87,8 @@ export class Sesion {
       distanciaM: 0,
       desnivelM: 0,
       kcal: 0,
+      pasos: 0,
+      segundosActivos: 0,
       pulso: null,
       tramo: this.tramos.length ? 0 : null,
       restanTramo: this.tramos.length ? this.finDeBloque(0) : null,
@@ -224,6 +231,9 @@ export class Sesion {
       cambio.desnivelM = e.desnivelM + (m * Math.max(0, l.inclinacion)) / 100
       const corre = vaCorriendo(l.velocidad, e.tramo !== null && this.tramos[e.tramo]?.intencion === 'correr')
       cambio.kcal = e.kcal + (kcalActivasPorMinuto(l.velocidad, l.inclinacion, this.op.pesoKg, corre) * s) / 60
+      const altura = this.op.alturaCm
+      if (altura) cambio.pasos = e.pasos + (cadenciaDe(l.velocidad, altura, corre) * s) / 60
+      if (esActivo(l.velocidad, l.inclinacion, altura, corre)) cambio.segundosActivos = e.segundosActivos + s
       this.guardarMuestra(cambio.segundos, l, cambio.pulso ?? null)
     } else if (l.estado === 'cuenta') cambio.fase = 'cuenta'
     else if (!this.esperandoArranque(l, t)) {

@@ -6,6 +6,8 @@ import type { Entreno, Muestra } from '@sesion'
 
 export interface Ajustes {
   pesoKg: number
+  /** Del perfil: para estimar pasos. */
+  alturaCm?: number
   velMax: number
   inclMax: number
   voz: boolean
@@ -33,6 +35,10 @@ export interface SesionGuardada {
   distanciaM: number
   desnivelM: number
   kcal: number
+  /** Estimados por cadencia (≈). */
+  pasos?: number
+  /** Segundos a 3 MET o más. Sin dato cuentan todos. */
+  segundosActivos?: number
   muestras: Muestra[]
   /** De quién es. Sin dueño = se entrenó sin cuenta y se queda aquí. */
   usuario?: number
