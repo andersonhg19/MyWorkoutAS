@@ -1,6 +1,8 @@
-/* Qué hacer al cerrar la semana y al volver después de un descanso. Son reglas propias y prudentes. */
-import { esDescarga, planDe } from './catalogo'
-import type { Ajuste, IdPlan } from './tipos'
+/* Qué hacer al cerrar la semana y al volver después de un descanso. Son reglas propias y prudentes, apoyadas en el
+   esfuerzo percibido (RPE) como recomienda el ACSM: fácil → un punto más de cuesta; duro o con dolor → repetir o bajar.
+   Al progresar sube primero la cuesta y después la velocidad; al bajar, al revés. */
+import { NIVELES, esDescarga, planDe } from './catalogo'
+import type { Ajuste, IdPlan, NivelPlan } from './tipos'
 
 export interface SemanaHecha {
   planId: IdPlan
@@ -14,8 +16,9 @@ export interface SemanaHecha {
   dolor: number
   /** Alguna sesión terminó con «Me siento mal». */
   sintomas?: boolean
-  /** El `ritmo` con el que se entrenó esa semana. */
+  /** El `ritmo` y la cuesta extra con que se entrenó esa semana. */
   ritmo?: number
+  inclExtra?: number
   sesionLargaMin?: number
   carreraLargaKm?: number
 }
@@ -24,6 +27,7 @@ export interface AjusteSemanal extends Ajuste {
   accion: 'subir' | 'repetir' | 'bajar' | 'revisar_salud' | 'terminado'
   semana: number
   ritmo: number
+  inclExtra: number
   ofrecerPlanMasSuave: boolean
   mensaje: string
 }
@@ -32,6 +36,8 @@ type Decision = 'subir' | 'repetir' | 'bajar' | 'revisar_salud'
 
 const BAJA_RITMO = 0.95
 const SUBE_RITMO = 1.02
+/** Cuesta extra máxima: más carga demasiado la pantorrilla. */
+const INCL_EXTRA_MAX = 3
 const SEMANAS_EN_30_DIAS = 4
 
 const decidir = (s: SemanaHecha): Decision => {
@@ -54,7 +60,7 @@ const mayor = (historial: SemanaHecha[], campo: 'sesionLargaMin' | 'carreraLarga
 const topes = (historial: SemanaHecha[], planId: IdPlan): Ajuste => {
   const km = mayor(historial, 'carreraLargaKm')
   const min = mayor(historial, 'sesionLargaMin')
-  if (planDe(planId).usaCarrera && km > 0) return { maxKmCarrera: Number((km * 1.1).toFixed(2)) }
+  if (planDe(planId).tipo === 'correr' && km > 0) return { maxKmCarrera: Number((km * 1.1).toFixed(2)) }
   return min > 0 ? { maxMinutos: Math.round(min * 1.2) } : {}
 }
 
@@ -70,7 +76,14 @@ const MENSAJES: Record<AjusteSemanal['accion'], string> = {
 export const siguienteAjuste = (historial: SemanaHecha[]): AjusteSemanal => {
   const ultima = historial[historial.length - 1]
   if (!ultima) {
-    return { accion: 'subir', semana: 1, ritmo: 1, ofrecerPlanMasSuave: false, mensaje: 'Empieza por la semana 1.' }
+    return {
+      accion: 'subir',
+      semana: 1,
+      ritmo: 1,
+      inclExtra: 0,
+      ofrecerPlanMasSuave: false,
+      mensaje: 'Empieza por la semana 1.',
+    }
   }
   const { planId, semana } = ultima
   const plan = planDe(planId)
@@ -81,16 +94,25 @@ export const siguienteAjuste = (historial: SemanaHecha[]): AjusteSemanal => {
     decision === 'subir' ? semana + (termina ? 0 : 1) : decision === 'bajar' ? Math.max(1, semana - 1) : semana
 
   let ritmo = ultima.ritmo ?? 1
-  if (decision === 'bajar' || repetidas === 2) ritmo *= BAJA_RITMO
+  let inclExtra = ultima.inclExtra ?? 0
+  const caminando = plan.tipo === 'caminar'
+  if (decision === 'bajar' || repetidas === 2) {
+    if (caminando && inclExtra > 0) inclExtra -= 1
+    else ritmo *= BAJA_RITMO
+  }
   const dosFaciles = historial.slice(-2).filter((s) => s.planId === planId && s.diferenciaEsfuerzo <= -2).length === 2
   const enDescarga = [...historial.slice(-2), { planId, semana: siguiente }].some((s) => esDescarga(s.planId, s.semana))
-  if (decision === 'subir' && dosFaciles && !enDescarga) ritmo *= SUBE_RITMO
+  if (decision === 'subir' && dosFaciles && !enDescarga) {
+    if (caminando && inclExtra < INCL_EXTRA_MAX) inclExtra += 1
+    else ritmo *= SUBE_RITMO
+  }
 
   const accion = termina ? 'terminado' : decision
   return {
     accion,
     semana: siguiente,
     ritmo: Number(ritmo.toFixed(3)),
+    inclExtra,
     ofrecerPlanMasSuave: repetidas >= 3,
     mensaje: MENSAJES[accion],
     ...topes(historial, planId),
@@ -99,6 +121,7 @@ export const siguienteAjuste = (historial: SemanaHecha[]): AjusteSemanal => {
 
 export interface Ausencia {
   planId: IdPlan
+  nivel: NivelPlan
   /** La semana que tocaba. */
   semana: number
   /** 0 si no completó ninguna. */
@@ -109,18 +132,24 @@ export interface Ausencia {
 
 export interface Regreso {
   planId: IdPlan
+  nivel: NivelPlan
   semana: number
   primeraSesion: Ajuste
   restoDeSemana: Ajuste
   recalibrar: boolean
   cribadoNuevo: boolean
-  /** Plan al que volver tras 2 a 4 semanas de base. */
-  volverA?: IdPlan
   mensaje: string
 }
 
-const regresoPorDias = ({ planId, semana, ultimaCompletada, dias }: Ausencia): Regreso => {
-  const base = { planId, recalibrar: false, cribadoNuevo: false, restoDeSemana: {} }
+/** Un escalón más suave del mismo plan, si lo tiene. */
+const nivelMasSuave = (planId: IdPlan, nivel: NivelPlan): NivelPlan => {
+  const { niveles } = planDe(planId)
+  const i = NIVELES.indexOf(nivel)
+  return [...niveles].reverse().find((n) => NIVELES.indexOf(n) < i) ?? nivel
+}
+
+const regresoPorDias = ({ planId, nivel, semana, ultimaCompletada, dias }: Ausencia): Regreso => {
+  const base = { planId, nivel, recalibrar: false, cribadoNuevo: false, restoDeSemana: {} }
   if (dias < 7) return { ...base, semana, primeraSesion: {}, mensaje: 'Sigue donde ibas. No hay que reponer sesiones.' }
   if (dias < 14) {
     const mensaje = 'Repite la última semana que completaste. La primera sesión va más suave.'
@@ -139,22 +168,21 @@ const regresoPorDias = ({ planId, semana, ultimaCompletada, dias }: Ausencia): R
     }
   }
   if (dias < 56) {
-    const { conBase } = planDe(planId)
     const bloqueAnterior = Math.max(0, Math.ceil(semana / 4) - 2) * 4 + 1
     return {
       ...base,
       ...suave,
-      ...(conBase && { planId: 'P4' as const, volverA: planId }),
-      semana: conBase ? 1 : bloqueAnterior,
+      semana: bloqueAnterior,
       recalibrar: true,
-      mensaje: 'Retomamos desde una base más suave. Mide tus ritmos otra vez.',
+      mensaje: 'Retomamos desde un bloque anterior, más suave. Mide tus ritmos otra vez.',
     }
   }
+  /* Tras 8 semanas o más se pierde buena parte de lo ganado: desde el principio y un nivel más abajo si lo hay. */
   const mensaje = 'Pasó bastante tiempo: responde las preguntas de salud y empezamos de nuevo, más suave.'
   return {
     ...base,
     ...suave,
-    planId: planDe(planId).alVolver,
+    nivel: nivelMasSuave(planId, nivel),
     semana: 1,
     recalibrar: true,
     cribadoNuevo: true,

@@ -3,11 +3,16 @@ import type { Perfil, Sensacion } from '@servicios/casa'
 
 import {
   Ajuste,
+  EstadoPlan,
+  Hecha,
   IdPlan,
   LimitesDeUso,
+  NivelPlan,
   PerfilDeEntreno,
   SemanaHecha,
   SesionDePlan,
+  empezarEstado,
+  leerEstadoPlan,
   planDe,
   semanaTrasAusencia,
   sesionDelPlan,
@@ -15,24 +20,12 @@ import {
   siguienteAjuste,
 } from '../planes'
 
-interface Hecha {
-  sesion: number
-  previstos: number
-  minutos: number
-  km: number
-  diferencia: number
-  dolor: number
-}
-export interface MiPlan {
-  id: IdPlan
-  semana: number
-  hechas: Hecha[]
+/** El estado del plan (id, nivel, semana, hechas, última) más lo que la app necesita para seguirlo. */
+export interface MiPlan extends EstadoPlan {
   historial: SemanaHecha[]
   ajuste: Ajuste
   /** Solo para la primera sesión al volver de un descanso. */
   ajustePrimera?: Ajuste
-  /** Último entreno del plan, AAAA-MM-DD. */
-  ultima: string
   mensaje?: string
   terminado?: boolean
   revisarSalud?: boolean
@@ -49,16 +42,21 @@ const troteCreible = ({ ritmoTrotar, ritmo5k }: Perfil['entreno']): number | und
 
 const DIFERENCIA: Record<Sensacion, number> = { facil: -2, bien: 0, cansancio: 2, dolor: 0 }
 
+/** Un plan guardado con un id que ya no existe (P1…P20) o roto cuenta como «sin plan». */
+export const miPlanValido = (x: MiPlan | null | undefined): MiPlan | null => {
+  const m = leerEstadoPlan(x)
+  return m && { ...m, historial: Array.isArray(m.historial) ? m.historial : [], ajuste: m.ajuste ?? {} }
+}
+
+/** Solo lo que necesita el generador. Lo que la persona dijo que busca o cuánto se mueve no elige el plan. */
 export const perfilDeEntreno = (p: Perfil, hoy = new Date()): PerfilDeEntreno => ({
   edad: hoy.getFullYear() - p.nacimiento,
   sexo: p.sexo,
   pesoKg: p.pesoKg,
   alturaCm: p.alturaCm,
-  nivel: p.entreno.nivel === 'nada' && p.plan?.terminado ? 'poco' : p.entreno.nivel,
-  objetivo: p.entreno.objetivo,
   diasPorSemana: p.diasSemana,
   minutosPorSesion: p.entreno.minutos,
-  correPermitido: p.entreno.corre && !p.entreno.cribado.lesion,
+  correPermitido: !p.entreno.cribado.lesion,
   betabloqueante: !!p.entreno.cribado.medicina_pulso,
   embarazo: !!p.entreno.cribado.embarazo,
   ritmoCaminar: p.entreno.ritmoCaminar,
@@ -66,19 +64,17 @@ export const perfilDeEntreno = (p: Perfil, hoy = new Date()): PerfilDeEntreno =>
   ritmo5k: p.entreno.ritmo5k,
 })
 
-export const empezarPlan = (id: IdPlan, hoy: string): MiPlan => ({
-  id,
-  semana: 1,
-  hechas: [],
+export const empezarPlan = (id: IdPlan, nivel: NivelPlan, hoy: string): MiPlan => ({
+  ...empezarEstado(id, nivel, hoy),
   historial: [],
   ajuste: {},
-  ultima: hoy,
 })
 
 /** La primera obligatoria sin hacer; null si la semana está completa. */
 export const sesionQueToca = (m: MiPlan, dias: number): number | null =>
-  sesionesDeLaSemana(m.id, m.semana, dias).find((s) => !s.opcional && !m.hechas.some((h) => h.sesion === s.sesion))
-    ?.sesion ?? null
+  sesionesDeLaSemana(m.id, m.nivel, m.semana, dias).find(
+    (s) => !s.opcional && !m.hechas.some((h) => h.sesion === s.sesion),
+  )?.sesion ?? null
 
 const menor = (...n: (number | undefined)[]): number | undefined => {
   const hay = n.filter((x): x is number => x !== undefined)
@@ -95,7 +91,7 @@ export const proximaSesion = (
   const sesion = m.terminado ? null : sesionQueToca(m, perfil.diasPorSemana)
   if (sesion === null) return null
   const ajuste = { ...m.ajuste, ...(m.hechas.length === 0 ? m.ajustePrimera : undefined) }
-  return sesionDelPlan(m.id, m.semana, sesion, perfil, limites, {
+  return sesionDelPlan(m.id, m.nivel, m.semana, sesion, perfil, limites, {
     ...ajuste,
     maxMinutos: menor(ajuste.maxMinutos, tope.maxMinutos),
     topeZona: menor(ajuste.topeZona, tope.topeZona) as Ajuste['topeZona'],
@@ -113,19 +109,26 @@ const cerrarSemana = (m: MiPlan): MiPlan => {
     diferenciaEsfuerzo: promedio(m.hechas.map((h) => h.diferencia)),
     dolor: Math.max(...m.hechas.map((h) => h.dolor)),
     ritmo: m.ajuste.ritmo ?? 1,
+    inclExtra: m.ajuste.inclExtra ?? 0,
     sesionLargaMin: Math.max(...m.hechas.map((h) => h.minutos)),
     carreraLargaKm: Math.max(...m.hechas.map((h) => h.km)),
   }
   const historial = [...m.historial, hecha].slice(-SEMANAS_GUARDADAS)
-  const { accion, semana, mensaje, ritmo, maxMinutos, maxKmCarrera } = siguienteAjuste(historial)
+  const { accion, semana, mensaje, ritmo, inclExtra, maxMinutos, maxKmCarrera } = siguienteAjuste(historial)
   const ciclo = planDe(m.id).ciclo && semana > planDe(m.id).semanas
   return {
     id: m.id,
+    nivel: m.nivel,
     ultima: m.ultima,
     semana: ciclo ? 1 : semana,
     hechas: [],
     historial,
-    ajuste: { ritmo, ...(maxMinutos && { maxMinutos }), ...(maxKmCarrera && { maxKmCarrera }) },
+    ajuste: {
+      ritmo,
+      ...(inclExtra > 0 && { inclExtra }),
+      ...(maxMinutos && { maxMinutos }),
+      ...(maxKmCarrera && { maxKmCarrera }),
+    },
     mensaje,
     terminado: accion === 'terminado',
     revisarSalud: accion === 'revisar_salud',
@@ -161,10 +164,11 @@ export const alVolver = (m: MiPlan, hoy: string): MiPlan => {
   const dias = Math.round((Date.parse(hoy) - Date.parse(m.ultima)) / DIA_MS)
   if (dias < 7 || m.terminado) return m
   const ultimaCompletada = [...m.historial].reverse().find((s) => s.planId === m.id)?.semana ?? 0
-  const r = semanaTrasAusencia({ planId: m.id, semana: m.semana, ultimaCompletada, dias })
+  const r = semanaTrasAusencia({ planId: m.id, nivel: m.nivel, semana: m.semana, ultimaCompletada, dias })
   return {
     ...m,
     id: r.planId,
+    nivel: r.nivel,
     semana: r.semana,
     hechas: [],
     ajuste: { ...m.ajuste, ...r.restoDeSemana },

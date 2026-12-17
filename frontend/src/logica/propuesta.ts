@@ -3,12 +3,21 @@ import { LIMITES_PRUDENTES, Limites } from '@cinta'
 import type { Perfil } from '@servicios/casa'
 import type { Topes } from '@sesion'
 
-import { LimitesDeUso, Plan, SesionDePlan, Zona, evaluarCribado, planDe, recomendarPlan } from '../planes'
-import { MiPlan, alVolver, empezarPlan, perfilDeEntreno, proximaSesion } from './miPlan'
+import {
+  LimitesDeUso,
+  NivelPlan,
+  Plan,
+  SesionDePlan,
+  Zona,
+  evaluarCribado,
+  planSiguiente,
+  sugerirPlanes,
+} from '../planes'
+import { MiPlan, alVolver, empezarPlan, miPlanValido, perfilDeEntreno, proximaSesion } from './miPlan'
 
 export type Propuesta =
   | { tipo: 'consulta'; motivos: string[] }
-  | { tipo: 'recomendado'; plan: Plan; razones: string[]; nuevo: MiPlan; mensaje?: string }
+  | { tipo: 'recomendado'; plan: Plan; nivel: NivelPlan; razones: string[]; nuevo: MiPlan; mensaje?: string }
   | { tipo: 'sesion'; sesion: SesionDePlan; miPlan: MiPlan; mensaje?: string }
 
 export const limitesDeUso = (topes: Topes, cinta: Limites | undefined): LimitesDeUso => ({
@@ -27,7 +36,8 @@ export const topeDeSalud = (perfil: Perfil): Zona | undefined => {
 export const propuestaDe = (perfil: Perfil, topes: Topes, cinta: Limites | undefined, hoy: string): Propuesta => {
   const persona = perfilDeEntreno(perfil)
   const cribado = evaluarCribado(perfil.entreno.cribado)
-  const plan = perfil.plan ? alVolver(perfil.plan, hoy) : null
+  const guardado = miPlanValido(perfil.plan)
+  const plan = guardado ? alVolver(guardado, hoy) : null
   if (cribado.resultado === 'consulta') return { tipo: 'consulta', motivos: cribado.motivos }
   if (plan?.revisarSalud) return { tipo: 'consulta', motivos: [plan.mensaje ?? 'Toca responder otra vez'] }
   if (plan && !plan.terminado) {
@@ -37,13 +47,18 @@ export const propuestaDe = (perfil: Perfil, topes: Topes, cinta: Limites | undef
     })
     if (sesion) return { tipo: 'sesion', sesion, miPlan: plan, mensaje: plan.mensaje }
   }
-  const r = recomendarPlan(persona, cribado, plan?.terminado ? plan.id : undefined)
-  if (!r.planId) return { tipo: 'consulta', motivos: r.razones }
+  /* Sin plan, la sugerencia general (salud, principiante); al terminar uno, su paso siguiente. La persona elige
+     otro en Planes cuando quiera. */
+  const datos = { sexo: persona.sexo, cribado, edad: persona.edad, embarazo: persona.embarazo }
+  const siguiente = plan?.terminado ? planSiguiente(plan.id, plan.nivel, datos) : null
+  const r = siguiente ?? sugerirPlanes(datos).recomendado
+  if (!r) return { tipo: 'consulta', motivos: [sugerirPlanes(datos).porque] }
   return {
     tipo: 'recomendado',
-    plan: planDe(r.planId),
-    razones: r.razones,
-    nuevo: empezarPlan(r.planId, hoy),
+    plan: r.plan,
+    nivel: r.nivel,
+    razones: r.porque.slice(0, 1),
+    nuevo: empezarPlan(r.plan.id, r.nivel, hoy),
     mensaje: plan?.terminado ? plan.mensaje : undefined,
   }
 }

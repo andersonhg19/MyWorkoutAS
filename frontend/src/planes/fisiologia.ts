@@ -1,19 +1,12 @@
 /* Fórmulas de partida. Fallan por persona: mandan el esfuerzo percibido y los síntomas. */
-import type { PerfilDeEntreno, Zona } from './tipos'
+import { ritmosDe } from './niveles'
+import type { NivelPlan, PerfilDeEntreno, Zona } from './tipos'
 
-export const CAMINAR_MAX_KMH = 6.5
 /** Por debajo de esto casi nadie trota: se camina. */
 export const TROTE_MIN_KMH = 6
 
-const CAMINAR_INICIAL = { nada: 3.5, poco: 4.5, regular: 4.5, activo: 5.2 } as const
-const CAMINAR_INICIAL_65 = 3
-/** Relación trote/caminata de la persona de ejemplo con que se calcularon las tablas (7,8 / 5,2). */
-const TROTE_POR_CAMINATA = 1.5
-const CINCO_K_POR_TROTE = 1.15
-
 export const imc = (pesoKg: number, alturaCm: number): number => pesoKg / (alturaCm / 100) ** 2
 
-/** Tanaka, igual para todas las personas. */
 /** Tanaka (2001); en mujeres, Gulati (2010), que en ellas acierta mejor. */
 export const fcMaxima = (edad: number, sexo?: 'M' | 'F' | 'X'): number =>
   Math.round(sexo === 'F' ? 206 - 0.88 * edad : 208 - 0.7 * edad)
@@ -69,29 +62,16 @@ export interface Ritmos {
   estimados: ('caminar' | 'trotar' | 'cincoK')[]
 }
 
-const valido = (x: number | undefined): x is number => x !== undefined && Number.isFinite(x) && x > 0
-
-export const ritmosIniciales = (perfil: PerfilDeEntreno): Ritmos => {
-  const estimados: Ritmos['estimados'] = []
-  const inicial = CAMINAR_INICIAL[perfil.nivel]
-  if (!valido(perfil.ritmoCaminar)) estimados.push('caminar')
-  const caminar = valido(perfil.ritmoCaminar)
-    ? Math.min(perfil.ritmoCaminar, CAMINAR_MAX_KMH)
-    : perfil.edad >= 65
-      ? Math.min(inicial, CAMINAR_INICIAL_65)
-      : inicial
+/** Los ritmos de partida de la persona en un nivel (por defecto, principiante). */
+export const ritmosIniciales = (perfil: PerfilDeEntreno, nivel: NivelPlan = 'principiante'): Ritmos => {
+  const r = ritmosDe(perfil, nivel)
   /* Desde los 65 no se supone un trote: solo se usa si está medido. */
-  const trotaMedido = valido(perfil.ritmoTrotar) || valido(perfil.ritmo5k)
-  const corre = perfil.correPermitido && !perfil.embarazo && (perfil.edad < 65 || trotaMedido)
-  if (!corre) return { caminar, trotar: null, cincoK: null, estimados }
-
-  let trotar = perfil.ritmoTrotar
-  if (!valido(trotar)) {
-    estimados.push('trotar')
-    trotar = valido(perfil.ritmo5k)
-      ? perfil.ritmo5k / CINCO_K_POR_TROTE
-      : Math.max(TROTE_MIN_KMH, caminar * TROTE_POR_CAMINATA)
+  const medido = Boolean(perfil.ritmoTrotar || perfil.ritmo5k)
+  const corre = perfil.correPermitido && !perfil.embarazo && (perfil.edad < 65 || medido)
+  return {
+    caminar: r.C,
+    trotar: corre ? r.T : null,
+    cincoK: corre ? r.V : null,
+    estimados: corre ? r.estimados : r.estimados.filter((x) => x === 'caminar'),
   }
-  if (!valido(perfil.ritmo5k)) estimados.push('cincoK')
-  return { caminar, trotar, cincoK: valido(perfil.ritmo5k) ? perfil.ritmo5k : trotar * CINCO_K_POR_TROTE, estimados }
 }

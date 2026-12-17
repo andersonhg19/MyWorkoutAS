@@ -159,7 +159,7 @@ describe('mi plan', () => {
   const p = perfil()
   const limites = limitesDeUso(p, undefined)
   const hacer = (m: MiPlan, parte = 1, sensacion?: Sensacion) => {
-    const s = sesionDelPlan(m.id, m.semana, sesionQueToca(m, 3) ?? 1, perfilDeEntreno(p), limites, m.ajuste)
+    const s = sesionDelPlan(m.id, m.nivel, m.semana, sesionQueToca(m, 3) ?? 1, perfilDeEntreno(p), limites, m.ajuste)
     return registrar(m, s, { segundos: s.minutosPrevistos * 60 * parte, hoy: '2026-03-04' }, sensacion, 3)
   }
   const semana = (m: MiPlan, sensacion?: Sensacion) => {
@@ -171,33 +171,33 @@ describe('mi plan', () => {
   }
 
   it('completar la semana sube; con dolor baja; con cansancio repite', () => {
-    const m = empezarPlan('P1', '2026-03-02')
+    const m = empezarPlan('primeros-pasos', 'principiante', '2026-03-02')
     expect(hacer(m).hechas).toHaveLength(1)
     const dos = semana(m)
     expect(dos).toMatchObject({ semana: 2, hechas: [] })
     expect(dos.mensaje).toMatch(/Vas bien/)
     expect(semana(dos, 'dolor').semana).toBe(1)
     expect(semana(dos, 'cansancio').semana).toBe(2)
-    expect(semana(semana(m, 'facil'), 'facil').ajuste.ritmo).toBe(1.02)
+    expect(semana(semana(m, 'facil'), 'facil').ajuste).toMatchObject({ ritmo: 1, inclExtra: 1 })
   })
   it('una sesión cortada antes de la mitad sigue pendiente', () => {
-    const m = empezarPlan('P1', '2026-03-02')
+    const m = empezarPlan('primeros-pasos', 'principiante', '2026-03-02')
     expect(hacer(m, 0.3)).toBe(m)
     expect(hacer(m, 0.3, 'dolor').hechas).toHaveLength(1)
   })
   it('al terminar el plan se acaba; un ciclo vuelve a la semana 1', () => {
-    const final = (id: 'P1' | 'P8') => {
-      let m = empezarPlan(id, '2026-03-02')
+    const final = (id: 'primeros-pasos' | 'salud-oms') => {
+      let m = empezarPlan(id, id === 'salud-oms' ? 'intermedio' : 'principiante', '2026-03-02')
       for (let i = 0; i < 30 && !m.terminado && (i === 0 || m.semana !== 1); i += 1) m = semana(m)
       return m
     }
-    expect(final('P1').terminado).toBe(true)
-    expect(proximaSesion(final('P1'), perfilDeEntreno(p), limites)).toBeNull()
-    expect(final('P8')).toMatchObject({ semana: 1, terminado: false })
-    expect(JSON.stringify(final('P8')).length).toBeLessThan(8000)
+    expect(final('primeros-pasos').terminado).toBe(true)
+    expect(proximaSesion(final('primeros-pasos'), perfilDeEntreno(p), limites)).toBeNull()
+    expect(final('salud-oms')).toMatchObject({ semana: 1, terminado: false })
+    expect(JSON.stringify(final('salud-oms')).length).toBeLessThan(8000)
   })
   it('después de un descanso retrocede lo justo y avisa', () => {
-    const m = semana(semana(empezarPlan('P1', '2026-03-02')))
+    const m = semana(semana(empezarPlan('primeros-pasos', 'principiante', '2026-03-02')))
     expect(alVolver(m, '2026-03-08')).toBe(m)
     expect(alVolver(m, '2026-03-13')).toMatchObject({ semana: 2, ajustePrimera: { topeZona: 3 } })
     expect(alVolver(m, '2026-06-13').revisarSalud).toBe(true)
@@ -212,7 +212,12 @@ describe('propuesta de hoy', () => {
     const r = de(perfil())
     expect(r.tipo).toBe('recomendado')
     const x = de(
-      perfil({ plan: empezarPlan('P2', hoy), velMax: 5, inclMax: 3, entreno: { ...perfil().entreno, minutos: 20 } }),
+      perfil({
+        plan: empezarPlan('cuesta-amable', 'principiante', hoy),
+        velMax: 5,
+        inclMax: 3,
+        entreno: { ...perfil().entreno, minutos: 20 },
+      }),
     )
     if (x.tipo !== 'sesion') throw new Error(x.tipo)
     const { tramos } = aplanar(x.sesion, LIMITES_VISTA, { velMax: 5, inclMax: 3 })
@@ -228,11 +233,17 @@ describe('propuesta de hoy', () => {
     expect(topeDeSalud(ok)).toBe(2)
     expect(topeDeSalud(perfil({}, { activo: false }))).toBe(3)
     expect(topeDeSalud(perfil())).toBeUndefined()
-    expect(de(perfil({ plan: { ...empezarPlan('P1', hoy), revisarSalud: true } })).tipo).toBe('consulta')
+    expect(
+      de(perfil({ plan: { ...empezarPlan('primeros-pasos', 'principiante', hoy), revisarSalud: true } })).tipo,
+    ).toBe('consulta')
   })
   it('plan terminado: propone el siguiente; sin inclinación no pide cuesta', () => {
-    const x = de(perfil({ plan: { ...empezarPlan('P1', hoy), terminado: true, mensaje: 'Terminaste' } }))
-    expect(x).toMatchObject({ tipo: 'recomendado', mensaje: 'Terminaste', plan: { id: 'P9' } })
+    const x = de(
+      perfil({
+        plan: { ...empezarPlan('primeros-pasos', 'principiante', hoy), terminado: true, mensaje: 'Terminaste' },
+      }),
+    )
+    expect(x).toMatchObject({ tipo: 'recomendado', mensaje: 'Terminaste', plan: { id: 'salud-oms' } })
     expect(limitesDeUso(perfil(), { ...LIMITES_VISTA, velMax: 6, admiteInclinacion: false })).toMatchObject({
       velMax: 6,
       inclMax: 0,

@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import { CuentaGuardada, escribir, guardarCuentas, leer, leerCuentas, leerSesiones } from '@logica/almacen'
 import { subirPendientes } from '@logica/cola'
-import type { MiPlan } from '@logica/miPlan'
+import { MiPlan, miPlanValido } from '@logica/miPlan'
 import { ErrorApi, SESION_VENCIDA, SIN_RED, Servicio, pedir } from '@servicios/api'
 import { ApiCasa, Perfil, crearCasa } from '@servicios/casa'
 
@@ -38,6 +38,8 @@ interface ValorCuenta {
 
 const CLAVE_ACTIVA = 'mwas.activa'
 const REINTENTO_MS = 60000
+/** Un plan guardado que ya no existe en el catálogo (P1…P20) se trata como «sin plan». */
+const conPlanValido = (p: Perfil): Perfil => ({ ...p, plan: miPlanValido(p.plan) })
 const clavePerfil = (id: number) => `mwas.cache.${id}.perfil`
 /** Avance del plan que aún no llegó al servidor. */
 const clavePlan = (id: number) => `mwas.cache.${id}.plan`
@@ -144,7 +146,8 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
   }, [activaId, renovar])
 
   const ponerPerfil = useCallback(
-    (p: Perfil) => {
+    (x: Perfil) => {
+      const p = conPlanValido(x)
       /* Una respuesta lenta no puede poner los datos de una persona en la pantalla de otra. */
       if (actual.current === activaId) setPerfil(p)
       if (activaId !== null) void escribir(clavePerfil(activaId), p)
@@ -180,7 +183,7 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
     } catch {
       /* Sin conexión se sigue con la copia del dispositivo. */
       const copia = await leer<Perfil>(clavePerfil(activaId))
-      if (mia()) setPerfil((p) => p ?? copia ?? undefined)
+      if (mia()) setPerfil((p) => p ?? (copia && conPlanValido(copia)) ?? undefined)
     }
   }, [api, activaId, ponerPerfil, subir])
 
@@ -204,7 +207,7 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
     if (activaId === null) return
     const abrir = async () => {
       const copia = await leer<Perfil>(clavePerfil(activaId))
-      if (copia && actual.current === activaId) setPerfil((p) => p ?? copia)
+      if (copia && actual.current === activaId) setPerfil((p) => p ?? conPlanValido(copia))
       try {
         await renovar(activaId)
       } catch {

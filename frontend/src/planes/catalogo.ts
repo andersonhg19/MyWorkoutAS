@@ -1,468 +1,535 @@
+/* El catálogo: cada plan dice de dónde sale, qué tan firme es la evidencia y qué adaptamos. La persona elige el plan
+   y su nivel; la app solo marca uno como recomendado cuando la evidencia lo respalda para su objetivo. */
 import { leerDosis } from './notacion'
-import { P1, P2, P3, P8, P9, P10, P11, P12, P13, P14, P15, P16 } from './tablasCaminar'
-import { P4, P5, P6, P7, P17, P18, P19, P20 } from './tablasCorrer'
-import type { IdPlan, Plan } from './tipos'
+import {
+  CUATRO_CUESTA,
+  CUESTA_AMABLE,
+  DOCE_3_30,
+  INTERVALOS_3_3,
+  MANTENER_PESO,
+  PASEO_COMIDA,
+  PRIMEROS_PASOS,
+  QUEMAR_GRASA,
+  SALUD_OMS,
+} from './tablasCaminar'
+import { CERO_A_5K, CINCO_K_MEJOR, CORRER_CAMINAR, CUATRO_VO2, DIEZ_K, MEDIA_MARATON } from './tablasCorrer'
+import type { Capacidad, DetalleNivel, Fuente, IdPlan, NivelPlan, Plan, Requisito } from './tipos'
 
-export const TABLAS: Record<IdPlan, string[][]> = {
-  P1,
-  P2,
-  P3,
-  P4,
-  P5,
-  P6,
-  P7,
-  P8,
-  P9,
-  P10,
-  P11,
-  P12,
-  P13,
-  P14,
-  P15,
-  P16,
-  P17,
-  P18,
-  P19,
-  P20,
+export const NIVELES: NivelPlan[] = ['principiante', 'intermedio', 'avanzado']
+
+export const TABLAS: Record<IdPlan, Partial<Record<NivelPlan, string[][]>>> = {
+  'primeros-pasos': PRIMEROS_PASOS,
+  'cuesta-amable': CUESTA_AMABLE,
+  'quemar-grasa': QUEMAR_GRASA,
+  'intervalos-3-3': INTERVALOS_3_3,
+  '4x4-cuesta': CUATRO_CUESTA,
+  '12-3-30': DOCE_3_30,
+  'paseo-comida': PASEO_COMIDA,
+  'mantener-peso': MANTENER_PESO,
+  'salud-oms': SALUD_OMS,
+  'cero-a-5k': CERO_A_5K,
+  'correr-caminar': CORRER_CAMINAR,
+  '5k-mejor': CINCO_K_MEJOR,
+  '10k': DIEZ_K,
+  'media-maraton': MEDIA_MARATON,
+  '4x4-vo2': CUATRO_VO2,
 }
 
-type Ficha = Omit<Plan, 'semanas' | 'sesionesPorSemana' | 'sesionesOpcionales' | 'ciclo' | 'minutosMax'> & {
+/* Fuentes compartidas. */
+const F = {
+  donnelly: {
+    cita: 'Donnelly JE et al. ACSM Position Stand: actividad física para bajar de peso y no recuperarlo. Med Sci Sports Exerc 2009;41(2):459–471',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/19127177/',
+    tipo: 'guia',
+  },
+  jayedi: {
+    cita: 'Jayedi A et al. Ejercicio aeróbico y pérdida de peso: metaanálisis dosis-respuesta de 116 ensayos. JAMA Netw Open 2024',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/39724371/',
+    tipo: 'metaanalisis',
+  },
+  garber: {
+    cita: 'Garber CE et al. ACSM Position Stand: cantidad y calidad del ejercicio. Med Sci Sports Exerc 2011;43(7):1334–1359',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/21694556/',
+    tipo: 'guia',
+  },
+  oms: {
+    cita: 'Bull FC et al. Directrices de la OMS 2020 sobre actividad física y comportamiento sedentario. Br J Sports Med 2020;54:1451–1462',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/33239350/',
+    tipo: 'guia',
+  },
+  ehlen: {
+    cita: 'Ehlen KA, Reiser RF, Browning RC. Energética y biomecánica de caminar en cuesta en adultos con obesidad. Med Sci Sports Exerc 2011;43(7):1251–1259',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/21200344/',
+    tipo: 'ensayo',
+  },
+  haight: {
+    cita: 'Haight DJ et al. Caminar lento en cuesta frente a rápido en llano: cargas en la rodilla en adultos con obesidad. J Orthop Res 2014;32:324–330',
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4423394/',
+    tipo: 'ensayo',
+  },
+  wewege: {
+    cita: 'Wewege M et al. Intervalos frente a continuo moderado en la composición corporal con sobrepeso u obesidad: metaanálisis. Obes Rev 2017;18:635–646',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/28401638/',
+    tipo: 'metaanalisis',
+  },
+  riebe: {
+    cita: 'Riebe D et al. Cribado previo al ejercicio del ACSM. Med Sci Sports Exerc 2015;47(11):2473–2479',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/26473759/',
+    tipo: 'guia',
+  },
+  frandsen: {
+    cita: 'Frandsen JSB et al. Picos de distancia por sesión y lesiones por sobrecarga en 5.205 corredores. Br J Sports Med 2025;59:1203–1210',
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/',
+    tipo: 'ensayo',
+  },
+  daniels: {
+    cita: 'Daniels J. Daniels’ Running Formula (zonas E, T e I). Human Kinetics',
+    url: 'https://us.humankinetics.com/products/daniels-running-formula-4th-edition',
+    tipo: 'convencion',
+  },
+  higdon: {
+    cita: 'Hal Higdon, programas de 5K, 10K y media maratón (estructura general; las tablas son nuestras)',
+    url: 'https://www.halhigdon.com/training/',
+    tipo: 'convencion',
+  },
+} satisfies Record<string, Fuente>
+
+type Ficha = Omit<Plan, 'porNivel' | 'niveles' | 'semanas' | 'sesionesPorSemana' | 'minutos' | 'ciclo'> & {
+  requisitos?: Partial<Record<NivelPlan, Requisito>>
   ciclo?: boolean
 }
 
+const caminar30: Requisito = {
+  texto: 'Caminar 30 minutos seguidos sin molestias.',
+  chequeo: { actividad: 'caminar', minutosSeguidos: 30 },
+}
+const correr30: Requisito = {
+  texto: 'Correr 30 minutos seguidos, unas 3 veces por semana.',
+  chequeo: { actividad: 'correr', minutosSeguidos: 30, vecesPorSemana: 3 },
+}
+const AVISO_INTENSO =
+  'Es intenso. Si tienes una enfermedad del corazón, metabólica o renal, o síntomas al esforzarte, pide antes el visto bueno de tu médico.'
+
 const FICHAS: Ficha[] = [
   {
-    id: 'P1',
-    nombre: 'Crear el hábito',
-    paraQuien: 'Para empezar de cero, caminando.',
-    descargas: [4],
+    id: 'primeros-pasos',
+    nombre: 'Primeros pasos',
+    resumen: 'De 5 a 30 minutos de caminata rápida en 12 semanas, para empezar desde cero.',
+    objetivos: ['salud', 'peso'],
+    tipo: 'caminar',
     queEsperar:
-      'Caminar 30 minutos seguidos con comodidad. Por sí solo no llega a los 150 minutos semanales recomendados: suma caminatas fuera de la cinta.',
-    usaCarrera: false,
-    nivelMinimo: 'nada',
-    requiereRevision: false,
-    dureza: 1,
-    pide: {},
-    masSuave: 'P1',
-    sigue: ['P9', 'P14', 'P11'],
-    alVolver: 'P1',
+      'Caminar 30 minutos seguidos a paso vivo, 5 días por semana: los 150 minutos que recomienda la OMS. El cambio de peso, si lo buscas, depende sobre todo de la comida.',
+    requisitos: {},
+    intensidad: 'moderada',
+    fuentes: [
+      {
+        cita: 'NHLBI. Your Guide to Physical Activity and Your Heart (2006), programa de caminata de 12 semanas, p. 27',
+        url: 'https://www.nhlbi.nih.gov/resources/your-guide-physical-activity-and-your-heart',
+        tipo: 'programa',
+      },
+      F.garber,
+    ],
+    evidencia: 'media',
+    origen: 'publicado',
+    adaptacion:
+      'Los minutos y los 5 días por semana son los del NHLBI. Añadimos la velocidad de cinta según tu nivel, sexo y estatura. No es el folleto del NHLBI ni está avalado por él.',
+    atribucion:
+      'Source: National Heart, Lung, and Blood Institute; National Institutes of Health; U.S. Department of Health and Human Services.',
+    descargas: [],
     calentar: 'corto',
-    respaldo: 'Progresión propia hacia los minutos que recomienda la OMS.',
-    origen: 'propio',
   },
   {
-    id: 'P2',
-    nombre: 'Cuestas suaves',
-    paraQuien: 'Para cuidar el peso con bajo impacto, sin correr.',
-    descargas: [4, 8, 12],
+    id: 'cuesta-amable',
+    nombre: 'Cuesta amable',
+    resumen: 'Caminar despacio en cuesta: buen trabajo con menos carga en las rodillas.',
+    objetivos: ['peso', 'salud'],
+    tipo: 'caminar',
     queEsperar:
-      'Más minutos a la semana y la misma cuesta con menos esfuerzo. El cambio en la báscula suele ser pequeño, varía mucho y depende también de la comida.',
-    usaCarrera: false,
-    nivelMinimo: 'poco',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { nivel: 'poco', planDePeso: true },
-    masSuave: 'P1',
-    sigue: ['P3', 'P12', 'P9'],
-    alVolver: 'P1',
-    calentar: 'corto',
-    respaldo:
-      'Adaptado de un estudio pequeño: caminar lento en cuesta es trabajo moderado con menos carga en la rodilla.',
+      'Más minutos y más cuesta con el mismo esfuerzo. Caminar despacio en cuesta reduce la carga en la rodilla frente a caminar rápido en llano, con un estímulo parecido.',
+    requisitos: { intermedio: caminar30 },
+    intensidad: 'moderada',
+    fuentes: [F.ehlen, F.haight, F.garber],
+    evidencia: 'media',
     origen: 'adaptado',
-    url: 'https://doi.org/10.1249/MSS.0b013e3182098a6c',
+    adaptacion:
+      'Los estudios midieron cargas y gasto en sesiones sueltas, no un plan. La progresión de 12 semanas es nuestra: sube primero la cuesta y después la velocidad, una cosa por semana.',
+    aviso: 'No te sujetes a los pasamanos: falsea el esfuerzo. La cuesta alta carga pantorrillas y tendón de Aquiles.',
+    descargas: [4, 8],
+    calentar: 'corto',
   },
   {
-    id: 'P3',
-    nombre: 'Cuestas con cambios',
-    paraQuien: 'Para quien ya se mueve y se aburre con lo continuo.',
-    descargas: [4, 8, 12],
+    id: 'quemar-grasa',
+    nombre: 'Quemar grasa caminando',
+    resumen: 'De 150 a 250–300 minutos por semana en 16 semanas, como pide el ACSM para bajar de peso.',
+    objetivos: ['peso'],
+    tipo: 'caminar',
     queEsperar:
-      'Mejor capacidad y más variedad. Los intervalos no hacen bajar más peso que caminar seguido: elige lo que vayas a sostener.',
-    usaCarrera: false,
-    nivelMinimo: 'regular',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { activo: true, planDePeso: true },
-    masSuave: 'P2',
-    sigue: ['P12', 'P9'],
-    alVolver: 'P2',
-    calentar: 'corto',
-    respaldo: 'En las revisiones, intervalos y continuo empatan en grasa corporal. Aquí lo que cambia es la variedad.',
+      'Con más de 250 minutos por semana la pérdida de peso es clínicamente relevante, sobre todo si se acompaña de dieta. Solo con ejercicio, la pérdida suele ser modesta: unos 0,5 kg por cada 30 minutos semanales.',
+    requisitos: { principiante: caminar30, intermedio: caminar30, avanzado: caminar30 },
+    intensidad: 'moderada',
+    fuentes: [F.donnelly, F.jayedi],
+    evidencia: 'alta',
     origen: 'adaptado',
-    url: 'https://doi.org/10.1111/obr.12532',
-  },
-  {
-    id: 'P4',
-    nombre: 'Más fondo',
-    paraQuien: 'Para aguantar más tiempo, si ya trotas 30 minutos o caminas 45.',
-    descargas: [4, 8, 10],
-    queEsperar: 'Sesiones largas más cómodas y menos pulso al mismo ritmo.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { activo: true, trota: true, minutosCaminando: 45 },
-    masSuave: 'P5',
-    masSuaveCaminando: 'P2',
-    sigue: ['P17', 'P12'],
-    alVolver: 'P1',
+    adaptacion:
+      'El volumen y la intensidad salen del ACSM (empezar en ~150 min y subir a 250–300; 40–59 % de la FC de reserva). La tabla semana a semana es nuestra, con una semana más suave cada cuatro.',
+    descargas: [4, 8, 12],
     calentar: 'corto',
-    respaldo: 'Progresión propia, que sube poco a poco la sesión más larga.',
-    origen: 'propio',
   },
   {
-    id: 'P5',
+    id: 'intervalos-3-3',
+    nombre: 'Intervalos 3+3',
+    resumen: '3 minutos rápido y 3 lento, cinco veces: la caminata por intervalos de la Universidad de Shinshu.',
+    objetivos: ['salud', 'vo2'],
+    tipo: 'caminar',
+    queEsperar:
+      'En el ensayo, más capacidad aeróbica (+9 %), más fuerza de piernas y algo menos de presión arterial que caminar seguido. La mejora crece hasta unos 50–60 minutos rápidos por semana.',
+    requisitos: {},
+    intensidad: 'moderada',
+    fuentes: [
+      {
+        cita: 'Nemoto K et al. Caminata por intervalos de alta intensidad en personas de mediana y mayor edad. Mayo Clin Proc 2007;82(7):803–811',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/17605959/',
+        tipo: 'ensayo',
+      },
+      {
+        cita: 'Masuki S et al. Caminata por intervalos: efectos en 5 años y dosis-respuesta. Mayo Clin Proc 2019;94(12):2415–2426',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/31477320/',
+        tipo: 'ensayo',
+      },
+    ],
+    evidencia: 'media',
+    origen: 'adaptado',
+    adaptacion:
+      'El protocolo (5 × 3 + 3 min, 4 días por semana) es el publicado. Nosotros empezamos con 3 series y llegamos a 5 en la semana 5, y en la cinta el tramo rápido lleva algo de cuesta en lugar de trotar.',
+    descargas: [],
+    calentar: 'corto',
+  },
+  {
+    id: '4x4-cuesta',
+    nombre: '4×4 en cuesta',
+    resumen: '4 tramos de 4 minutos fuertes caminando en cuesta, 3 veces por semana.',
+    objetivos: ['vo2', 'peso'],
+    tipo: 'caminar',
+    queEsperar:
+      'Más capacidad aeróbica que caminar seguido en el mismo tiempo. Para la grasa corporal, los intervalos y el continuo empatan: este plan ahorra tiempo, no quema más.',
+    requisitos: { intermedio: caminar30, avanzado: caminar30 },
+    intensidad: 'vigorosa',
+    fuentes: [
+      {
+        cita: 'Schjerve IE et al. Entrenamiento aeróbico por intervalos y de fuerza en adultos con obesidad. Clin Sci 2008;115:283–293',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/18338980/',
+        tipo: 'ensayo',
+      },
+      F.wewege,
+      F.riebe,
+    ],
+    evidencia: 'media',
+    origen: 'adaptado',
+    adaptacion:
+      'El protocolo (4 × 4 min al 85–95 % de la FC máxima en cuesta, 3 min activos) es el publicado. Empezamos con 2 o 3 series y ponemos la cuesta según tu nivel y el tope de esfuerzo.',
+    aviso: AVISO_INTENSO,
+    descargas: [],
+    calentar: 'largo',
+  },
+  {
+    id: '12-3-30',
+    nombre: '12-3-30 progresivo',
+    resumen: '30 minutos al 12 % a unos 4,8 km/h, al que se llega en 8 semanas.',
+    objetivos: ['peso'],
+    tipo: 'caminar',
+    queEsperar:
+      'Gasto alto sin correr. Solo hay un estudio de una sesión con 14 jóvenes activos: usó más grasa durante el ejercicio, pero eso no equivale a perder más grasa corporal. Nadie ha medido su efecto en el peso.',
+    requisitos: { intermedio: caminar30, avanzado: caminar30 },
+    intensidad: 'vigorosa',
+    fuentes: [
+      {
+        cita: 'Wong MWH et al. 12-3-30 frente a correr al propio ritmo: respuesta aguda. Int J Exerc Sci 2025;18(6):56–64',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11798546/',
+        tipo: 'ensayo',
+      },
+      F.garber,
+    ],
+    evidencia: 'baja',
+    origen: 'adaptado',
+    adaptacion:
+      'El 12-3-30 nació en redes sociales. La llegada gradual a 12 % es nuestra, y la velocidad baja si pasas del tope de tu nivel.',
+    aviso: `${AVISO_INTENSO} Carga mucho pantorrillas y tendón de Aquiles; no te sujetes.`,
+    descargas: [],
+    calentar: 'corto',
+  },
+  {
+    id: 'paseo-comida',
+    nombre: 'Paseo después de comer',
+    resumen: '10 a 15 minutos suaves justo después de comer.',
+    objetivos: ['glucosa'],
+    tipo: 'caminar',
+    queEsperar:
+      'Baja el pico de azúcar después de comer frente a quedarse sentado. Es un efecto del momento sobre la glucosa, no sobre el peso.',
+    requisitos: {},
+    intensidad: 'ligera',
+    fuentes: [
+      {
+        cita: 'Buffey AJ et al. Interrumpir el tiempo sentado con caminatas ligeras: biomarcadores cardiometabólicos. Sports Med 2022;52(8):1765–1787',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/35147898/',
+        tipo: 'metaanalisis',
+      },
+    ],
+    evidencia: 'media',
+    origen: 'adaptado',
+    adaptacion:
+      'Los estudios usan de 2 a 15 minutos tras cada comida. Aquí es una sesión al día, tras la comida principal, y se repite cada 4 semanas.',
+    descargas: [],
+    ciclo: true,
+    calentar: 'ninguno',
+  },
+  {
+    id: 'mantener-peso',
+    nombre: 'Mantener lo perdido',
+    resumen: 'Unos 275 minutos por semana para no recuperar el peso perdido.',
+    objetivos: ['mantener'],
+    tipo: 'caminar',
+    queEsperar:
+      'Quienes mantienen una pérdida de peso importante suelen hacer más de 250 minutos por semana. Se repite cada 4 semanas, sin fecha de fin.',
+    requisitos: { intermedio: caminar30, avanzado: caminar30 },
+    intensidad: 'moderada',
+    fuentes: [
+      F.donnelly,
+      {
+        cita: 'Jakicic JM et al. Ejercicio y mantenimiento de la pérdida de peso a 24 meses. Arch Intern Med 2008;168(14):1550–1559',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2829743/',
+        tipo: 'ensayo',
+      },
+    ],
+    evidencia: 'media',
+    origen: 'adaptado',
+    adaptacion:
+      'El volumen (más de 250 min, ~275 en el seguimiento de Jakicic) es el publicado. El reparto entre continuo, intervalos y cuesta es nuestro.',
+    descargas: [],
+    ciclo: true,
+    calentar: 'corto',
+  },
+  {
+    id: 'salud-oms',
+    nombre: 'Salud base OMS',
+    resumen: '150 a 300 minutos moderados por semana, o su equivalente con tramos más intensos.',
+    objetivos: ['salud'],
+    tipo: 'caminar',
+    queEsperar:
+      'Cumplir la recomendación de la OMS. Suma 2 días de fuerza fuera de la cinta. Se repite cada 4 semanas.',
+    requisitos: { intermedio: caminar30, avanzado: caminar30 },
+    intensidad: 'moderada',
+    fuentes: [F.oms, F.garber],
+    evidencia: 'alta',
+    origen: 'adaptado',
+    adaptacion:
+      'La OMS da minutos por semana, no sesiones. El reparto en 5 sesiones (o 3 moderadas y 2 más intensas) es nuestro.',
+    descargas: [],
+    ciclo: true,
+    calentar: 'corto',
+  },
+  {
+    id: 'cero-a-5k',
     nombre: 'De cero a 5 km',
-    paraQuien: 'Para aprender a correr, si ya caminas 30 minutos.',
-    descargas: [4, 8],
+    resumen: 'De caminar a correr 30 minutos seguidos en 9 semanas, 3 sesiones por semana.',
+    objetivos: ['empezar_a_correr', 'cinco_k'],
+    tipo: 'correr',
     queEsperar:
-      'Trotar unos 36 minutos con dos pausas cortas. A ritmo suave queda cerca de 5 km, no siempre los completa. Repetir semanas es parte del plan.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 2,
-    pide: { activo: true, puedeTrotar: true },
-    masSuave: 'P1',
-    masSuaveCaminando: 'P2',
-    sigue: ['P17', 'P4'],
-    alVolver: 'P1',
-    calentar: 'trote',
-    respaldo: 'Progresión propia de correr y caminar.',
-    origen: 'propio',
-  },
-  {
-    id: 'P6',
-    nombre: 'Mejorar tus 5 km',
-    paraQuien: 'Para quien ya corre 5 km o 35 minutos seguidos.',
-    descargas: [4, 8],
-    queEsperar: 'Puede ayudarte a bajar el tiempo, o a hacer el mismo con menos esfuerzo.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 3,
-    pide: { activo: true, cincoK: true },
-    masSuave: 'P5',
-    masSuaveCaminando: 'P4',
-    sigue: ['P18', 'P20'],
-    alVolver: 'P4',
-    conBase: true,
-    calentar: 'largo',
-    respaldo: 'Progresión propia con la estructura habitual: fácil, series, firme y larga.',
-    origen: 'propio',
-  },
-  {
-    id: 'P7',
-    nombre: 'Intervalos 4×4',
-    paraQuien: 'Para avanzados: seis meses de constancia y 40 minutos seguidos.',
-    descargas: [4, 8],
-    queEsperar: 'En promedio sube la capacidad aeróbica. Es exigente y no a todos les cambia igual.',
-    usaCarrera: true,
-    nivelMinimo: 'activo',
-    requiereRevision: true,
-    dureza: 4,
-    pide: { activo: true, cincoK: true, nivel: 'activo', edadMenorDe: 65, pulsoNormal: true, dias: 3 },
-    masSuave: 'P6',
-    masSuaveCaminando: 'P4',
-    sigue: ['P20', 'P18'],
-    alVolver: 'P4',
-    conBase: true,
-    calentar: 'largo',
-    respaldo: 'En un ensayo con 40 hombres sanos, este método subió la capacidad cerca de 7 % en 8 semanas.',
+      'Correr 30 minutos seguidos. Según tu ritmo, son unos 3,5 a 5 km. Repetir semanas es normal: puedes tardar más de 9.',
+    requisitos: {},
+    intensidad: 'moderada',
+    fuentes: [
+      {
+        cita: 'Basado en el programa Couch to 5K del NHS (Reino Unido), plan de 9 semanas. Couch to 5K es marca de su titular',
+        url: 'https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/',
+        tipo: 'programa',
+      },
+      F.frandsen,
+    ],
+    evidencia: 'media',
     origen: 'adaptado',
-    url: 'https://doi.org/10.1249/mss.0b013e3180304570',
+    adaptacion:
+      'Tomamos solo la secuencia de minutos corriendo y caminando de cada semana, con nombre y textos propios. Añadimos las velocidades de cinta según tu nivel y sexo, y la opción de repetir la semana. No está avalado por el NHS.',
+    descargas: [],
+    calentar: 'corto',
   },
   {
-    id: 'P8',
-    nombre: 'Mantener con poco tiempo',
-    paraQuien: 'Para conservar lo ganado después de otro plan.',
+    id: 'correr-caminar',
+    nombre: 'Correr y caminar alternando',
+    resumen: 'Tramos corriendo con pausas de 30 segundos caminando, que se alargan cada semana.',
+    objetivos: ['empezar_a_correr', 'cinco_k', 'diez_k'],
+    tipo: 'correr',
+    queEsperar:
+      'Correr más tiempo con menos fatiga gracias a las pausas. No hay ensayos que muestren menos lesiones con este método: es una forma cómoda de sumar minutos.',
+    requisitos: {
+      intermedio: { texto: 'Correr 20 minutos seguidos.', chequeo: { actividad: 'correr', minutosSeguidos: 20 } },
+    },
+    intensidad: 'moderada',
+    fuentes: [
+      {
+        cita: 'Galloway J. Método Run Walk Run® (pausas de 30 s caminando)',
+        url: 'https://www.jeffgalloway.com/training/run-walk/',
+        tipo: 'convencion',
+      },
+      F.frandsen,
+    ],
+    evidencia: 'baja',
+    origen: 'propio',
+    adaptacion:
+      'De Galloway tomamos solo la idea de las pausas cortas caminando. La tabla es nuestra; la sesión sube cerca de un 10 % por semana.',
     descargas: [4],
-    queEsperar: 'Conservar tu condición con dos sesiones cortas. No cubre los 150 minutos semanales recomendados.',
-    usaCarrera: false,
-    nivelMinimo: 'regular',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { activo: true },
-    masSuave: 'P1',
-    sigue: [],
-    alVolver: 'P1',
-    ciclo: true,
     calentar: 'corto',
-    respaldo: 'Adaptado de una revisión: la condición se conserva con menos sesiones si se mantiene la intensidad.',
-    origen: 'adaptado',
-    url: 'https://doi.org/10.1519/JSC.0000000000003964',
   },
   {
-    id: 'P9',
-    nombre: 'Caminata japonesa',
-    paraQuien: 'Para ganar fuerza y aire caminando, con tramos de 3 minutos.',
-    descargas: [4, 8, 12],
+    id: '5k-mejor',
+    nombre: '5 km mejor',
+    resumen: 'Para bajar tu tiempo en 5 km con una o dos sesiones de calidad por semana.',
+    objetivos: ['cinco_k'],
+    tipo: 'correr',
     queEsperar:
-      'Más capacidad y piernas más fuertes. En el estudio la mejora llegó tras cinco meses: este plan es el comienzo.',
-    usaCarrera: false,
-    nivelMinimo: 'poco',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { nivel: 'poco' },
-    masSuave: 'P1',
-    sigue: ['P3', 'P12', 'P15'],
-    alVolver: 'P1',
-    calentar: 'corto',
-    respaldo:
-      'En un ensayo de 5 meses con 246 personas de unos 63 años, este método dio 13 % más fuerza al extender la rodilla y 9 % más capacidad. Aquí usamos cuesta para no exigir más velocidad.',
-    origen: 'adaptado',
-    url: 'https://doi.org/10.4065/82.7.803',
-  },
-  {
-    id: 'P10',
-    nombre: 'Paso firme',
-    paraQuien: 'Para mayores de 65, o para volver a moverse sin prisa.',
-    descargas: [4, 8, 12],
-    queEsperar:
-      'Caminar con más seguridad y cansarte menos. No reemplaza los ejercicios de fuerza y equilibrio: hazlos aparte.',
-    usaCarrera: false,
-    nivelMinimo: 'nada',
-    requiereRevision: false,
-    dureza: 1,
-    pide: {},
-    masSuave: 'P1',
-    sigue: ['P9', 'P14', 'P11'],
-    alVolver: 'P10',
-    calentar: 'corto',
-    respaldo: 'Progresión propia. Los estudios de cinta en mayores son pequeños, aunque apuntan a mejor equilibrio.',
+      'Puede ayudarte a bajar el tiempo o a hacerlo con menos esfuerzo. La semana 8 termina con una prueba de 5 km para medir tu ritmo.',
+    requisitos: { intermedio: correr30, avanzado: correr30 },
+    intensidad: 'vigorosa',
+    fuentes: [F.daniels, F.higdon, F.frandsen],
+    evidencia: 'baja',
     origen: 'propio',
-  },
-  {
-    id: 'P11',
-    nombre: 'Cortas después de comer',
-    paraQuien: 'Para días llenos: de 15 a 25 minutos, cinco veces por semana.',
+    adaptacion:
+      'Ritmos de las zonas de Daniels sobre tu ritmo de 5 km y estructura de 8 semanas como la de los planes clásicos. Las tablas son nuestras.',
+    aviso: AVISO_INTENSO,
     descargas: [4],
+    calentar: 'largo',
+  },
+  {
+    id: '10k',
+    nombre: '10 km',
+    resumen: 'De 30 a unos 50–70 minutos corriendo en 8 semanas.',
+    objetivos: ['diez_k'],
+    tipo: 'correr',
     queEsperar:
-      'Sumar minutos sin reorganizar el día. Caminar suave también modera el azúcar después de comer; no reemplaza un tratamiento.',
-    usaCarrera: false,
-    nivelMinimo: 'nada',
-    requiereRevision: false,
-    dureza: 1,
-    pide: {},
-    masSuave: 'P1',
-    sigue: ['P14', 'P9', 'P1'],
-    alVolver: 'P11',
-    calentar: 'corto',
-    respaldo:
-      'Con el mismo total, repartir el ejercicio en ratos da beneficios parecidos a hacerlo seguido (19 estudios, 1.080 personas).',
-    origen: 'adaptado',
-    url: 'https://doi.org/10.1007/s40279-019-01145-2',
-  },
-  {
-    id: 'P12',
-    nombre: 'Preparar una montaña',
-    paraQuien: 'Para llegar a una caminata con subida, sin correr.',
-    descargas: [4, 8],
-    queEsperar: 'Subir una hora con más comodidad. La cinta no entrena la bajada: practícala también afuera.',
-    usaCarrera: false,
-    nivelMinimo: 'regular',
-    requiereRevision: false,
-    dureza: 3,
-    pide: { activo: true, minutos: 45 },
-    masSuave: 'P2',
-    sigue: ['P13', 'P8'],
-    alVolver: 'P2',
-    calentar: 'corto',
-    respaldo: 'Progresión propia: sube poco a poco los minutos y la cuesta.',
+      'Correr unos 50 minutos seguidos (principiante) o 70 (intermedio). Con eso muchas personas completan 10 km; a ritmo suave puede quedar algo corto.',
+    requisitos: { principiante: correr30, intermedio: correr30 },
+    intensidad: 'vigorosa',
+    fuentes: [F.higdon, F.daniels, F.frandsen],
+    evidencia: 'baja',
     origen: 'propio',
+    adaptacion:
+      'Semanas, días y tirada larga como en los planes clásicos de 10 km, pasados a minutos. La larga sube como mucho ~10 % por semana. Las tablas son nuestras.',
+    aviso: AVISO_INTENSO,
+    descargas: [4, 8],
+    calentar: 'corto',
   },
   {
-    id: 'P13',
-    nombre: 'Camino al 12-3-30',
-    paraQuien: 'Para llegar por etapas a los 30 minutos al 12 %.',
-    descargas: [4, 8],
+    id: 'media-maraton',
+    nombre: 'Media maratón',
+    resumen: '12 semanas, 4 carreras por semana; la sesión larga llega a 1 h 40 o 2 h.',
+    objetivos: ['media'],
+    tipo: 'correr',
     queEsperar:
-      'Completar la sesión sin agarrarte de la baranda. Es intensa, y no hace bajar más peso que otras formas de moverte.',
-    usaCarrera: false,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 3,
-    pide: { activo: true, edadMenorDe: 65 },
-    masSuave: 'P2',
-    sigue: ['P8', 'P12'],
-    alVolver: 'P2',
-    calentar: 'corto',
-    respaldo:
-      'La rutina viene de las redes. Un estudio midió su gasto en 14 personas; la progresión hasta llegar a ella es nuestra.',
+      'Prepararte para 21 km. Las sesiones largas en cinta piden agua, ventilación y paciencia; puedes hacer algunas al aire libre.',
+    requisitos: {
+      principiante: {
+        texto: 'Correr unos 5 km (30–40 min) 3 o 4 veces por semana.',
+        chequeo: { actividad: 'correr', minutosSeguidos: 35, vecesPorSemana: 3 },
+      },
+      intermedio: {
+        texto: 'Correr 45 minutos seguidos, 4 veces por semana.',
+        chequeo: { actividad: 'correr', minutosSeguidos: 45, vecesPorSemana: 4 },
+      },
+    },
+    intensidad: 'vigorosa',
+    fuentes: [F.higdon, F.daniels, F.frandsen],
+    evidencia: 'baja',
     origen: 'propio',
-    url: 'https://doi.org/10.70252/UBIX5911',
-  },
-  {
-    id: 'P14',
-    nombre: 'Caminar más rápido',
-    paraQuien: 'Para subir tu paso en plano, sin cuesta ni trote.',
+    adaptacion:
+      'Estructura de 12 semanas con 4 carreras como en los planes clásicos de media maratón, en minutos y con la larga subiendo ~10 % por semana. Las tablas son nuestras.',
+    aviso: `${AVISO_INTENSO} En sesiones de más de una hora, bebe agua y ventila la habitación.`,
     descargas: [4, 8],
-    queEsperar: 'Que tu paso rápido de hoy se sienta normal.',
-    usaCarrera: false,
-    nivelMinimo: 'poco',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { nivel: 'poco' },
-    masSuave: 'P1',
-    sigue: ['P15', 'P9'],
-    alVolver: 'P1',
     calentar: 'corto',
-    respaldo: 'Progresión propia. Como guía, unos 100 pasos por minuto suelen ser esfuerzo moderado.',
-    origen: 'propio',
-    url: 'https://doi.org/10.1186/s12966-019-0769-6',
   },
   {
-    id: 'P15',
-    nombre: 'Caminar una hora',
-    paraQuien: 'Para aguantar una hora seguida y sumar minutos.',
-    descargas: [4, 8],
-    queEsperar: 'Una hora de caminata cómoda, y más de 160 minutos por semana al final.',
-    usaCarrera: false,
-    nivelMinimo: 'poco',
-    requiereRevision: false,
-    dureza: 2,
-    pide: { nivel: 'poco', minutos: 60 },
-    masSuave: 'P1',
-    sigue: ['P12', 'P9'],
-    alVolver: 'P1',
-    calentar: 'corto',
-    respaldo: 'Progresión propia hacia los 150 a 300 minutos semanales que recomienda la OMS.',
-    origen: 'propio',
-  },
-  {
-    id: 'P16',
-    nombre: 'Minuto a minuto',
-    paraQuien: 'Para quien ya se mueve y tiene media hora o menos.',
-    descargas: [4],
-    queEsperar: 'Mejor capacidad con poco tiempo. Suma caminatas suaves otros días: aquí no llegas a 150 minutos.',
-    usaCarrera: false,
-    nivelMinimo: 'regular',
-    requiereRevision: false,
-    dureza: 3,
-    pide: { activo: true },
-    masSuave: 'P11',
-    sigue: ['P9', 'P8'],
-    alVolver: 'P11',
-    calentar: 'corto',
-    respaldo: 'Adaptado de un ensayo pequeño en personas con prediabetes, que subió hasta 10 tramos de un minuto.',
+    id: '4x4-vo2',
+    nombre: '4×4 para tu capacidad',
+    resumen: '4 tramos de 4 minutos fuertes corriendo, con 3 minutos suaves entre ellos.',
+    objetivos: ['vo2'],
+    tipo: 'correr',
+    queEsperar:
+      'En el ensayo, el consumo máximo de oxígeno subió más (~7 %) que con trabajo continuo del mismo total, en 8 semanas.',
+    requisitos: { intermedio: correr30, avanzado: correr30 },
+    intensidad: 'vigorosa',
+    fuentes: [
+      {
+        cita: 'Helgerud J et al. Los intervalos aeróbicos de alta intensidad mejoran el VO2máx más que el entrenamiento moderado. Med Sci Sports Exerc 2007;39(4):665–671',
+        url: 'https://pubmed.ncbi.nlm.nih.gov/17414804/',
+        tipo: 'ensayo',
+      },
+      {
+        cita: 'Stensvold D et al. Generation 100: 4×4 dos veces por semana en personas mayores. BMJ 2020;371:m3485',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7539760/',
+        tipo: 'ensayo',
+      },
+      F.riebe,
+    ],
+    evidencia: 'media',
     origen: 'adaptado',
-    url: 'https://doi.org/10.1155/2015/191595',
-  },
-  {
-    id: 'P17',
-    nombre: 'Correr y caminar',
-    paraQuien: 'Para correr más rato con pausas, si ya trotas 20 minutos.',
-    descargas: [4, 8],
-    queEsperar: 'Sesiones de hasta 65 minutos con pausas de un minuto. Las pausas son parte del método, no una falla.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 2,
-    pide: { activo: true, trota: true, minutos: 60 },
-    masSuave: 'P5',
-    masSuaveCaminando: 'P2',
-    sigue: ['P6', 'P4'],
-    alVolver: 'P5',
-    calentar: 'corto',
-    respaldo:
-      'En 42 maratonistas aficionados, caminar a ratos dio tiempos parecidos y menos dolor muscular. La progresión es nuestra.',
-    origen: 'adaptado',
-    url: 'https://doi.org/10.1016/j.jsams.2014.11.010',
-  },
-  {
-    id: 'P18',
-    nombre: 'De 5 a 10 km',
-    paraQuien: 'Para quien ya corre 5 km y quiere el doble.',
-    descargas: [4, 8, 12],
-    queEsperar: 'Correr unos 75 minutos seguidos. Según tu ritmo, queda cerca de 10 km.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 3,
-    pide: { activo: true, cincoK: true, dias: 3, minutos: 90 },
-    masSuave: 'P4',
-    masSuaveCaminando: 'P2',
-    sigue: ['P20', 'P19'],
-    alVolver: 'P4',
-    conBase: true,
+    adaptacion:
+      'El protocolo (4 × 4 min al 90–95 % de la FC máxima, 3 min al 70 %, 3 por semana, 8 semanas) es el publicado; el nivel intermedio hace 2 por semana, como Generation 100. Las velocidades salen de tu ritmo de 5 km.',
+    aviso: AVISO_INTENSO,
+    descargas: [],
     calentar: 'largo',
-    respaldo:
-      'Progresión propia, casi toda suave. En 30 corredores aficionados, dos repartos de intensidad mejoraron los 10 km sin diferencia clara.',
-    origen: 'propio',
-    url: 'https://doi.org/10.1123/ijspp.2012-0350',
-  },
-  {
-    id: 'P19',
-    nombre: 'Cuestas corriendo',
-    paraQuien: 'Para corredores que quieren más fuerza.',
-    descargas: [4, 8],
-    queEsperar: 'Correr más suelto a tu ritmo de siempre. Cuida las pantorrillas y el tendón de Aquiles.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 4,
-    pide: { activo: true, cincoK: true, edadMenorDe: 65, pulsoNormal: true },
-    masSuave: 'P6',
-    masSuaveCaminando: 'P2',
-    sigue: ['P20', 'P18'],
-    alVolver: 'P4',
-    conBase: true,
-    calentar: 'largo',
-    respaldo: 'Un ensayo de 6 semanas con 20 corredores mejoró su rendimiento. Son pocos y estaban muy entrenados.',
-    origen: 'adaptado',
-    url: 'https://doi.org/10.1123/ijspp.8.6.639',
-  },
-  {
-    id: 'P20',
-    nombre: 'Mantener corriendo',
-    paraQuien: 'Para conservar lo ganado sin perseguir una carrera.',
-    descargas: [4],
-    queEsperar: 'Seguir en forma con tres sesiones por semana. Se repite cada cuatro semanas.',
-    usaCarrera: true,
-    nivelMinimo: 'regular',
-    requiereRevision: true,
-    dureza: 3,
-    pide: { activo: true, cincoK: true },
-    masSuave: 'P8',
-    sigue: [],
-    alVolver: 'P5',
-    conBase: true,
-    ciclo: true,
-    calentar: 'largo',
-    respaldo: 'Reparto propio: una sesión fuerte y dos fáciles.',
-    origen: 'propio',
   },
 ]
 
-const MIN_PRUEBA = 31.5
+const MIN_PRUEBA_5K = 31.5
+const fijosDe = (calentar: Plan['calentar']): number => ({ corto: 10, largo: 15, ninguno: 0 })[calentar]
+
 const minutosDe = (texto: string, calentar: Plan['calentar']): number => {
-  const { opcional, prueba5k, veces, bloques } = leerDosis(texto)
-  if (opcional) return 0
-  const fijos = calentar === 'largo' ? 15 : 10
-  return fijos + (prueba5k ? MIN_PRUEBA : veces * bloques.reduce((t, b) => t + b.min, 0))
+  const { prueba5k, veces, bloques } = leerDosis(texto)
+  return fijosDe(calentar) + (prueba5k ? MIN_PRUEBA_5K : veces * bloques.reduce((t, b) => t + b.min, 0))
+}
+
+const opcionales = (semana: string[]) => semana.filter((s) => s.startsWith('?')).length
+
+const detalle = (tabla: string[][], ficha: Ficha, nivel: NivelPlan): DetalleNivel => {
+  const obligatorias = tabla.flat().filter((s) => !s.startsWith('?'))
+  const minutos = obligatorias.map((s) => minutosDe(s, ficha.calentar))
+  return {
+    sesionesPorSemana: tabla[0].length - opcionales(tabla[0]),
+    sesionesOpcionales: Math.max(...tabla.map(opcionales)),
+    minutos: [Math.round(Math.min(...minutos)), Math.round(Math.max(...minutos))],
+    requisito: ficha.requisitos?.[nivel] ?? null,
+  }
 }
 
 const completar = (ficha: Ficha): Plan => {
-  const tabla = TABLAS[ficha.id]
-  const opcionales = (semana: string[]) => semana.filter((s) => s.startsWith('?')).length
+  const { requisitos: _, ...resto } = ficha
+  const tablas = TABLAS[ficha.id]
+  const niveles = NIVELES.filter((n) => tablas[n])
+  const porNivel = Object.fromEntries(niveles.map((n) => [n, detalle(tablas[n]!, ficha, n)]))
+  const todos = Object.values(porNivel)
   return {
-    ...ficha,
-    semanas: tabla.length,
-    sesionesPorSemana: tabla[0].length - opcionales(tabla[0]),
-    sesionesOpcionales: Math.max(...tabla.map(opcionales)),
+    ...resto,
+    niveles,
+    porNivel,
+    semanas: tablas[niveles[0]]!.length,
+    sesionesPorSemana: [
+      Math.min(...todos.map((d) => d.sesionesPorSemana)),
+      Math.max(...todos.map((d) => d.sesionesPorSemana)),
+    ],
+    minutos: [Math.min(...todos.map((d) => d.minutos[0])), Math.max(...todos.map((d) => d.minutos[1]))],
     ciclo: !!ficha.ciclo,
-    minutosMax: Math.max(...tabla.flat().map((x) => minutosDe(x, ficha.calentar))),
   }
 }
 
 export const PLANES: Plan[] = FICHAS.map(completar)
 
+export const esIdPlan = (id: unknown): id is IdPlan => typeof id === 'string' && PLANES.some((p) => p.id === id)
+
 export const planDe = (id: IdPlan): Plan => {
   const plan = PLANES.find((p) => p.id === id)
-  if (!plan) throw new RangeError(`No existe el plan ${id}`)
+  if (!plan) throw new RangeError(`No existe el plan ${String(id)}`)
   return plan
 }
 
-/** Semana dentro de la tabla: el plan de mantenimiento da la vuelta, los demás terminan. */
+/** Semana dentro de la tabla: los planes de ciclo dan la vuelta, los demás terminan. */
 export const filaDe = (id: IdPlan, semana: number): number => {
   const plan = planDe(id)
   if (!Number.isInteger(semana) || semana < 1 || (!plan.ciclo && semana > plan.semanas)) {
@@ -471,4 +538,21 @@ export const filaDe = (id: IdPlan, semana: number): number => {
   return (semana - 1) % plan.semanas
 }
 
+export const tablaDe = (id: IdPlan, nivel: NivelPlan): string[][] => {
+  const tabla = TABLAS[id][nivel]
+  if (!tabla) throw new RangeError(`El plan ${id} no tiene nivel ${nivel}`)
+  return tabla
+}
+
 export const esDescarga = (id: IdPlan, semana: number): boolean => planDe(id).descargas.includes(filaDe(id, semana) + 1)
+
+/** null si no se sabe: la persona no lo ha dicho. */
+export const cumpleRequisito = (r: Requisito | null, c: Capacidad): boolean | null => {
+  if (!r?.chequeo) return true
+  const { actividad, minutosSeguidos, vecesPorSemana } = r.chequeo
+  const minutos = actividad === 'caminar' ? (c.caminarMin ?? c.correrMin) : c.correrMin
+  if (minutos === undefined) return null
+  if (minutos < minutosSeguidos) return false
+  if (vecesPorSemana === undefined) return true
+  return c.vecesPorSemana === undefined ? null : c.vecesPorSemana >= vecesPorSemana
+}

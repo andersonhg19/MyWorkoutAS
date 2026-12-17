@@ -81,8 +81,8 @@ const FOTOS: Record<string, [string, ImageSourcePropType][]> = {
 export type GrupoFoto = TipoArte | 'comida' | 'juntos'
 
 /** La portada de un plan de la cinta: correr, cuestas o caminar. */
-export const grupoDePlan = (p: { usaCarrera?: boolean; nombre: string }): TipoArte =>
-  p.usaCarrera ? 'correr' : /cuesta|montaña|12-3-30/i.test(p.nombre) ? 'cuesta' : 'caminar'
+export const grupoDePlan = (p: { usaCarrera?: boolean; tipo?: string; nombre: string }): TipoArte =>
+  p.usaCarrera || p.tipo === 'correr' ? 'correr' : /cuesta|montaña|12-3-30/i.test(p.nombre) ? 'cuesta' : 'caminar'
 
 const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7)
 

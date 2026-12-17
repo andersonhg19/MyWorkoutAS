@@ -5,8 +5,12 @@ import type { Metas } from '@logica/metas'
 import type { MiPlan } from '@logica/miPlan'
 import type { Muestra } from '@sesion'
 
-import type { Nivel, Objetivo, RespuestasCribado } from '../planes'
+import type { NivelDeclarado, RespuestasCribado } from '../planes'
 import type { Servicio } from './api'
+
+/** Lo que la persona dice que busca en el formulario. No elige el plan: lo elige ella en Planes. */
+export type ObjetivoDeclarado =
+  'habito' | 'peso' | 'resistencia' | 'cinco_k' | 'diez_k' | 'vo2' | 'montana' | 'poco_tiempo' | 'mantener'
 
 export interface Casa {
   nombre: string
@@ -24,8 +28,8 @@ export interface Perfil {
   diasSemana: 2 | 3 | 4 | 5
   enTabla: boolean
   entreno: {
-    nivel: Nivel
-    objetivo: Objetivo
+    nivel: NivelDeclarado
+    objetivo: ObjetivoDeclarado
     minutos: number
     corre: boolean
     cribado: RespuestasCribado
