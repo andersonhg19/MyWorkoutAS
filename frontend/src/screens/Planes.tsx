@@ -28,9 +28,12 @@ import { elegirArchivo } from '@utils/dispositivo'
 
 import {
   IdPlan,
+  NIVELES,
   NivelPlan,
+  Objetivo,
   PLANES,
   Plan,
+  TipoPlan,
   TipoSuelta,
   bloqueoDe,
   evaluarCribado,
@@ -201,41 +204,86 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
   )
 }
 
-type Filtro = 'mios' | 'caminar' | 'correr' | 'todos'
+const NOMBRE_OBJETIVO_CINTA: Record<Objetivo, string> = {
+  peso: 'Bajar de peso',
+  salud: 'Salud',
+  glucosa: 'Azúcar en sangre',
+  vo2: 'Más capacidad',
+  mantener: 'Mantener el peso',
+  empezar_a_correr: 'Empezar a correr',
+  cinco_k: '5 km',
+  diez_k: '10 km',
+  media: 'Media maratón',
+}
+const NOMBRE_NIVEL_CINTA: Record<NivelPlan, string> = {
+  principiante: 'Principiante',
+  intermedio: 'Intermedio',
+  avanzado: 'Avanzado',
+}
 
+/** Como FitShow: la persona filtra por objetivo, nivel y tipo, y elige. "Recomendado" solo si la evidencia lo respalda. */
 const Catalogo: React.FC<Comun> = ({ ir }) => {
   const { perfil } = useCuenta()
   const c = useColores()
   const t = useT()
-  const [filtro, setFiltro] = useState<Filtro>(perfil ? 'mios' : 'todos')
-  const fichas = useMemo(() => {
-    if (!perfil) return PLANES.map((plan) => ({ plan, faltan: [] as string[], recomendado: false }))
-    const persona = perfilDeEntreno(perfil)
-    const cribado = evaluarCribado(perfil.entreno.cribado)
-    const { sugerencias } = sugerirPlanes({
-      sexo: persona.sexo,
-      cribado,
-      edad: persona.edad,
-      embarazo: persona.embarazo,
+  const [objetivo, setObjetivo] = useState<Objetivo | 'todos'>('todos')
+  const [nivel, setNivel] = useState<NivelPlan | 'todos'>('todos')
+  const [tipo, setTipo] = useState<TipoPlan | 'todos'>('todos')
+  const { fichas, porque } = useMemo(() => {
+    const persona = perfil ? perfilDeEntreno(perfil) : null
+    const r = sugerirPlanes({
+      sexo: persona?.sexo ?? 'X',
+      objetivo: objetivo === 'todos' ? undefined : objetivo,
+      nivel: nivel === 'todos' ? undefined : nivel,
+      tipo: tipo === 'todos' ? undefined : tipo,
+      cribado: perfil ? evaluarCribado(perfil.entreno.cribado) : null,
+      edad: persona?.edad,
+      embarazo: persona?.embarazo,
     })
-    return sugerencias.map((s) => ({ plan: s.plan, faltan: s.bloqueo ? [s.bloqueo] : [], recomendado: s.recomendado }))
-  }, [perfil])
+    return {
+      fichas: r.sugerencias.map((x) => ({
+        plan: x.plan,
+        faltan: x.bloqueo ? [x.bloqueo] : [],
+        /* Sin objetivo elegido no hay a quién recomendar nada: la persona explora. */
+        recomendado: objetivo !== 'todos' && x.recomendado,
+        motivo: objetivo !== 'todos' && x.recomendado ? x.porque[0] : undefined,
+      })),
+      porque: objetivo !== 'todos' && !r.recomendado ? r.porque : null,
+    }
+  }, [perfil, objetivo, nivel, tipo])
   const enCurso = perfil?.plan && !perfil.plan.terminado ? perfil.plan.id : null
-  const visibles = fichas.filter(
-    ({ plan, faltan }) =>
-      plan.id !== enCurso && (filtro === 'todos' || (filtro === 'mios' ? !faltan.length : plan.tipo === filtro)),
-  )
-  const opciones: [Filtro, string][] = [
-    ['caminar', t('planes.caminar', 'Caminar')],
-    ['correr', t('planes.correr', 'Correr')],
-    ['todos', t('planes.todos', 'Todos')],
-  ]
-  if (perfil) opciones.unshift(['mios', t('planes.mios', 'Para ti')])
+  const visibles = fichas.filter(({ plan }) => plan.id !== enCurso)
+  const todos = ['todos', t('planes.todos', 'Todos')] as const
   return (
     <Panel>
-      <Chips valor={filtro} opciones={opciones} alElegir={setFiltro} />
+      <Chips
+        rotulo={t('planes.objetivo', 'Objetivo')}
+        valor={objetivo}
+        opciones={[
+          todos,
+          ...(Object.keys(NOMBRE_OBJETIVO_CINTA) as Objetivo[]).map((o) => [o, NOMBRE_OBJETIVO_CINTA[o]] as const),
+        ]}
+        alElegir={setObjetivo}
+      />
+      <Chips
+        rotulo={t('planes.nivel', 'Nivel')}
+        valor={nivel}
+        opciones={[todos, ...NIVELES.map((n) => [n, NOMBRE_NIVEL_CINTA[n]] as const)]}
+        alElegir={setNivel}
+      />
+      <Chips
+        rotulo={t('planes.tipo', 'Tipo')}
+        valor={tipo}
+        opciones={[todos, ['caminar', t('planes.caminar', 'Caminar')], ['correr', t('planes.correr', 'Correr')]]}
+        alElegir={setTipo}
+      />
+      {porque && (
+        <Texto tam={15} color={c.tinta2}>
+          {porque}
+        </Texto>
+      )}
       {!visibles.length && <Texto>{t('planes.ninguno', 'Ningún plan cumple esos filtros.')}</Texto>}
-      {visibles.map(({ plan, faltan, recomendado }) => {
+      {visibles.map(({ plan, faltan, recomendado, motivo }) => {
         const detalle = recomendado
           ? t('planes.recomendado', 'Recomendado')
           : t('planes.semanas', '{n} semanas', { n: plan.semanas })
@@ -266,6 +314,11 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
                 etiqueta={`${plan.nombre}: ${detalle}`}
                 alTocar={() => ir(`planes/${plan.id}`)}
               />
+            )}
+            {motivo && (
+              <Texto tam={14} color={c.tinta2}>
+                {motivo}
+              </Texto>
             )}
             {faltan.length > 0 && (
               <Texto tam={15} color={c.aviso}>

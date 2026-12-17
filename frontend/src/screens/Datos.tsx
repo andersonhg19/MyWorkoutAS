@@ -106,26 +106,14 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
     }
   }
 
-  const objetivos = [
-    ['peso', t('objetivo.peso', 'Bajar de peso')],
-    ['habito', t('objetivo.habito', 'Crear el hábito')],
-    ['resistencia', t('objetivo.resistencia', 'Aguantar más')],
-    ['cinco_k', t('objetivo.cinco_k', 'Correr 5 km')],
-    ['diez_k', t('objetivo.diez_k', 'Correr 10 km')],
-    ['montana', t('objetivo.montana', 'Subir una montaña')],
-    ['poco_tiempo', t('objetivo.poco_tiempo', 'Tengo poco tiempo')],
-    ['vo2', t('objetivo.vo2', 'Mejorar mi capacidad')],
-    ['mantener', t('objetivo.mantener', 'Mantenerme')],
-  ] as const
   const dias = ([2, 3, 4, 5] as const).map((n) => [n, String(n)] as const)
-  const minutos = [10, 15, 20, 30, 45, 60, 75, 90].map((n) => [n, `${n} min`] as const)
   const siNo = [
     [true, t('comun.si', 'Sí')],
     [false, t('comun.no', 'No')],
   ] as const
   return (
     <Pagina
-      titulo={perfil ? t('datos.titulo', 'Mis datos y mi meta') : t('datos.nuevo', 'Cuéntanos de ti')}
+      titulo={perfil ? t('datos.titulo', 'Mis datos') : t('datos.nuevo', 'Cuéntanos de ti')}
       alVolver={{ texto: t('comun.volver', 'Volver'), ir: alTerminar }}
     >
       <Bloque
@@ -181,26 +169,9 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
 
       <Bloque
         plegado={!!perfil}
-        titulo={t('datos.meta', 'Tu meta')}
-        resumen={`${objetivos.find(([x]) => x === p.entreno.objetivo)?.[1] ?? ''} · ${p.diasSemana} ${t('datos.dias_corto', 'días')} · ${p.entreno.minutos} min`}
+        titulo={t('datos.ritmo', 'Tus días y tu ritmo')}
+        resumen={`${p.diasSemana} ${t('datos.dias_corto', 'días')}`}
       >
-        <Opciones
-          rotulo={t('datos.nivel', '¿Cuánto te mueves hoy?')}
-          valor={p.entreno.nivel}
-          opciones={[
-            ['nada', t('nivel.nada', 'Casi nada')],
-            ['poco', t('nivel.poco', 'Un poco')],
-            ['regular', t('nivel.regular', 'Cada semana')],
-            ['activo', t('nivel.activo', 'Bastante')],
-          ]}
-          alElegir={(nivel) => ponerEntreno({ nivel })}
-        />
-        <Opciones
-          rotulo={t('datos.objetivo', '¿Qué buscas?')}
-          valor={p.entreno.objetivo}
-          opciones={objetivos}
-          alElegir={(objetivo) => ponerEntreno({ objetivo })}
-        />
         <Opciones
           rotulo={t('datos.dias', 'Días por semana')}
           valor={p.diasSemana}
@@ -208,13 +179,7 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
           alElegir={(diasSemana) => poner({ diasSemana })}
         />
         <Opciones
-          rotulo={t('datos.minutos', 'Tiempo por sesión')}
-          valor={p.entreno.minutos}
-          opciones={minutos}
-          alElegir={(x) => ponerEntreno({ minutos: x })}
-        />
-        <Opciones
-          rotulo={t('datos.correr', '¿Quieres tramos corriendo?')}
+          rotulo={t('datos.correr', '¿Ya corres algo?')}
           valor={p.entreno.corre}
           opciones={siNo}
           alElegir={(x) => ponerEntreno({ corre: x })}

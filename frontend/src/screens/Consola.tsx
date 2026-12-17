@@ -7,6 +7,7 @@ import { Anillos, COLORES_ANILLOS, UnAnillo } from '@componentes/Anillos'
 import { Boton } from '@componentes/Boton'
 import { Control } from '@componentes/Control'
 import { Dato } from '@componentes/Dato'
+import { Mascota } from '@componentes/Mascota'
 import { Barra } from '@componentes/Panel'
 import { Silueta, escalonesDe } from '@componentes/Silueta'
 import { Stop } from '@componentes/Stop'
@@ -267,6 +268,11 @@ export const Consola: React.FC<Props> = (p) => {
             )}
           </View>
           {tramo && !baja && <Texto tam={20} peso="fuerte">{`${NOMBRES[tramo.intencion]}, cambia en ${cambio}`}</Texto>}
+          {!baja && l.velocidad > 0 && (
+            <View style={{ alignItems: 'center' }} pointerEvents="none">
+              <Mascota pose="corre" tam={64} ritmo={l.velocidad / 6} />
+            </View>
+          )}
         </>
       )}
       {deLaMeta}

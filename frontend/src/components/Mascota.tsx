@@ -258,8 +258,8 @@ const extras = (pose: Pose) => {
   return ''
 }
 
-export const svgMascota = (pose: Pose): string => {
-  const a = ACCIONES[pose]
+export const svgMascota = (pose: Pose, ritmo = 1): string => {
+  const a = { ...ACCIONES[pose], dur: ACCIONES[pose].dur / Math.min(2.5, Math.max(0.4, ritmo)) }
   const sentado = a.sentado ? 16 : 0
   const brazo = (x: number, angulos: number[]) =>
     pata(x, 184 + sentado, 30, 17, angulos, a.dur, pose === 'pesa' ? mancuerna(30) : '')
@@ -320,12 +320,26 @@ interface Props {
   tam?: number
   /** Lo que dice, en un globo al lado. */
   dice?: string
+  /** Velocidad de la animación: 1 = normal. En la cinta sigue los km/h reales. */
+  ritmo?: number
 }
 
-export const Mascota: React.FC<Props> = ({ pose = 'hola', tam = 120, dice }) => {
+/* La persona puede callarla en Perfil: la raíz lo fija en cada render. */
+let callada = false
+export const callarMascota = (si: boolean) => {
+  callada = si
+}
+
+export const Mascota: React.FC<Props> = ({ pose = 'hola', tam = 120, dice, ritmo = 1 }) => {
   const c = useColores()
-  const uri = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMascota(pose))}`, [pose])
-  const figura = (
+  /* Pasos de 0,25 para no rehacer el dibujo con cada décima de km/h. */
+  const paso = Math.round(ritmo * 4) / 4
+  const uri = useMemo(
+    () => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMascota(pose, paso))}`,
+    [pose, paso],
+  )
+  if (callada && !dice) return null
+  const figura = callada ? null : (
     <Image
       source={{ uri }}
       accessibilityLabel={FRASE[pose]}

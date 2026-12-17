@@ -11,6 +11,8 @@ export interface Ajustes {
   velMax: number
   inclMax: number
   voz: boolean
+  /** false = la mascota calla: sin figura, solo sus mensajes cuando hacen falta. */
+  mascota?: boolean
   protocolo: Preferencia
   idioma: string
   /** Cómo ve la persona peso y medidas; siempre se guarda en kg y cm. */

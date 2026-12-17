@@ -290,29 +290,35 @@ it('llena sus datos, recibe un plan, entrena la sesión y queda en el servidor y
   expect(screen.getByText(/semana 1, sesión 2/)).toBeTruthy()
 })
 
-it('dice cuánto corre y en Planes ve qué puede seguir y qué le falta', async () => {
+it('filtra los planes por objetivo, nivel y tipo, y dice cuánto corre', async () => {
   await conPerfil()
   await pestana('Planes')
+  expect(screen.queryByRole('button', { name: 'Primeros pasos: Recomendado' })).toBeNull()
+  await tocar('Objetivo: Bajar de peso')
+  await tocar('Nivel: Principiante')
   expect(screen.getByRole('button', { name: 'Primeros pasos: Recomendado' })).toBeTruthy()
-  expect(screen.queryByText(/Te falta/)).toBeNull()
-  await tocar('Todos')
+  await tocar('Objetivo: 10 km')
+  expect(screen.queryByRole('button', { name: /^(10 km|Media maratón): Recomendado/ })).toBeNull()
+  expect(screen.getByText(/entrenador/)).toBeTruthy()
+  await tocar('Objetivo: Todos')
+  await tocar('Nivel: Todos')
+  await tocar('Tipo: Correr')
   expect(screen.getByText('De cero a 5 km')).toBeTruthy()
+  expect(screen.queryByText('Primeros pasos')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Correr: Trote fácil' })).toBeNull()
 
   await pestana('Perfil')
   await tocar(/^Mis datos/)
   expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
-  await tocar(/^Tu meta/)
-  await tocar('¿Cuánto te mueves hoy?: Cada semana')
-  await tocar('¿Qué buscas?: Correr 10 km')
-  await tocar('Tiempo por sesión: 90 min')
-  await tocar('¿Quieres tramos corriendo?: Sí')
+  await tocar(/^Tus días y tu ritmo/)
+  expect(screen.queryByText('¿Qué buscas?')).toBeNull()
+  await tocar('¿Ya corres algo?: Sí')
   await tocar('¿Cuánto corres hoy?: 5 km o más')
   expect(screen.getByText(/menor que tu ritmo/)).toBeTruthy()
   await tocar('Subir tu tiempo en 5 km')
   await tocar('Guardar')
   expect(de('/perfil/save')[1].cuerpo).toMatchObject({
-    entreno: { corre: true, objetivo: 'diez_k', ritmoTrotar: 8, ritmo5k: 8.33 },
+    entreno: { corre: true, ritmoTrotar: 8, ritmo5k: 8.33 },
   })
 })
 
@@ -323,10 +329,9 @@ it('las preguntas de salud son opcionales; abiertas, una alarma frena el plan', 
   escribir('Año de nacimiento', '1996')
   escribir('Peso (kg)', '115')
   escribir('Altura (cm)', '176')
-  await tocar('¿Qué buscas?: Bajar de peso')
   await tocar('Guardar')
   expect(de('/perfil/save')[0].cuerpo).toMatchObject({
-    entreno: { objetivo: 'peso', cribado: { pecho: false, activo: false } },
+    entreno: { cribado: { pecho: false, activo: false } },
   })
   await pestana('Perfil')
   await tocar(/^Mis datos/)

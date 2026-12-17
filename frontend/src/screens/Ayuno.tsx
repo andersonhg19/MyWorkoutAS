@@ -58,6 +58,7 @@ export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoSer
   return (
     <Tarjeta
       tipo="meta"
+      pose={activo ? 'descansa' : undefined}
       marca={activo ? t('ayuno.en_curso', 'En curso') : t('ayuno.marca', 'Ayuno')}
       titulo={activo ? aHorasMin(horas) : t('ayuno.titulo', 'Ayuno intermitente')}
       sub={

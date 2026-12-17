@@ -73,6 +73,15 @@ export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entr
           ]}
           alElegir={(voz) => alAjustar({ voz })}
         />
+        <Opciones
+          rotulo={t('cinta.mascota', 'Chadacami en pantalla')}
+          valor={ajustes.mascota !== false}
+          opciones={[
+            [true, t('comun.visible', 'Visible')],
+            [false, t('comun.callado', 'Callado')],
+          ]}
+          alElegir={(mascota) => alAjustar({ mascota })}
+        />
       </Panel>
       <Panel titulo={t('cinta.idioma', 'Idioma de la cinta')}>
         <Texto>{t('cinta.idioma_nota', 'Cámbialo solo si no obedece, y vuelve a conectar después.')}</Texto>

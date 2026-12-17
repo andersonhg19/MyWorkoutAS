@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font'
 import { StatusBar } from 'expo-status-bar'
 
 import { Icono, NombreIcono } from '@componentes/Icono'
+import { callarMascota } from '@componentes/Mascota'
 import { Texto } from '@componentes/Texto'
 import { ProveedorCuenta, useCuenta } from '@contextos/Cuenta'
 import { ProveedorIdioma, useT } from '@contextos/Idioma'
@@ -194,6 +195,7 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
       />
     )
   }
+  callarMascota(ajustes.mascota === false)
   const comun: Comun = { entrenando, ajustes, alAjustar, ir }
   const pantalla =
     ruta === 'planes' ? (
