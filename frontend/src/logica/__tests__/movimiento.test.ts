@@ -1,4 +1,4 @@
-import { EJERCICIOS } from '../../fuerza'
+import { BIBLIOTECA, fotosDe } from '../../fuerza'
 import { RUTINAS } from '../../rutinas'
 import { MOVIMIENTOS, cuadrosDe, estructuraDe, movimientoDe, svgMovimiento } from '../movimiento'
 
@@ -32,9 +32,9 @@ describe('animaciones de movimiento', () => {
     expect(movimientoDe('Descansa')).toBe('respira')
     expect(movimientoDe('')).toBe('respira')
   })
-  it('todo ejercicio de fuerza y de las rutinas de trabajo tiene una animación propia', () => {
+  it('todo ejercicio sin foto y todo paso de trabajo de las rutinas tiene una animación propia', () => {
     const sinPropia = [
-      ...EJERCICIOS.map((e) => e.nombre),
+      ...BIBLIOTECA.filter((e) => !fotosDe(e.id)).map((e) => e.nombre),
       ...RUTINAS.flatMap((r) => r.pasos.filter((p) => p.tipo === 'trabajo').map((p) => p.nombre)),
     ].filter((n) => movimientoDe(n) === 'respira' && !/descansa|respira/i.test(n))
     expect(sinPropia).toEqual([])

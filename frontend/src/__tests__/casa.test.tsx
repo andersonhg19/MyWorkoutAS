@@ -166,7 +166,7 @@ beforeEach(() => {
     '/ayuno/mio': () => ({ activo: ayunoAbierto, historial: ayunosHechos }),
     '/ayuno/empezar': (c: Record<string, unknown>) =>
       (ayunoAbierto = {
-        id: 'a9',
+        id: `a${ayunosHechos.length + 9}`,
         protocolo: c.protocolo,
         metaHoras: c.metaHoras,
         inicio: (c.inicio as string | null) ?? new Date().toISOString(),
@@ -948,37 +948,37 @@ it('series con niveles: elige nivel, entrena, cuenta la sensación y sugiere el 
   expect(screen.getByText(/Nivel 1 · completa · Muy fácil/)).toBeTruthy()
 })
 
-it('fuerza en casa: elige implementos y zonas, ve la rutina y la empieza', async () => {
-  const marcar = async (nombre: string) => {
-    fireEvent.press(screen.getByRole('checkbox', { name: nombre }))
-    await avanzar()
-  }
+it('fuerza: filtra el catálogo, elige programa y herramientas, guía las series y solo cuenta lo confirmado', async () => {
   await conPerfil()
   await pestana('Planes')
   await tocar('Fuerza')
-  await tocar('Fuerza en casa')
-  expect(screen.getByText('Tu rutina de hoy')).toBeTruthy()
-  expect(screen.queryByText(/Sentadilla/)).toBeNull()
-  expect(screen.queryByText(/2 o 3 más/)).toBeNull()
-  await tocar(/^Ajustar mi rutina/)
-  await marcar('Tengo: Mancuernas')
-  await marcar('Tengo: Banda elástica larga')
-  await marcar('Tengo: Rueda abdominal')
-  await marcar('Rodillas: Cuidar mis rodillas')
-  await marcar('Quiero trabajar: Tren inferior')
-  expect(screen.getByRole('checkbox', { name: 'Rodillas: Cuidar mis rodillas' }).props.accessibilityState.checked).toBe(
-    false,
-  )
-  await tocar('Nivel: 3')
-  await tocar('Minutos: 60 min')
-  expect(screen.getAllByText(/ejercicios posibles/).length).toBe(1)
-  await tocar('Dame otra')
-  await tocar('Empezar rutina')
+  await tocar('Fuerza en casa o en el gimnasio')
+  await tocar('Dónde: En casa')
+  await tocar('Nivel: Principiante')
+  expect(screen.queryByText('Fuerza general con barra')).toBeNull()
+  await tocar(/^Primeros pasos: cuerpo completo/)
+  expect(screen.getByText('¿De dónde sale?')).toBeTruthy()
+  await tocar('Empezar este programa')
   await avanzar(500)
-  expect(screen.getByText('Tu rutina de hoy')).toBeTruthy()
+  const guardado = de('/perfil/save').at(-1)?.cuerpo as { entreno: { fuerza: { id: string; semana: number } } }
+  expect(guardado.entreno.fuerza).toMatchObject({ id: 'primeros-pasos', semana: 1, sesion: 1, hechas: 0 })
+  expect(screen.getByText('Lo de hoy')).toBeTruthy()
   await tocar('Empezar')
-  await avanzar(3000)
-  expect(screen.getByText('Círculos de brazos')).toBeTruthy()
+  expect(screen.getByText(/Ejercicio 1 de/)).toBeTruthy()
+  expect(screen.getByText('Cómo se hace')).toBeTruthy()
+  for (let i = 0; i < 60 && screen.queryByRole('button', { name: 'Serie hecha' }); i++) {
+    fireEvent.press(screen.getByRole('button', { name: 'Serie hecha' }))
+    await avanzar()
+    const listo = screen.queryByRole('button', { name: /^Ya estoy/ })
+    if (listo) fireEvent.press(listo)
+    await avanzar()
+  }
+  expect(screen.getByText(/hiciste la sesión/)).toBeTruthy()
+  expect(de('/sesion/save')).toHaveLength(0)
+  await tocar('Sí, completa')
+  await avanzar(500)
+  expect(de('/sesion/save')[0].cuerpo).toMatchObject({ planRef: 'F-primeros-pasos', manual: true })
+  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { fuerza: { sesion: 2, hechas: 1 } } })
 })
 
 it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la fase y termina', async () => {
@@ -1045,8 +1045,8 @@ it('hoy: lo demás va en una fila; libre se abre y se cierra, y perfil lleva a l
   expect(screen.getByRole('button', { name: 'Empezar entreno libre' })).toBeTruthy()
   await tocar('Cancelar')
   expect(screen.queryByRole('button', { name: 'Empezar entreno libre' })).toBeNull()
-  await tocar('Fuerza en casa')
-  expect(screen.getByText('Tu rutina de hoy')).toBeTruthy()
+  await tocar('Fuerza: programas guiados')
+  expect(screen.getByText('Programas de fuerza')).toBeTruthy()
   await pestana('Perfil')
   expect(screen.getByText('Semanas cumplidas')).toBeTruthy()
   await tocar('Ícono en tu pantalla')

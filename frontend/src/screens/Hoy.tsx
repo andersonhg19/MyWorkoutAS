@@ -249,9 +249,9 @@ const OtraCosa: React.FC<Comun & { alLibre: () => void }> = ({ ir, alLibre }) =>
             tipo="fuerza"
             ancho={210}
             alto={150}
-            marca={t('fuerza.marca', 'A tu medida')}
-            titulo={t('fuerza.titulo', 'Fuerza en casa')}
-            etiqueta={t('fuerza.titulo', 'Fuerza en casa')}
+            marca={t('fuerza.marca', 'Programas')}
+            titulo={t('fuerza.titulo_corto', 'Fuerza')}
+            etiqueta={t('fuerza.hoy_etiqueta', 'Fuerza: programas guiados')}
             alTocar={() => ir('planes/fuerza')}
           />
         )}

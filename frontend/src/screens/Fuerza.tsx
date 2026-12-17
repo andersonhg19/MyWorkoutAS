@@ -1,258 +1,802 @@
+/* Fuerza como la cinta: un catálogo de programas citados que la persona ELIGE (lugar, nivel, objetivo), las
+   herramientas se marcan una vez al empezar y cada sesión se guía ejercicio por ejercicio con fotos, pasos,
+   errores comunes y voz. La app no puede medir la fuerza: solo cuenta lo que la persona confirma. */
 import React, { useEffect, useMemo, useState } from 'react'
 
-import { Pressable, View } from 'react-native'
+import { Image, Linking, Pressable, View } from 'react-native'
 
 import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
-import { Degradado } from '@componentes/Degradado'
+import { Mascota } from '@componentes/Mascota'
 import { Movimiento } from '@componentes/Movimiento'
-import { Pagina, Panel } from '@componentes/Panel'
+import { Aviso, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Portada } from '@componentes/Portada'
 import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
-import { conConsejos } from '@config'
-import { useCuenta } from '@contextos/Cuenta'
+import { useCuenta, useSexo } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
-import { escribir, leer } from '@logica/almacen'
-import { aFecha } from '@logica/formato'
+import { guardarSesion } from '@logica/almacen'
+import { aFecha, uuid } from '@logica/formato'
+import { MiFuerza, aplicarProgreso, avanzar, circuitoARutina, empezarPrograma, sesionDeHoy } from '@logica/miFuerza'
 import { RADIO, useColores } from '@tema'
+import { decir, mantenerPantalla, pitar } from '@utils/dispositivo'
 
 import {
-  Bloque,
-  Implemento,
+  EjercicioDeSesion,
   NOMBRE_IMPLEMENTO,
-  NOMBRE_REGION,
-  Preferencias,
-  Region,
-  aRutina,
-  armarRutina,
-  duracionBloque,
-  posibles,
-  preferenciasIniciales,
+  NOMBRE_NIVEL,
+  NOMBRE_OBJETIVO,
+  Programa,
+  RegistroSerie,
+  SesionArmada,
+  fotosDe,
+  implementosIniciales,
+  kcalNetasSesion,
+  programaDe,
+  sugerirProgramas,
 } from '../fuerza'
-import type { Rutina } from '../rutinas'
+import type { Objetivo } from '../fuerza'
+import type { Ejercicio, Implemento, Lugar, NivelPersona } from '../fuerza/tipos'
+import { EnCurso, usePasar } from './Rutina'
 import type { Comun } from './comun'
 
-export const CLAVE_RUTINA_MIA = 'mwas.rutinaMia'
-const clavePrefs = (usuario?: number) => `mwas.fuerza.${usuario ?? 'sin'}`
-const claveUltima = (usuario?: number) => `mwas.fuerza.ultima.${usuario ?? 'sin'}`
+const NOMBRE_LUGAR: Record<Lugar, string> = { casa: 'En casa', gimnasio: 'En el gimnasio' }
+const EVIDENCIA: Record<Programa['evidencia'], string> = {
+  alta: 'Evidencia alta',
+  media: 'Evidencia media',
+  baja: 'Evidencia baja',
+}
+const ORIGEN: Record<Programa['origen'], string> = {
+  publicado: 'Programa publicado',
+  adaptado: 'Adaptado de estudios',
+  propio: 'Diseño propio con base en estudios',
+}
 
-export const leerRutinaMia = () => leer<Rutina>(CLAVE_RUTINA_MIA)
+/* ------------------------------------------------------------------ Estado en el perfil */
 
-/** Botones que se prenden y apagan; varios a la vez. */
-const Varios = <V extends string>({
-  rotulo,
-  opciones,
-  elegidos,
-  alCambiar,
-}: {
-  rotulo: string
-  opciones: readonly (readonly [V, string])[]
-  elegidos: readonly V[]
-  alCambiar: (v: V[]) => void
-}) => {
+export const useMiFuerza = () => {
+  const { perfil, api, ponerPerfil } = useCuenta()
+  const mia = (perfil?.entreno as { fuerza?: MiFuerza } | undefined)?.fuerza
+  const guardar = async (nueva: MiFuerza | undefined) => {
+    if (!perfil || !api) return
+    const { plan, casa, ...resto } = perfil
+    const entreno: Record<string, unknown> = { ...perfil.entreno, fuerza: nueva }
+    if (!nueva) delete entreno.fuerza
+    const nuevo = { ...resto, entreno: entreno as typeof perfil.entreno }
+    ponerPerfil({ ...nuevo, plan, casa })
+    await api.guardarPerfil(nuevo).catch((e: unknown) => {
+      ponerPerfil(perfil)
+      throw e
+    })
+  }
+  return { mia, guardar, pesoKg: perfil?.pesoKg }
+}
+
+/* ------------------------------------------------------------------ Piezas */
+
+/** Las dos fotos del ejercicio (inicio y final) se alternan como un GIF; sin foto, la figura animada. */
+export const Gesto: React.FC<{ ejercicio: Ejercicio; alto?: number }> = ({ ejercicio, alto = 240 }) => {
   const c = useColores()
+  const fotos = fotosDe(ejercicio.id)
+  const [fin, setFin] = useState(false)
+  useEffect(() => {
+    if (!fotos) return
+    const r = setInterval(() => setFin((x) => !x), 1300)
+    return () => clearInterval(r)
+  }, [fotos])
   return (
-    <View style={{ gap: 8 }}>
-      <Texto tam={14} peso="fuerte" color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
-        {rotulo}
-      </Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {opciones.map(([v, texto]) => {
-          const si = elegidos.includes(v)
-          return (
-            <Pressable
-              key={v}
-              accessibilityRole="checkbox"
-              accessibilityLabel={`${rotulo}: ${texto}`}
-              accessibilityState={{ checked: si }}
-              onPress={() => alCambiar(si ? elegidos.filter((x) => x !== v) : [...elegidos, v])}
-              style={({ pressed }) => ({
-                minHeight: 44,
-                paddingHorizontal: 16,
-                borderRadius: RADIO.pastilla,
-                justifyContent: 'center',
-                overflow: 'hidden',
-                backgroundColor: si ? 'transparent' : c.hundido,
-                borderWidth: 1,
-                borderColor: si ? 'transparent' : c.linea,
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-              })}
-            >
-              {si && <Degradado colores={c.degradado} radio={RADIO.pastilla} />}
-              <Texto tam={15} peso="fuerte" color={si ? c.sobreAccion : c.tinta}>
-                {`${si ? '✓ ' : ''}${texto}`}
-              </Texto>
-            </Pressable>
-          )
-        })}
-      </View>
+    <View
+      style={{
+        height: alto,
+        borderRadius: RADIO.panel,
+        overflow: 'hidden',
+        backgroundColor: fotos ? '#FFFFFF' : c.hundido,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Cómo se hace: ${ejercicio.nombre}`}
+    >
+      {fotos ? (
+        <Image source={fin ? fotos.fin : fotos.inicio} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+      ) : (
+        <Movimiento nombre={ejercicio.nombre} tam={alto - 20} />
+      )}
     </View>
   )
 }
 
-const dosis = (b: Bloque) =>
-  b.ejercicio.tipo === 'tiempo'
-    ? `${b.series} × ${b.segundos} s${b.ejercicio.porLado ? ' por lado' : ''}`
-    : `${b.series} × ${b.reps}${b.ejercicio.porLado ? ' por lado' : ''}`
-
-/** Preferencias guardadas por persona, para no elegir todo cada vez. */
-const usePreferencias = () => {
-  const { activa, perfil } = useCuenta()
-  const sexo = perfil?.sexo
-  const [p, setP] = useState<Preferencias | null>(null)
-  useEffect(() => {
-    void leer<Preferencias>(clavePrefs(activa?.userId)).then((x) =>
-      setP({ ...preferenciasIniciales(sexo), ...x, sexo }),
-    )
-  }, [activa?.userId, sexo])
-  const cambiar = (x: Partial<Preferencias>) =>
-    setP((antes) => {
-      const nuevo = { ...(antes ?? preferenciasIniciales(sexo)), ...x }
-      void escribir(clavePrefs(activa?.userId), nuevo)
-      return nuevo
-    })
-  return { p, cambiar, usuario: activa?.userId }
+const Miniatura: React.FC<{ ejercicio: Ejercicio }> = ({ ejercicio }) => {
+  const c = useColores()
+  const fotos = fotosDe(ejercicio.id)
+  return (
+    <View
+      style={{
+        width: 56,
+        height: 56,
+        borderRadius: 12,
+        overflow: 'hidden',
+        backgroundColor: fotos ? '#FFF' : c.hundido,
+      }}
+    >
+      {fotos ? (
+        <Image source={fotos.inicio} style={{ width: 56, height: 56 }} resizeMode="contain" />
+      ) : (
+        <Movimiento nombre={ejercicio.nombre} tam={56} quieto />
+      )}
+    </View>
+  )
 }
+
+const dosisDe = (e: EjercicioDeSesion): string => {
+  const lado = e.ejercicio.porLado ? ' por lado' : ''
+  return e.ejercicio.tipo === 'tiempo'
+    ? `${e.series} × ${e.segMin}-${e.segMax} s${lado}`
+    : `${e.series} × ${e.repsMin}-${e.repsMax}${lado}`
+}
+
+/** Pasos, errores, seguridad y respiración, con "Léemelo". */
+const FichaTecnica: React.FC<{ ejercicio: Ejercicio; abierta?: boolean }> = ({ ejercicio: e, abierta }) => {
+  const c = useColores()
+  const t = useT()
+  const leer = () =>
+    decir([e.nombre, e.tecnica.preparacion, ...e.tecnica.pasos, `Cuidado: ${e.tecnica.errores.join('. ')}`].join('. '))
+  return (
+    <Acordeon
+      titulo={t('fuerza.como', 'Cómo se hace')}
+      resumen={`${e.tecnica.pasos.length} pasos`}
+      abierto={abierta}
+      key={e.id}
+    >
+      <Texto tam={15} color={c.tinta2}>
+        {e.tecnica.preparacion}
+      </Texto>
+      {e.tecnica.pasos.map((p, n) => (
+        <View key={p} style={{ flexDirection: 'row', gap: 10 }}>
+          <Texto peso="cifra" color={c.accion}>{`${n + 1}`}</Texto>
+          <Texto style={{ flex: 1 }}>{p}</Texto>
+        </View>
+      ))}
+      <Texto peso="fuerte">{t('fuerza.errores', 'Errores comunes')}</Texto>
+      {e.tecnica.errores.map((x) => (
+        <Texto key={x} tam={15}>{`• ${x}`}</Texto>
+      ))}
+      <Texto tam={15} color={c.tinta2}>{`${t('fuerza.respira', 'Respira')}: ${e.tecnica.respiracion}`}</Texto>
+      <Aviso texto={e.tecnica.seguridad} />
+      <Boton texto={t('fuerza.leeme', 'Léemelo en voz alta')} clase="plano" alTocar={leer} />
+    </Acordeon>
+  )
+}
+
+/* ------------------------------------------------------------------ Catálogo */
 
 export const TarjetaFuerza: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
   const t = useT()
+  const { mia } = useMiFuerza()
+  const programa = mia ? programaDe(mia.id) : undefined
   return (
     <Tarjeta
       tipo="fuerza"
       pose="pesa"
-      marca={t('fuerza.marca', 'A tu medida')}
-      titulo={t('fuerza.titulo', 'Fuerza en casa')}
-      sub={t('fuerza.sub', 'Con tus implementos y solo las zonas que quieras trabajar.')}
-      etiqueta={t('fuerza.titulo', 'Fuerza en casa')}
+      marca={programa ? t('fuerza.tu_programa', 'Tu programa') : t('fuerza.marca', 'Programas')}
+      titulo={programa ? programa.nombre : t('fuerza.titulo', 'Fuerza en casa o en el gimnasio')}
+      sub={
+        programa && mia
+          ? t('fuerza.semana_n', 'Semana {s} de {n} · sesión {x}', {
+              s: mia.semana,
+              n: programa.semanas,
+              x: mia.sesion,
+            })
+          : t('fuerza.sub', 'Elige un programa por lugar, nivel y lo que quieres trabajar.')
+      }
+      etiqueta={t('fuerza.titulo', 'Fuerza en casa o en el gimnasio')}
       alTocar={() => ir('planes/fuerza')}
     />
   )
 }
 
-export const PantallaFuerza: React.FC<Comun> = ({ ir, ajustes }) => {
+const Catalogo: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
   const t = useT()
   const c = useColores()
-  const { p, cambiar, usuario } = usePreferencias()
-  const [ultima, setUltima] = useState<string[]>([])
-  const [otra, setOtra] = useState(0)
-  useEffect(() => {
-    void leer<string[]>(claveUltima(usuario)).then((x) => setUltima(x ?? []))
-  }, [usuario])
-  const rutina = useMemo(
-    () => (p ? armarRutina(p, `${aFecha()}#${otra}`, otra ? [] : ultima) : null),
-    [p, ultima, otra],
+  const sexo = useSexo() ?? 'X'
+  const [lugar, setLugar] = useState<Lugar | 'todos'>('todos')
+  const [nivel, setNivel] = useState<NivelPersona | 'todos'>('todos')
+  const [objetivo, setObjetivo] = useState<Objetivo | 'todos'>('todos')
+  const { programas, recomendado } = sugerirProgramas({
+    lugar: lugar === 'todos' ? undefined : lugar,
+    nivel: nivel === 'todos' ? undefined : nivel,
+    objetivo: objetivo === 'todos' ? undefined : objetivo,
+    sexo,
+  })
+  return (
+    <Panel titulo={t('fuerza.programas', 'Programas de fuerza')}>
+      <Chips
+        rotulo={t('fuerza.donde', 'Dónde')}
+        valor={lugar}
+        opciones={[
+          ['todos', 'Todos'] as const,
+          ...(['casa', 'gimnasio'] as const).map((l) => [l, NOMBRE_LUGAR[l]] as const),
+        ]}
+        alElegir={setLugar}
+      />
+      <Chips
+        rotulo={t('fuerza.nivel', 'Nivel')}
+        valor={nivel}
+        opciones={[
+          ['todos', 'Todos'] as const,
+          ...(['principiante', 'intermedio', 'avanzado'] as const).map((n) => [n, NOMBRE_NIVEL[n]] as const),
+        ]}
+        alElegir={setNivel}
+      />
+      <Chips
+        rotulo={t('fuerza.objetivo', 'Qué quieres trabajar')}
+        valor={objetivo}
+        opciones={[
+          ['todos', 'Todo'] as const,
+          ...(Object.keys(NOMBRE_OBJETIVO) as Objetivo[]).map((o) => [o, NOMBRE_OBJETIVO[o]] as const),
+        ]}
+        alElegir={setObjetivo}
+      />
+      {programas.map((p) => (
+        <Pressable
+          key={p.id}
+          onPress={() => ir(`planes/fuerza-programa-${p.id}`)}
+          accessibilityRole="button"
+          accessibilityLabel={`${p.nombre}${p.id === recomendado ? ', recomendado' : ''}`}
+          style={{ padding: 14, borderRadius: RADIO.panel, backgroundColor: c.hundido, gap: 4 }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Texto peso="fuerte" tam={18} style={{ flex: 1 }}>
+              {p.nombre}
+            </Texto>
+            {p.id === recomendado && (
+              <Texto tam={13} peso="fuerte" color={c.accion}>
+                {t('fuerza.recomendado', 'RECOMENDADO')}
+              </Texto>
+            )}
+          </View>
+          <Texto tam={14} color={c.tinta2}>
+            {[
+              p.niveles.map((n) => NOMBRE_NIVEL[n]).join(' / '),
+              `${p.diasPorSemana} días/sem`,
+              `${p.semanas} semanas`,
+              `${p.minutos[0]}-${p.minutos[1]} min`,
+              p.lugares.map((l) => NOMBRE_LUGAR[l]).join(' o '),
+            ].join(' · ')}
+          </Texto>
+          <Texto tam={14}>{p.resumen}</Texto>
+          <Texto tam={13} color={c.tinta2}>{`${EVIDENCIA[p.evidencia]} · ${ORIGEN[p.origen]}`}</Texto>
+        </Pressable>
+      ))}
+      {!programas.length && (
+        <Texto>{t('fuerza.ninguno', 'Ningún programa con esos filtros. Prueba quitar uno.')}</Texto>
+      )}
+    </Panel>
   )
-  if (!p || !rutina) return null
-  const cuantos = posibles(p).length
-  const minutosFuerza = Math.round(rutina.bloques.reduce((a, b) => a + duracionBloque(b), 0) / 60)
-  const resumen = [
-    t('fuerza.nivel_n', 'Nivel {n}', { n: p.nivel }),
-    `${p.minutos} min`,
-    p.regiones.map((r) => NOMBRE_REGION[r]).join(', '),
-    p.implementos.map((x) => NOMBRE_IMPLEMENTO[x]).join(', '),
-  ].join(' · ')
+}
+
+/* ------------------------------------------------------------------ Detalle y arranque */
+
+/** Las herramientas que el programa usa y que se suelen tener en ese lugar: la persona corrige la lista. */
+const delPrograma = (p: Programa, lugar: Lugar): Implemento[] => {
+  const x = p.implementos[lugar]
+  if (!x) return []
+  const tipicas = implementosIniciales(lugar)
+  return [...new Set([...x.minimos, ...x.opcionales.filter((i) => tipicas.includes(i))])]
+}
+
+const DetallePrograma: React.FC<{ id: string; ir: (r: string) => void }> = ({ id, ir }) => {
+  const t = useT()
+  const c = useColores()
+  const { mia, guardar } = useMiFuerza()
+  const p = programaDe(id)
+  const mismo = mia?.id === id ? mia : undefined
+  const [lugar, setLugar] = useState<Lugar>(mismo?.lugar ?? p?.lugares[0] ?? 'casa')
+  const [nivel, setNivel] = useState<NivelPersona>(mismo?.nivel ?? p?.niveles[0] ?? 'principiante')
+  const [hay, setHay] = useState<Implemento[]>(() => mismo?.implementos ?? (p ? delPrograma(p, p.lugares[0]) : []))
+  const [rodilla, setRodilla] = useState(!!mismo?.cuidarRodilla)
+  const [suelo, setSuelo] = useState(!!mismo?.evitarSuelo)
+  const [error, setError] = useState<string | null>(null)
+  if (!p) return null
+  const volver = { texto: t('fuerza.titulo_corto', 'Fuerza'), ir: () => ir('planes/fuerza') }
+  const conLugar = p.implementos[lugar]
+  const faltan = (conLugar?.minimos ?? []).filter((i) => !hay.includes(i))
+  const elegibles = [...new Set([...(conLugar?.minimos ?? []), ...(conLugar?.opcionales ?? [])])]
   const empezar = async () => {
-    await escribir(CLAVE_RUTINA_MIA, aRutina(rutina))
-    await escribir(
-      claveUltima(usuario),
-      rutina.bloques.map((b) => b.ejercicio.id),
-    )
-    ir('rutina/mia')
+    setError(null)
+    const ajustes = {
+      nivel,
+      lugar,
+      implementos: hay,
+      cuidarRodilla: rodilla || undefined,
+      evitarSuelo: suelo || undefined,
+    }
+    try {
+      /* Si ya lo seguía, cambian los ajustes y se conserva el avance. */
+      await guardar(mismo ? { ...mismo, ...ajustes } : empezarPrograma({ id: p.id, ...ajustes, empezo: aFecha() }))
+      ir('planes/fuerza')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Algo falló')
+    }
   }
   return (
-    <Pagina
-      titulo={t('fuerza.titulo', 'Fuerza en casa')}
-      alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}
-    >
-      <Panel titulo={t('fuerza.hoy', 'Tu rutina de hoy')} destacado>
+    <Pagina titulo={p.nombre} alVolver={volver}>
+      <Aviso texto={error} />
+      <Portada
+        grupo="fuerza"
+        semilla={p.id}
+        encima={`${p.semanas} semanas · ${p.diasPorSemana} días por semana · ${p.minutos[0]}-${p.minutos[1]} min`}
+        titulo={p.nombre}
+        sub={p.resumen}
+        alto={240}
+      />
+      <Panel>
+        <Texto>{p.paraQuien}</Texto>
         <Texto tam={15} color={c.tinta2}>
-          {`${rutina.calentar} min ${t('fuerza.calentar', 'de calentamiento')} · ${minutosFuerza} min ${t('fuerza.de_fuerza', 'de fuerza')}${rutina.cardio ? ` · ${rutina.cardio} min ${t('fuerza.de_cardio', 'de cardio')}` : ''} · ${rutina.enfriar} min ${t('fuerza.estirar', 'para estirar')}`}
+          {p.sesiones.map((s) => `${s.id}: ${s.nombre}`).join(' · ')}
         </Texto>
-        {rutina.bloques.map((b) => (
-          <View
-            key={b.ejercicio.id}
-            style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}
-            accessibilityLabel={`${b.ejercicio.nombre}, ${dosis(b)}`}
-          >
-            <View style={{ width: 52, height: 47, borderRadius: 12, backgroundColor: c.hundido, overflow: 'hidden' }}>
-              <Movimiento nombre={b.ejercicio.nombre} tam={52} quieto />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Texto peso="fuerte">{b.ejercicio.nombre}</Texto>
-              <Texto tam={14} color={c.tinta2}>
-                {`${b.ejercicio.grupo} · ${t('fuerza.descanso', 'descanso {s} s', { s: b.descanso })}`}
-              </Texto>
-            </View>
-            <Texto tam={18} peso="cifra">
-              {dosis(b)}
-            </Texto>
-          </View>
+        <Texto tam={15} color={c.tinta2}>
+          {p.progresion.texto}
+        </Texto>
+        {p.avisos.map((a) => (
+          <Aviso key={a} texto={a} />
         ))}
-        {!rutina.bloques.length && !rutina.cardio && (
-          <Texto>{t('fuerza.nada', 'Con eso no hay ejercicios: suma un implemento o una zona.')}</Texto>
+      </Panel>
+      <Acordeon
+        titulo={t('fuerza.de_donde', '¿De dónde sale?')}
+        resumen={`${EVIDENCIA[p.evidencia]} · ${ORIGEN[p.origen]}`}
+      >
+        <Texto tam={15}>{p.evidenciaTexto}</Texto>
+        <Texto tam={15} color={c.tinta2}>{`${t('fuerza.nuestro', 'Lo nuestro')}: ${p.adaptacion}`}</Texto>
+        {p.fuentes.map((f) => (
+          <Pressable key={f.url} onPress={() => void Linking.openURL(f.url)} accessibilityRole="link">
+            <Texto tam={14} color={c.accion}>
+              {f.cita}
+            </Texto>
+          </Pressable>
+        ))}
+      </Acordeon>
+      <Panel titulo={mismo ? t('fuerza.ajustes', 'Tus ajustes') : t('fuerza.empieza', 'Para empezar')} destacado>
+        {p.lugares.length > 1 && (
+          <Opciones
+            rotulo={t('fuerza.donde_entrenas', '¿Dónde lo harás?')}
+            valor={lugar}
+            opciones={p.lugares.map((l) => [l, NOMBRE_LUGAR[l]] as const)}
+            alElegir={(l) => {
+              setLugar(l)
+              setHay(delPrograma(p, l))
+            }}
+          />
         )}
-        {conConsejos() && (
+        {p.niveles.length > 1 && (
+          <Opciones
+            rotulo={t('fuerza.tu_nivel', 'Tu nivel')}
+            valor={nivel}
+            opciones={p.niveles.map((n) => [n, NOMBRE_NIVEL[n]] as const)}
+            alElegir={setNivel}
+          />
+        )}
+        {elegibles.length > 0 && (
+          <Opciones
+            rotulo={t('fuerza.que_tienes', '¿Qué tienes? Toca para marcar o quitar')}
+            valor={hay}
+            opciones={elegibles.map((i) => [i, NOMBRE_IMPLEMENTO[i]] as const)}
+            alElegir={(i) => setHay((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))}
+          />
+        )}
+        {p.soloCuerpo && (
           <Texto tam={14} color={c.tinta2}>
-            {t(
-              'fuerza.reserva',
-              'Termina cada serie sintiendo que podrías hacer 2 o 3 más. Si algo duele, para y cámbialo.',
-            )}
+            {t('fuerza.solo_cuerpo', 'También funciona solo con tu cuerpo.')}
+          </Texto>
+        )}
+        {faltan.length > 0 && (
+          <Aviso
+            texto={t('fuerza.faltan', 'Este programa pide: {x}. Sin eso, se cambian por ejercicios parecidos.', {
+              x: faltan.map((i) => NOMBRE_IMPLEMENTO[i]).join(', '),
+            })}
+          />
+        )}
+        <Opciones
+          rotulo={t('fuerza.cuidados', 'Cuidados')}
+          valor={[...(rodilla ? ['rodilla'] : []), ...(suelo ? ['suelo'] : [])]}
+          opciones={[
+            ['rodilla', t('fuerza.cuidar_rodilla', 'Cuidar mis rodillas')],
+            ['suelo', t('fuerza.evitar_suelo', 'Me cuesta bajar al suelo')],
+          ]}
+          alElegir={(x) => (x === 'rodilla' ? setRodilla((v) => !v) : setSuelo((v) => !v))}
+        />
+        {mia && !mismo && (
+          <Texto tam={14} color={c.tinta2}>
+            {t('fuerza.reemplaza', 'Reemplaza a tu programa actual: {p}.', { p: programaDe(mia.id)?.nombre ?? '' })}
           </Texto>
         )}
         <Boton
-          texto={t('fuerza.empezar', 'Empezar rutina')}
+          texto={mismo ? t('fuerza.guardar', 'Guardar ajustes') : t('fuerza.empezar_programa', 'Empezar este programa')}
           clase="principal"
           alto={60}
-          inactivo={!rutina.bloques.length && !rutina.cardio}
           alTocar={() => void empezar()}
         />
-        <Boton texto={t('fuerza.otra', 'Dame otra')} clase="plano" alTocar={() => setOtra((x) => x + 1)} />
       </Panel>
-      <Acordeon titulo={t('fuerza.ajustar', 'Ajustar mi rutina')} resumen={resumen}>
-        <Varios
-          rotulo={t('fuerza.tengo', 'Tengo')}
-          opciones={(Object.keys(NOMBRE_IMPLEMENTO) as Implemento[]).map((k) => [k, NOMBRE_IMPLEMENTO[k]] as const)}
-          elegidos={p.implementos}
-          alCambiar={(implementos) => cambiar({ implementos })}
-        />
-        <Varios
-          rotulo={t('fuerza.zonas', 'Quiero trabajar')}
-          opciones={(Object.keys(NOMBRE_REGION) as Region[]).map((k) => [k, NOMBRE_REGION[k]] as const)}
-          elegidos={p.regiones}
-          alCambiar={(regiones) => cambiar({ regiones: regiones.length ? regiones : ['core'] })}
-        />
-        <Varios
-          rotulo={t('fuerza.rodilla', 'Rodillas')}
-          opciones={[['si', t('fuerza.cuidar', 'Cuidar mis rodillas')] as const]}
-          elegidos={p.cuidarRodilla ? ['si'] : []}
-          alCambiar={(x) => cambiar({ cuidarRodilla: x.length > 0 })}
-        />
-        <Chips
-          rotulo={t('fuerza.nivel', 'Nivel')}
-          valor={p.nivel}
-          opciones={([1, 2, 3, 4, 5] as const).map((n) => [n, String(n)] as const)}
-          alElegir={(nivel) => cambiar({ nivel })}
-        />
-        <Chips
-          rotulo={t('fuerza.minutos', 'Minutos')}
-          valor={p.minutos}
-          opciones={[15, 20, 30, 45, 60].map((n) => [n, `${n} min`] as const)}
-          alElegir={(minutos) => cambiar({ minutos })}
-        />
-        <Texto tam={14} color={c.tinta2}>
-          {t('fuerza.cuantos', '{n} ejercicios posibles con lo que elegiste.', { n: cuantos })}
-        </Texto>
-      </Acordeon>
-      {conConsejos() && (
-        <Texto tam={13} color={c.tinta2}>
-          {t(
-            'fuerza.base',
-            'Basado en las guías del ACSM: fuerza 2 o 3 días por semana, 2 a 4 series de 10 a 15 repeticiones sin llegar al fallo. Peso: {kg} kg.',
-            { kg: ajustes.pesoKg },
-          )}
-        </Texto>
-      )}
     </Pagina>
   )
+}
+
+/* ------------------------------------------------------------------ Inicio de fuerza */
+
+const InicioFuerza: React.FC<Comun> = ({ ir }) => {
+  const t = useT()
+  const c = useColores()
+  const { mia, guardar } = useMiFuerza()
+  const programa = mia ? programaDe(mia.id) : undefined
+  const sesion = useMemo(() => (mia && !mia.terminado ? sesionDeHoy(mia) : null), [mia])
+  const [error, setError] = useState<string | null>(null)
+  const dejar = () => {
+    setError(null)
+    guardar(undefined).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'))
+  }
+  const fase =
+    sesion?.fase === 'tecnica' ? ' · semana de técnica' : sesion?.fase === 'descarga' ? ' · semana suave' : ''
+  return (
+    <Pagina
+      titulo={t('fuerza.titulo_corto', 'Fuerza')}
+      alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}
+    >
+      <Aviso texto={error} />
+      {mia && programa && sesion && (
+        <>
+          <Portada
+            grupo="fuerza"
+            semilla={`${programa.id}${sesion.plantilla}`}
+            encima={`${programa.nombre} · semana ${mia.semana} de ${programa.semanas}`}
+            titulo={`Sesión ${sesion.plantilla}: ${sesion.nombre}`}
+            sub={`${sesion.ejercicios.length} ejercicios · ~${sesion.minutos} min${fase}`}
+            boton={t('fuerza.empezar', 'Empezar')}
+            alTocar={() => ir('planes/fuerza-sesion')}
+          />
+          {sesion.fase === 'tecnica' && (
+            <Panel>
+              <Mascota
+                pose="pesa"
+                tam={90}
+                dice={t(
+                  'fuerza.tecnica_chada',
+                  'Estas semanas son para aprender el gesto con poca carga. Mira las fotos y los pasos: primero bien, luego más.',
+                )}
+              />
+            </Panel>
+          )}
+          <Panel titulo={t('fuerza.hoy', 'Lo de hoy')}>
+            {sesion.ejercicios.map((e) => (
+              <View key={e.clave} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                <Miniatura ejercicio={e.ejercicio} />
+                <View style={{ flex: 1 }}>
+                  <Texto peso="fuerte">{e.ejercicio.nombre}</Texto>
+                  <Texto tam={14} color={c.tinta2}>
+                    {[
+                      e.hueco.enfasis,
+                      mia.ultimas?.[e.ejercicio.id]?.kg ? `última: ${mia.ultimas[e.ejercicio.id].kg} kg` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Texto>
+                </View>
+                <Texto tam={17} peso="cifra">
+                  {dosisDe(e)}
+                </Texto>
+              </View>
+            ))}
+            {sesion.avisos.map((a) => (
+              <Aviso key={a} texto={a} />
+            ))}
+          </Panel>
+          <Acordeon
+            titulo={t('fuerza.mi_programa', 'Mi programa')}
+            resumen={`${NOMBRE_NIVEL[mia.nivel]} · ${NOMBRE_LUGAR[mia.lugar]} · ${mia.hechas} hechas`}
+          >
+            <Texto tam={15} color={c.tinta2}>
+              {mia.implementos.length
+                ? mia.implementos.map((i) => NOMBRE_IMPLEMENTO[i]).join(', ')
+                : t('fuerza.cuerpo', 'Solo tu cuerpo')}
+            </Texto>
+            <Boton
+              texto={t('fuerza.cambiar_ajustes', 'Cambiar nivel o herramientas')}
+              alTocar={() => ir(`planes/fuerza-programa-${mia.id}`)}
+            />
+            <Boton texto={t('fuerza.dejar', 'Dejar este programa')} clase="plano" alTocar={dejar} />
+          </Acordeon>
+        </>
+      )}
+      {mia?.terminado && programa && (
+        <Panel destacado>
+          <Mascota
+            pose="celebra"
+            tam={120}
+            dice={t('fuerza.terminado', '¡Terminaste {p}! Elige el siguiente: sube de nivel o cambia de objetivo.', {
+              p: programa.nombre,
+            })}
+          />
+          <Boton texto={t('fuerza.dejar', 'Dejar este programa')} clase="plano" alTocar={dejar} />
+        </Panel>
+      )}
+      {!mia && (
+        <Panel>
+          <Mascota
+            pose="hola"
+            tam={90}
+            dice={t(
+              'fuerza.elige_chada',
+              'Elige dónde entrenas, tu nivel y qué quieres trabajar. Yo te guío ejercicio por ejercicio, con fotos.',
+            )}
+          />
+        </Panel>
+      )}
+      <Catalogo ir={ir} />
+    </Pagina>
+  )
+}
+
+/* ------------------------------------------------------------------ Sesión guiada */
+
+type Hecha = 'si' | 'parte' | 'no'
+interface Fin {
+  segundos: number
+  kcal: number
+  hecha?: Hecha
+}
+
+const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
+  const t = useT()
+  const c = useColores()
+  const { activa, subir } = useCuenta()
+  const { mia, guardar, pesoKg } = useMiFuerza()
+  const [sesion, setSesion] = useState<SesionArmada | null>(() => (mia ? sesionDeHoy(mia) : null))
+  const [n, setN] = useState(0)
+  const [serie, setSerie] = useState(1)
+  const [series, setSeries] = useState<RegistroSerie[]>([])
+  const [reps, setReps] = useState(10)
+  const [kg, setKg] = useState(0)
+  const [descanso, setDescanso] = useState(0)
+  const [inicio] = useState(() => new Date())
+  const [fin, setFin] = useState<Fin | null>(null)
+  const actual = sesion?.ejercicios[n]
+  const kgCuerpo = pesoKg ?? ajustes.pesoKg
+
+  useEffect(() => mantenerPantalla(), [])
+  usePasar(descanso > 0, (dt) =>
+    setDescanso((x) => {
+      const y = Math.max(0, x - dt)
+      const s = Math.ceil(y)
+      if (s !== Math.ceil(x) && s >= 1 && s <= 3) pitar(s === 1)
+      return y
+    }),
+  )
+
+  /* Al cambiar de ejercicio propone lo de la última vez. */
+  const idActual = actual?.ejercicio.id
+  useEffect(() => {
+    if (!actual) return
+    const u = mia?.ultimas?.[actual.ejercicio.id]
+    setReps(actual.ejercicio.tipo === 'tiempo' ? (u?.seg ?? actual.segMin) : (u?.reps ?? actual.repsMin))
+    setKg(u?.kg ?? 0)
+    if (ajustes.voz) decir(`${actual.ejercicio.nombre}. ${actual.series} series`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de ejercicio
+  }, [idActual])
+
+  const volver = { texto: t('fuerza.titulo_corto', 'Fuerza'), ir: () => ir('planes/fuerza') }
+  if (!mia || !sesion) {
+    return (
+      <Pagina titulo={t('fuerza.titulo_corto', 'Fuerza')} alVolver={volver}>
+        <Texto>{t('fuerza.sin_programa', 'Primero elige un programa.')}</Texto>
+      </Pagina>
+    )
+  }
+
+  /* Los circuitos van con el reloj de las rutinas, que ya pregunta si se hicieron y guarda. */
+  const rutina = circuitoARutina(sesion)
+  if (rutina) {
+    return (
+      <EnCurso
+        rutina={rutina}
+        voz={ajustes.voz}
+        pesoKg={kgCuerpo}
+        alSalir={() => ir('planes/fuerza')}
+        alConfirmar={(hecha) => {
+          if (hecha !== 'no') void guardar(avanzar(mia)).catch(() => undefined)
+        }}
+      />
+    )
+  }
+
+  const terminar = () => {
+    const segundos = Math.round((Date.now() - inicio.getTime()) / 1000)
+    const kcal = kcalNetasSesion(sesion, kgCuerpo, segundos / 60).kcal
+    setFin({ segundos, kcal })
+    if (ajustes.voz) decir('¡Terminaste! ¿La hiciste completa?')
+  }
+
+  const confirmar = async (hecha: Hecha) => {
+    if (!fin) return
+    setFin({ ...fin, hecha })
+    if (hecha === 'no' || !series.length) return
+    const parte = hecha === 'si' ? 1 : 0.5
+    await guardarSesion({
+      id: uuid(),
+      inicio: inicio.toISOString(),
+      fin: new Date().toISOString(),
+      nombre: `${programaDe(mia.id)?.nombre ?? 'Fuerza'} · ${sesion.nombre}`.slice(0, 80),
+      segundos: Math.round(fin.segundos * parte),
+      distanciaM: 0,
+      desnivelM: 0,
+      kcal: Math.round(fin.kcal * parte),
+      muestras: [],
+      planRef: `F-${mia.id}`.slice(0, 40),
+      manual: true,
+      usuario: activa?.userId,
+      estado: activa ? 'pendiente' : undefined,
+    }).catch(() => undefined)
+    if (activa) void subir().catch(() => undefined)
+    await guardar(avanzar(aplicarProgreso(mia, sesion, series, aFecha()))).catch(() => undefined)
+  }
+
+  if (fin && !fin.hecha) {
+    return (
+      <Pagina titulo={sesion.nombre} alVolver={volver}>
+        <Panel destacado>
+          <Mascota
+            pose="hola"
+            tam={120}
+            dice={t('fuerza.pregunta', 'Yo no te puedo ver desde aquí. Anotaste {n} series: ¿hiciste la sesión?', {
+              n: series.length,
+            })}
+          />
+        </Panel>
+        <Boton
+          texto={t('rutinas.si', 'Sí, completa')}
+          clase="principal"
+          alto={60}
+          alTocar={() => void confirmar('si')}
+        />
+        <Boton texto={t('rutinas.parte', 'Hice una parte')} alto={56} alTocar={() => void confirmar('parte')} />
+        <Boton texto={t('rutinas.no', 'No la hice')} clase="plano" alTocar={() => void confirmar('no')} />
+      </Pagina>
+    )
+  }
+  if (fin) {
+    const guardada = fin.hecha !== 'no' && series.length > 0
+    return (
+      <Pagina titulo={sesion.nombre} alVolver={volver}>
+        <Panel destacado>
+          <Mascota
+            pose={guardada ? 'celebra' : 'hola'}
+            tam={140}
+            dice={
+              guardada
+                ? t('fuerza.bien', '¡Bien hecho! {m} min y unas ≈{k} kcal. La próxima te digo si subir.', {
+                    m: Math.round(fin.segundos / 60),
+                    k: fin.kcal,
+                  })
+                : t('rutinas.no_hecha', 'Tranquilo, no la guardo. Otro día la hacemos juntos.')
+            }
+          />
+        </Panel>
+        <Boton texto={t('comun.listo', 'Listo')} clase="principal" alto={60} alTocar={() => ir('planes/fuerza')} />
+      </Pagina>
+    )
+  }
+  if (!actual) return null
+
+  const e = actual.ejercicio
+  const porTiempo = e.tipo === 'tiempo'
+  const ultimaVez = mia.ultimas?.[e.id]
+  const hecha = () => {
+    setSeries((x) => [
+      ...x,
+      { ejercicioId: e.id, ...(porTiempo ? { segundos: reps } : { reps }), ...(kg ? { kg } : {}) },
+    ])
+    if (serie < actual.series) {
+      setSerie(serie + 1)
+      setDescanso(actual.descanso)
+      if (ajustes.voz) decir(`Descansa ${actual.descanso} segundos`)
+    } else if (n < sesion.ejercicios.length - 1) {
+      setN(n + 1)
+      setSerie(1)
+      setDescanso(Math.min(actual.descanso, 90))
+    } else terminar()
+  }
+  const cambiarPor = (otro: Ejercicio) => {
+    const ejercicios = sesion.ejercicios.map((x, i) => (i === n ? { ...x, ejercicio: otro } : x))
+    setSesion({ ...sesion, ejercicios })
+    void guardar({ ...mia, elegidos: { ...(mia.elegidos ?? {}), [actual.clave]: otro.id } }).catch(() => undefined)
+  }
+
+  return (
+    <Pagina titulo={sesion.nombre} alVolver={{ texto: t('comun.salir', 'Salir'), ir: () => ir('planes/fuerza') }}>
+      <Texto tam={15} color={c.tinta2}>
+        {t('fuerza.ejercicio_n', 'Ejercicio {a} de {b} · serie {s} de {t}', {
+          a: n + 1,
+          b: sesion.ejercicios.length,
+          s: serie,
+          t: actual.series,
+        })}
+      </Texto>
+      <Gesto ejercicio={e} />
+      <Texto tam={26} peso="cifra">
+        {e.nombre}
+      </Texto>
+      <Texto tam={17}>
+        {`${dosisDe(actual)} · ${t('fuerza.reserva_n', 'deja {r} en reserva', { r: actual.rir })} · ${t('fuerza.descanso', 'descanso {s} s', { s: actual.descanso })}`}
+      </Texto>
+      {ultimaVez?.nota && (
+        <Texto tam={15} color={c.tinta2}>{`${t('fuerza.la_ultima', 'Para hoy')}: ${ultimaVez.nota}`}</Texto>
+      )}
+      {descanso > 0 ? (
+        <Panel destacado>
+          <Texto tam={18} peso="fuerte">
+            {t('fuerza.descansa', 'Descansa')}
+          </Texto>
+          <Texto tam={64} peso="cifra" style={{ textAlign: 'center' }}>
+            {String(Math.ceil(descanso))}
+          </Texto>
+          <Boton texto={t('fuerza.ya', 'Ya estoy lista o listo')} alTocar={() => setDescanso(0)} />
+        </Panel>
+      ) : (
+        <Panel destacado>
+          <Contador
+            rotulo={porTiempo ? t('fuerza.segundos', 'Segundos') : t('fuerza.repeticiones', 'Repeticiones')}
+            valor={reps}
+            unidad=""
+            min={0}
+            max={porTiempo ? 300 : 100}
+            paso={porTiempo ? 5 : 1}
+            alCambiar={setReps}
+          />
+          <Contador
+            rotulo={t('fuerza.peso_kg', 'Peso extra (0 = tu cuerpo o banda)')}
+            valor={kg}
+            unidad="kg"
+            min={0}
+            max={400}
+            paso={kg < 10 ? 0.5 : 2.5}
+            alCambiar={setKg}
+          />
+          <Boton texto={t('fuerza.serie_hecha', 'Serie hecha')} clase="principal" alto={64} alTocar={hecha} />
+        </Panel>
+      )}
+      <FichaTecnica ejercicio={e} abierta={mia.hechas < 3} />
+      {actual.alternativas.length > 0 && (
+        <Acordeon
+          titulo={t('fuerza.cambiar', 'Cambiar este ejercicio')}
+          resumen={`${actual.alternativas.length} opciones`}
+        >
+          {actual.alternativas.slice(0, 6).map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => cambiarPor(a)}
+              accessibilityRole="button"
+              accessibilityLabel={`Cambiar por ${a.nombre}`}
+              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 56 }}
+            >
+              <Miniatura ejercicio={a} />
+              <Texto style={{ flex: 1 }}>{a.nombre}</Texto>
+            </Pressable>
+          ))}
+        </Acordeon>
+      )}
+      <Boton texto={t('fuerza.terminar', 'Terminar sesión')} clase="plano" alTocar={terminar} />
+    </Pagina>
+  )
+}
+
+/* ------------------------------------------------------------------ Rutas */
+
+/** planes/fuerza · planes/fuerza-programa-<id> · planes/fuerza-sesion */
+export const PantallaFuerza: React.FC<Comun & { id?: string }> = ({ id, ...p }) => {
+  if (id?.startsWith('fuerza-programa-')) {
+    const prog = id.slice('fuerza-programa-'.length)
+    return <DetallePrograma id={prog} ir={p.ir} key={prog} />
+  }
+  if (id === 'fuerza-sesion') return <SesionGuiada {...p} />
+  return <InicioFuerza {...p} />
 }

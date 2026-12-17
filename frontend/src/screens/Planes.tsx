@@ -161,9 +161,9 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
             {t('planes.ejemplo', 'Ejemplo para una persona media. Con tus datos se ajusta a ti.')}
           </Texto>
         )}
-        {sesiones.map((s) => (
+        {sesiones.map((s, n) => (
           <FilaEntreno
-            key={s.sesion}
+            key={`${s.sesion}-${n}`}
             entreno={sesionDe(s.sesion)}
             limites={e.cinta?.limites}
             topes={ajustes}
@@ -419,7 +419,7 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
   const elegido = PLANES.find((x) => x.id === id)
   if (elegido) return <Detalle {...p} id={elegido.id} key={elegido.id} />
   if (id?.startsWith('serie-')) return <PantallaSerie {...p} id={id.slice(6)} />
-  if (id === 'fuerza') return <PantallaFuerza {...p} />
+  if (id === 'fuerza' || id?.startsWith('fuerza-')) return <PantallaFuerza {...p} id={id} />
   const trota = !!perfil && perfilDeEntreno(perfil).correPermitido
   const secciones: [Seccion, string][] = [
     ['planes', miPlan ? t('planes.otros_planes', 'Otros planes') : t('menu.planes', 'Planes')],

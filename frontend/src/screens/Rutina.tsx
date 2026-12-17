@@ -21,7 +21,6 @@ import { aReloj, uuid } from '@logica/formato'
 import { RADIO, useColores } from '@tema'
 import { decir, mantenerPantalla, pitar } from '@utils/dispositivo'
 
-import { leerRutinaMia } from './Fuerza'
 import type { Comun } from './comun'
 
 /** Lo mínimo para que cuente como entreno. */
@@ -68,7 +67,7 @@ export const ListaRutinas: React.FC<{ ir: (r: string) => void; pesoKg?: number }
   )
 }
 
-const usePasar = (corriendo: boolean, alPasar: (dt: number) => void) => {
+export const usePasar = (corriendo: boolean, alPasar: (dt: number) => void) => {
   const ultimo = useRef(Date.now())
   const pasar = useRef(alPasar)
   pasar.current = alPasar
@@ -84,12 +83,14 @@ const usePasar = (corriendo: boolean, alPasar: (dt: number) => void) => {
   }, [corriendo])
 }
 
-export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; alSalir: () => void }> = ({
-  rutina: r,
-  voz,
-  pesoKg,
-  alSalir,
-}) => {
+export const EnCurso: React.FC<{
+  rutina: Rutina
+  voz: boolean
+  pesoKg: number
+  alSalir: () => void
+  /** Para programas: se llama con lo que la persona dijo, después de guardar. */
+  alConfirmar?: (hecha: 'si' | 'parte' | 'no') => void
+}> = ({ rutina: r, voz, pesoKg, alSalir, alConfirmar }) => {
   const { activa, subir } = useCuenta()
   const t = useT()
   const c = useColores()
@@ -125,6 +126,7 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
     const segundos = Math.round(fin.segundos * parte)
     const kcal = Math.round(fin.kcal * parte)
     setFin({ segundos, kcal, hecha })
+    alConfirmar?.(segundos < MINIMO_S ? 'no' : hecha)
     if (hecha === 'no' || segundos < MINIMO_S || !inicio.current) return
     await guardarSesion({
       id: uuid(),
@@ -366,13 +368,8 @@ export const EnCurso: React.FC<{ rutina: Rutina; voz: boolean; pesoKg: number; a
 }
 
 export const PantallaRutina: React.FC<Comun & { id?: string }> = ({ id, ir, ajustes }) => {
-  const [mia, setMia] = useState<Rutina | null | undefined>(id === 'mia' ? undefined : null)
-  useEffect(() => {
-    if (id === 'mia') void leerRutinaMia().then(setMia)
-  }, [id])
-  const r = id === 'mia' ? mia : RUTINAS.find((x) => x.id === id)
+  const r = RUTINAS.find((x) => x.id === id)
   const t = useT()
-  if (id === 'mia' && mia === undefined) return null
   if (!r) {
     return (
       <Pagina
