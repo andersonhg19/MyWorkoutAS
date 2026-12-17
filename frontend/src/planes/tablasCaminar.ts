@@ -1,214 +1,159 @@
-/* Bloque principal de cada sesión (una fila por semana). Notación: minutos' %ritmo+referencia inclinación% zona.
-   C = caminar vivo. `?` delante = sesión opcional. El calentamiento y el enfriamiento se añaden al generar. */
-export const P1: string[][] = [
-  ["10' 90C 0% Z2", "10' 90C 0% Z2", "10' 90C 0% Z2"],
-  ["12' 95C 0% Z2", "12' 95C 0% Z2", "14' 95C 0% Z2"],
-  ["15' 100C 0% Z2", "3x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "18' 100C 0% Z2"],
-  ["12' 90C 0% Z2", "12' 90C 0% Z2", "12' 90C 0% Z2"],
-  ["18' 100C 0% Z2", "4x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "20' 100C 0% Z2", "?15' 90C 0% Z2"],
-  ["20' 100C 0% Z2", "4x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "24' 100C 0% Z2", "?20' 90C 0% Z2"],
-  ["22' 100C 0% Z2", "5x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "26' 100C 0% Z2", "?25' 90C 0% Z2"],
-  ["25' 100C 0% Z2", "5x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "30' 100C 0% Z2", "?30' 90C 0% Z2"],
-]
+/* Tablas de los planes de caminar: una fila por semana y una cadena por sesión, solo el bloque principal.
+   El calentamiento y el enfriamiento se añaden al generar. C = caminar vivo de la persona en su nivel. */
+import { opcional, porSemana, seguidos, serie, tramo } from './notacion'
+import type { NivelPlan } from './tipos'
 
-export const P2: string[][] = [
-  ["18' 85C 2% Z2", "4x(3' 75C 4% Z2 + 2' 85C 0% Z1)", "20' 95C 0% Z2", "22' 85C 2% Z2"],
-  ["20' 85C 3% Z2", "4x(3' 75C 5% Z2 + 2' 85C 0% Z1)", "22' 95C 0% Z2", "25' 85C 2% Z2"],
-  ["22' 85C 3% Z2", "5x(3' 75C 5% Z2 + 2' 85C 0% Z1)", "25' 95C 0% Z2", "28' 85C 2% Z2"],
-  ["16' 85C 2% Z2", "3x(3' 75C 4% Z2 + 2' 85C 0% Z1)", "20' 95C 0% Z2", "20' 85C 1% Z2"],
-  ["25' 80C 4% Z2", "5x(3' 75C 6% Z2 + 2' 85C 0% Z1)", "28' 95C 0% Z2", "30' 85C 3% Z2"],
-  ["28' 80C 4% Z2", "5x(4' 75C 6% Z2 + 2' 85C 0% Z1)", "30' 95C 0% Z2", "33' 85C 3% Z2"],
-  ["30' 80C 5% Z2", "5x(4' 70C 7% Z2 + 2' 85C 0% Z1)", "30' 95C 0% Z2", "36' 80C 4% Z2", "?20' 85C 0% Z1"],
-  ["22' 80C 3% Z2", "4x(3' 75C 5% Z2 + 2' 85C 0% Z1)", "25' 95C 0% Z2", "26' 85C 2% Z2"],
-  ["32' 75C 6% Z2", "5x(4' 70C 8% Z2 + 2' 85C 0% Z1)", "35' 95C 0% Z2", "40' 80C 4% Z2", "?25' 85C 0% Z1"],
-  ["35' 75C 6% Z2", "6x(4' 70C 8% Z2 + 2' 85C 0% Z1)", "35' 95C 0% Z2", "43' 80C 5% Z2", "?30' 85C 0% Z1"],
-  ["35' 75C 7% Z2", "6x(4' 65C 9% Z2 + 2' 85C 0% Z1)", "40' 95C 0% Z2", "47' 80C 5% Z2", "?35' 85C 0% Z1"],
-  ["28' 75C 5% Z2", "4x(4' 70C 7% Z2 + 2' 85C 0% Z1)", "30' 95C 0% Z2", "36' 80C 3% Z2"],
-]
+type Tablas = Partial<Record<NivelPlan, string[][]>>
 
-export const P3: string[][] = [
-  ["6x(1' 100C 5% Z3 + 2' 55C 5% Z1)", "22' 85C 3% Z2", "20' 95C 0% Z2", "25' 85C 2% Z2"],
-  ["7x(1' 100C 5% Z3 + 2' 55C 5% Z1)", "24' 85C 3% Z2", "22' 95C 0% Z2", "28' 85C 2% Z2"],
-  ["8x(1' 100C 6% Z3 + 2' 55C 6% Z1)", "26' 85C 4% Z2", "25' 95C 0% Z2", "31' 85C 2% Z2"],
-  ["5x(1' 100C 4% Z3 + 2' 55C 4% Z1)", "18' 85C 2% Z2", "20' 95C 0% Z2", "22' 85C 1% Z2"],
-  ["6x(2' 95C 7% Z4 + 2' 75C 0% Z1)", "28' 80C 5% Z2", "28' 95C 0% Z2", "34' 85C 3% Z2"],
-  ["7x(2' 95C 7% Z4 + 2' 75C 0% Z1)", "30' 80C 5% Z2", "30' 95C 0% Z2", "37' 85C 3% Z2"],
-  ["7x(2' 95C 8% Z4 + 2' 75C 0% Z1)", "32' 80C 6% Z2", "30' 95C 0% Z2", "40' 85C 3% Z2"],
-  ["5x(2' 95C 5% Z3 + 2' 75C 0% Z1)", "22' 80C 4% Z2", "22' 95C 0% Z2", "28' 85C 2% Z2"],
-  ["5x(3' 90C 9% Z4 + 3' 75C 0% Z1)", "34' 75C 7% Z2", "32' 95C 0% Z2", "43' 85C 4% Z2"],
-  ["5x(3' 90C 10% Z4 + 3' 75C 0% Z1)", "36' 75C 7% Z2", "35' 95C 0% Z2", "46' 85C 4% Z2"],
-  ["6x(3' 90C 10% Z4 + 3' 75C 0% Z1)", "38' 75C 8% Z2", "35' 95C 0% Z2", "50' 85C 4% Z2"],
-  ["3x(3' 90C 8% Z3 + 3' 75C 0% Z1)", "26' 75C 5% Z2", "25' 95C 0% Z2", "34' 85C 2% Z2"],
-]
+const igual = (veces: number, sesion: string): string[] => Array.from({ length: veces }, () => sesion)
 
-export const P8: string[][] = [
-  ["8x(1' 100C 8% Z4 + 1' 50C 8% Z1)", "15' 90C 6% Z3", "?20' 85C 4% Z2"],
-  ["4x(2' 95C 8% Z4 + 2' 80C 0% Z1)", "16' 90C 6% Z3", "?22' 85C 4% Z2"],
-  ["3x(4' 90C 9% Z4 + 3' 75C 0% Z1)", "18' 90C 6% Z3", "?24' 85C 4% Z2"],
-  ["6x(1' 95C 7% Z4 + 1' 50C 7% Z1)", "13' 90C 5% Z3", "?15' 95C 0% Z2"],
-]
+/* Primeros pasos: el programa de caminata de 12 semanas del NHLBI («Your Guide to Physical Activity and Your Heart»,
+   2006, p. 27), verificado contra el PDF. Minutos de caminata rápida por semana; antes y después, 5 min de caminata
+   lenta (el calentamiento y el enfriamiento del generador). El NHLBI pide al menos 5 días por semana. */
+export const NHLBI_RAPIDO = [5, 7, 9, 11, 13, 15, 18, 20, 23, 26, 28, 30]
+export const NHLBI_SESIONES = 5
+export const PRIMEROS_PASOS: Tablas = {
+  principiante: porSemana(12, (s) => igual(NHLBI_SESIONES, tramo(NHLBI_RAPIDO[s - 1], 100, 'C', 0, 2))),
+}
 
-/* Tramos de 3 minutos del protocolo japonés. El estudio pide 5 o más series, 4 o más días; aquí se llega de a poco. */
-export const P9: string[][] = [
-  [
-    "3x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "20' 90C 0% Z2",
-    "3x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "3x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "3x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "22' 90C 0% Z2",
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "3x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "24' 90C 0% Z2",
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "3x(3' 100C 3% Z3 + 3' 65C 0% Z1)",
-    "20' 90C 0% Z2",
-    "3x(3' 100C 3% Z3 + 3' 65C 0% Z1)",
-    "3x(3' 100C 3% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "4x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-    "26' 90C 0% Z2",
-    "5x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "4x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "5x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-    "28' 90C 0% Z2",
-    "5x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-    "4x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "5x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-    "30' 90C 0% Z2",
-    "5x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-    "5x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "22' 90C 0% Z2",
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "3x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-    "32' 90C 0% Z2",
-    "5x(3' 100C 5% Z3 + 3' 65C 0% Z1)",
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-    "34' 90C 0% Z2",
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-    "36' 90C 0% Z2",
-    "6x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-    "5x(3' 100C 6% Z3 + 3' 65C 0% Z1)",
-  ],
-  [
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "24' 90C 0% Z2",
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-    "4x(3' 100C 4% Z3 + 3' 65C 0% Z1)",
-  ],
+/* Cuesta amable: lento y en cuesta (Ehlen 2011; Haight 2014). Sube primero la cuesta, luego los minutos y al final
+   la velocidad; una sola cosa por semana. Descarga en las semanas 4 y 8. [min, %C, cuesta] */
+const CUESTA_PRINCIPIANTE: [number, number, number][] = [
+  [20, 75, 2],
+  [20, 75, 3],
+  [22, 75, 4],
+  [20, 75, 3],
+  [24, 75, 5],
+  [26, 75, 6],
+  [28, 75, 6],
+  [24, 75, 5],
+  [30, 75, 7],
+  [30, 75, 8],
+  [33, 75, 8],
+  [33, 80, 8],
 ]
+const CUESTA_INTERMEDIO: [number, number, number][] = [
+  [30, 75, 5],
+  [30, 75, 6],
+  [33, 75, 7],
+  [28, 75, 5],
+  [36, 75, 8],
+  [36, 75, 9],
+  [40, 75, 10],
+  [32, 75, 8],
+  [40, 75, 11],
+  [40, 80, 11],
+  [40, 80, 12],
+  [44, 80, 12],
+]
+const cuesta = (filas: [number, number, number][]): string[][] =>
+  filas.map(([min, pct, incl]) => igual(4, tramo(min, pct, 'C', incl, 2)))
+export const CUESTA_AMABLE: Tablas = {
+  principiante: cuesta(CUESTA_PRINCIPIANTE),
+  intermedio: cuesta(CUESTA_INTERMEDIO),
+}
 
-export const P10: string[][] = [
-  ["8' 85C 0% Z2", "3x(2' 90C 0% Z2 + 2' 75C 0% Z1)", "8' 85C 0% Z2"],
-  ["10' 85C 0% Z2", "3x(2' 90C 0% Z2 + 2' 75C 0% Z1)", "10' 85C 0% Z2"],
-  ["12' 85C 0% Z2", "4x(2' 90C 0% Z2 + 2' 75C 0% Z1)", "12' 88C 0% Z2"],
-  ["8' 85C 0% Z2", "3x(2' 90C 0% Z2 + 2' 75C 0% Z1)", "10' 85C 0% Z2"],
-  ["13' 88C 0% Z2", "4x(2' 95C 0% Z2 + 2' 75C 0% Z1)", "14' 88C 0% Z2"],
-  ["15' 90C 0% Z2", "4x(2' 95C 0% Z2 + 2' 75C 0% Z1)", "16' 90C 0% Z2"],
-  ["17' 90C 0% Z2", "5x(2' 95C 0% Z2 + 2' 75C 0% Z1)", "18' 90C 0% Z2"],
-  ["12' 88C 0% Z2", "3x(2' 95C 0% Z2 + 2' 75C 0% Z1)", "14' 88C 0% Z2"],
-  ["18' 92C 0% Z2", "5x(2' 100C 0% Z2 + 2' 75C 0% Z1)", "20' 92C 0% Z2"],
-  ["20' 92C 0% Z2", "5x(2' 100C 0% Z2 + 2' 75C 0% Z1)", "22' 92C 0% Z2"],
-  ["22' 95C 0% Z2", "6x(2' 100C 0% Z2 + 2' 75C 0% Z1)", "24' 95C 0% Z2"],
-  ["18' 92C 0% Z2", "4x(2' 100C 0% Z2 + 2' 75C 0% Z1)", "20' 92C 0% Z2"],
-]
+/* Quemar grasa caminando: de 150 a 250–300 min por semana (Donnelly 2009, ACSM). Minutos totales de cada sesión,
+   con calentamiento y enfriamiento; cada 4.ª semana baja ~20 %. */
+const DONNELLY_TOTAL = [30, 30, 35, 28, 40, 40, 45, 36, 50, 50, 50, 40, 55, 55, 60, 60]
+const FIJOS = 10
+const cuestaGrasa = (s: number, base: number): number => base + (s >= 9 ? 2 : s >= 5 ? 1 : 0)
+const grasa = (base: number, vigorosoDesde: number | null): string[][] =>
+  porSemana(16, (s) => {
+    const total = DONNELLY_TOTAL[s - 1] - FIJOS
+    const incl = cuestaGrasa(s, base)
+    const continuo = tramo(total, 100, 'C', incl, 2)
+    /* Desde aquí se permite ~60 % de la FC de reserva en parte de la sesión (Donnelly 2009). */
+    const conCuesta =
+      vigorosoDesde !== null && s >= vigorosoDesde && ![4, 8, 12].includes(s)
+        ? seguidos(tramo(total - 10, 100, 'C', incl, 2), tramo(10, 100, 'C', incl + 4, 3))
+        : continuo
+    const sexta = s >= 13 ? [opcional(tramo(DONNELLY_TOTAL[s - 1] - FIJOS - 10, 100, 'C', incl, 2))] : []
+    return [continuo, conCuesta, continuo, conCuesta, continuo, ...sexta]
+  })
+export const QUEMAR_GRASA: Tablas = {
+  principiante: grasa(0, null),
+  intermedio: grasa(2, 9),
+  avanzado: grasa(3, 1),
+}
 
-export const P11: string[][] = [
-  ["5' 85C 0% Z2", "5' 85C 0% Z2", "5' 85C 0% Z2", "5' 85C 0% Z2", "5' 85C 0% Z2"],
-  ["6' 85C 0% Z2", "5' 85C 0% Z2", "6' 85C 0% Z2", "5' 85C 0% Z2", "6' 85C 0% Z2"],
-  ["7' 88C 0% Z2", "6' 85C 0% Z2", "7' 88C 0% Z2", "6' 85C 0% Z2", "8' 88C 0% Z2"],
-  ["5' 85C 0% Z2", "5' 85C 0% Z2", "5' 85C 0% Z2", "5' 85C 0% Z2", "5' 85C 0% Z2"],
-  ["8' 90C 0% Z2", "7' 85C 0% Z2", "8' 90C 0% Z2", "7' 85C 0% Z2", "10' 88C 0% Z2"],
-  ["9' 90C 0% Z2", "8' 85C 0% Z2", "9' 90C 0% Z2", "8' 85C 0% Z2", "12' 88C 0% Z2"],
-  ["10' 90C 0% Z2", "9' 88C 0% Z2", "10' 90C 0% Z2", "9' 88C 0% Z2", "14' 90C 0% Z2"],
-  ["10' 92C 0% Z2", "10' 88C 0% Z2", "10' 92C 0% Z2", "10' 88C 0% Z2", "15' 90C 0% Z2"],
-]
+/* Intervalos 3+3 (Nemoto 2007; Masuki 2019): 3 min rápido (≥70 % del VO2 pico) + 3 min lento (~40 %), 5 series,
+   4 días por semana. Aquí se llega a las 5 series en la semana 5. */
+const tresTres = (rapido: string, s: number): string =>
+  serie(s <= 2 ? 3 : s <= 4 ? 4 : 5, rapido, tramo(3, 70, 'C', 0, 1))
+export const INTERVALOS_3_3: Tablas = {
+  principiante: porSemana(12, (s) => igual(4, tresTres(tramo(3, 110, 'C', 2, 3), s))),
+  intermedio: porSemana(12, (s) => igual(4, tresTres(tramo(3, 110, 'C', s <= 6 ? 3 : 4, 3), s + 2))),
+}
 
-/* Cuesta continua, cuesta por tramos, llano y larga con cuesta. No hay bajada: la cinta no la da. */
-export const P12: string[][] = [
-  ["20' 82C 4% Z2", "4x(3' 78C 7% Z3 + 2' 85C 0% Z1)", "20' 95C 0% Z2", "30' 82C 3% Z2"],
-  ["22' 82C 4% Z2", "4x(3' 78C 8% Z3 + 2' 85C 0% Z1)", "22' 95C 0% Z2", "33' 82C 3% Z2"],
-  ["25' 80C 5% Z2", "5x(3' 78C 8% Z3 + 2' 85C 0% Z1)", "22' 95C 0% Z2", "37' 82C 4% Z2"],
-  ["18' 82C 4% Z2", "3x(3' 78C 7% Z3 + 2' 85C 0% Z1)", "20' 95C 0% Z2", "28' 82C 3% Z2"],
-  ["28' 78C 6% Z2", "5x(3' 75C 9% Z3 + 2' 85C 0% Z1)", "25' 95C 0% Z2", "41' 80C 4% Z2"],
-  ["30' 75C 7% Z2", "5x(4' 72C 10% Z3 + 2' 85C 0% Z1)", "25' 95C 0% Z2", "45' 80C 5% Z2"],
-  ["32' 75C 7% Z2", "5x(4' 70C 11% Z3 + 2' 85C 0% Z1)", "28' 95C 0% Z2", "50' 80C 5% Z2"],
-  ["22' 80C 4% Z2", "4x(3' 75C 8% Z3 + 2' 85C 0% Z1)", "22' 95C 0% Z2", "35' 82C 4% Z2"],
-  ["35' 72C 8% Z2", "6x(4' 68C 12% Z3 + 2' 85C 0% Z1)", "28' 95C 0% Z2", "55' 78C 5% Z2"],
-  ["35' 70C 8% Z2", "5x(5' 68C 12% Z3 + 2' 85C 0% Z1)", "25' 95C 0% Z2", "60' 78C 5% Z2"],
-]
+/* 4×4 en cuesta (Schjerve 2008): 4 × 4 min al 85–95 % de la FC máxima caminando en cuesta, 3 min activos entre
+   series, 3 días por semana, 12 semanas. Aquí, 2 series las semanas 1–2 y 3 las 3–4 en el nivel intermedio. */
+const cuatroPorCuatro = (series: number, incl: number): string =>
+  serie(series, tramo(4, 100, 'C', incl, 4), tramo(3, 80, 'C', 0, 1))
+export const CUATRO_CUESTA: Tablas = {
+  intermedio: porSemana(12, (s) => igual(3, cuatroPorCuatro(s <= 2 ? 2 : s <= 4 ? 3 : 4, s <= 8 ? 8 : 10))),
+  avanzado: porSemana(12, (s) => igual(3, cuatroPorCuatro(4, s <= 4 ? 10 : s <= 8 ? 12 : 14))),
+}
 
-/* La última semana trae la sesión completa: 30 minutos al 12 %. */
-export const P13: string[][] = [
-  ["20' 88C 3% Z2", "4x(2' 88C 5% Z3 + 2' 85C 0% Z1)", "20' 95C 0% Z2"],
-  ["22' 88C 4% Z2", "5x(2' 88C 6% Z3 + 2' 85C 0% Z1)", "22' 95C 0% Z2"],
-  ["25' 85C 5% Z2", "5x(2' 88C 7% Z3 + 2' 85C 0% Z1)", "24' 95C 0% Z2"],
-  ["18' 88C 3% Z2", "4x(2' 88C 5% Z3 + 2' 85C 0% Z1)", "20' 95C 0% Z2"],
-  ["25' 88C 6% Z3", "5x(3' 88C 8% Z3 + 2' 85C 0% Z1)", "25' 95C 0% Z2"],
-  ["28' 88C 7% Z3", "5x(3' 88C 9% Z4 + 2' 85C 0% Z1)", "28' 95C 0% Z2"],
-  ["30' 88C 8% Z3", "6x(3' 90C 9% Z4 + 2' 85C 0% Z1)", "30' 95C 0% Z2"],
-  ["20' 88C 5% Z3", "4x(2' 88C 7% Z3 + 2' 85C 0% Z1)", "25' 95C 0% Z2"],
-  ["3x(8' 90C 10% Z4 + 2' 75C 2% Z1)", "5x(4' 90C 11% Z4 + 2' 85C 0% Z1)", "30' 95C 0% Z2"],
-  ["30' 92C 12% Z4", "4x(2' 88C 8% Z3 + 2' 85C 0% Z1)", "25' 95C 0% Z2"],
+/* 12-3-30: 30 min al 12 % a ~4,8 km/h (3 mph). Progresión propia, una variable por semana. [min, cuesta] */
+const DOCE_INTERMEDIO: [number, number][] = [
+  [20, 6],
+  [25, 6],
+  [30, 6],
+  [30, 8],
+  [30, 10],
+  [25, 12],
+  [30, 12],
+  [30, 12],
 ]
+const DOCE_AVANZADO: [number, number][] = [
+  [25, 10],
+  [30, 10],
+  [25, 12],
+  [30, 12],
+  [30, 12],
+  [30, 12],
+  [30, 12],
+  [30, 12],
+]
+/* 90 % de C intermedio ≈ 4,7–5,0 km/h; 80 % de C avanzado ≈ 4,6–5,0: los dos, cerca de las 3 mph del protocolo. */
+const doce = (filas: [number, number][], pct: number): string[][] =>
+  filas.map(([min, incl]) => [...igual(3, tramo(min, pct, 'C', incl, 3)), opcional(tramo(30, 100, 'C', 0, 2))])
+export const DOCE_3_30: Tablas = { intermedio: doce(DOCE_INTERMEDIO, 90), avanzado: doce(DOCE_AVANZADO, 80) }
 
-export const P14: string[][] = [
-  ["6x(1' 108C 0% Z3 + 2' 85C 0% Z1)", "18' 100C 0% Z2", "22' 92C 0% Z2"],
-  ["7x(1' 108C 0% Z3 + 2' 85C 0% Z1)", "20' 100C 0% Z2", "24' 92C 0% Z2"],
-  ["8x(1' 108C 0% Z3 + 2' 85C 0% Z1)", "22' 100C 0% Z2", "26' 92C 0% Z2"],
-  ["5x(1' 108C 0% Z3 + 2' 85C 0% Z1)", "18' 100C 0% Z2", "20' 92C 0% Z2"],
-  ["6x(2' 108C 0% Z3 + 2' 85C 0% Z1)", "24' 102C 0% Z2", "28' 92C 0% Z2"],
-  ["7x(2' 108C 0% Z3 + 2' 85C 0% Z1)", "26' 102C 0% Z2", "30' 95C 0% Z2"],
-  ["6x(3' 108C 0% Z3 + 2' 85C 0% Z1)", "28' 103C 0% Z2", "34' 95C 0% Z2"],
-  ["4x(3' 110C 0% Z3 + 2' 85C 0% Z1)", "22' 103C 0% Z2", "26' 95C 0% Z2"],
-]
+/* Paseo después de comer: 2–15 min de caminata suave lo antes posible tras comer (Buffey 2022). Sin calentar. */
+const paseo = (min: number): string[][] =>
+  porSemana(4, () => [...igual(5, tramo(min, 85, 'C', 0, 1)), ...igual(2, opcional(tramo(min, 85, 'C', 0, 1)))])
+export const PASEO_COMIDA: Tablas = { principiante: paseo(10), intermedio: paseo(15) }
 
-export const P15: string[][] = [
-  ["20' 95C 0% Z2", "4x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "15' 90C 0% Z2", "25' 90C 0% Z2"],
-  ["22' 95C 0% Z2", "4x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "18' 90C 0% Z2", "28' 90C 0% Z2"],
-  ["24' 95C 0% Z2", "5x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "20' 90C 0% Z2", "32' 90C 0% Z2"],
-  ["18' 95C 0% Z2", "3x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "15' 90C 0% Z2", "25' 90C 0% Z2"],
-  ["26' 95C 0% Z2", "5x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "20' 90C 0% Z2", "36' 90C 0% Z2"],
-  ["28' 95C 0% Z2", "6x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "22' 90C 0% Z2", "40' 90C 0% Z2"],
-  ["30' 95C 0% Z2", "6x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "25' 90C 0% Z2", "44' 90C 0% Z2"],
-  ["22' 95C 0% Z2", "4x(3' 100C 0% Z2 + 2' 90C 2% Z2)", "18' 90C 0% Z2", "33' 90C 0% Z2"],
-  ["30' 95C 0% Z2", "6x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "25' 90C 0% Z2", "47' 90C 0% Z2"],
-  ["30' 95C 0% Z2", "5x(3' 100C 0% Z2 + 2' 90C 3% Z2)", "20' 90C 0% Z2", "50' 90C 0% Z2"],
-]
+/* Mantener lo perdido: ~275 min por semana (Donnelly 2009; Jakicic 2008), mezclando continuo, intervalos y cuesta. */
+export const MANTENER_PESO: Tablas = {
+  intermedio: porSemana(4, () => [
+    tramo(50, 100, 'C', 2, 2),
+    serie(5, tramo(3, 110, 'C', 3, 3), tramo(3, 70, 'C', 0, 1)),
+    tramo(50, 100, 'C', 2, 2),
+    tramo(45, 80, 'C', 8, 2),
+    tramo(50, 100, 'C', 2, 2),
+    opcional(tramo(40, 100, 'C', 0, 2)),
+  ]),
+  avanzado: porSemana(4, () => [
+    tramo(50, 100, 'C', 4, 2),
+    serie(5, tramo(3, 110, 'C', 4, 3), tramo(3, 70, 'C', 0, 1)),
+    tramo(50, 100, 'C', 4, 2),
+    cuatroPorCuatro(4, 10),
+    tramo(50, 80, 'C', 10, 2),
+    opcional(tramo(45, 100, 'C', 2, 2)),
+  ]),
+}
 
-export const P16: string[][] = [
-  ["5x(1' 100C 5% Z3 + 1' 60C 5% Z1)", "15' 90C 1% Z2", "5x(1' 100C 5% Z3 + 1' 60C 5% Z1)"],
-  ["6x(1' 100C 5% Z3 + 1' 60C 5% Z1)", "15' 90C 1% Z2", "6x(1' 100C 5% Z3 + 1' 60C 5% Z1)"],
-  ["7x(1' 100C 6% Z3 + 1' 60C 6% Z1)", "16' 90C 1% Z2", "7x(1' 100C 6% Z3 + 1' 60C 6% Z1)"],
-  ["5x(1' 100C 5% Z3 + 1' 60C 5% Z1)", "15' 90C 1% Z2", "5x(1' 100C 5% Z3 + 1' 60C 5% Z1)"],
-  ["8x(1' 100C 7% Z4 + 1' 60C 7% Z1)", "17' 90C 2% Z2", "8x(1' 100C 7% Z4 + 1' 60C 7% Z1)"],
-  ["9x(1' 100C 7% Z4 + 1' 60C 7% Z1)", "18' 90C 2% Z2", "9x(1' 100C 7% Z4 + 1' 60C 7% Z1)"],
-  ["10x(1' 100C 7% Z4 + 1' 60C 7% Z1)", "20' 90C 2% Z2", "10x(1' 100C 7% Z4 + 1' 60C 7% Z1)"],
-  ["10x(1' 100C 8% Z4 + 1' 60C 8% Z1)", "20' 90C 2% Z2", "10x(1' 100C 8% Z4 + 1' 60C 8% Z1)"],
-]
+/* Salud base OMS: 150–300 min moderados por semana, o su equivalente con vigorosos (Bull 2020). */
+export const SALUD_OMS: Tablas = {
+  intermedio: porSemana(4, () => [...igual(5, tramo(30, 100, 'C', 1, 2)), opcional(tramo(30, 100, 'C', 1, 2))]),
+  avanzado: porSemana(4, () => [
+    tramo(40, 100, 'C', 3, 2),
+    tramo(25, 100, 'C', 7, 3),
+    tramo(40, 100, 'C', 3, 2),
+    tramo(25, 100, 'C', 7, 3),
+    tramo(40, 100, 'C', 3, 2),
+  ]),
+}

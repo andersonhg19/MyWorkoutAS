@@ -15,8 +15,6 @@ export const PERSONA_MEDIA: PerfilDeEntreno = {
   sexo: 'X',
   pesoKg: 70,
   alturaCm: 168,
-  nivel: 'poco',
-  objetivo: 'habito',
   diasPorSemana: 3,
   minutosPorSesion: 30,
   correPermitido: true,

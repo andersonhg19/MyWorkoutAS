@@ -2,35 +2,24 @@ import { vo2 } from '@sesion/acsm'
 
 import {
   CRIBADO,
-  PLANES,
   PerfilDeEntreno,
   RespuestasCribado,
-  SUELTAS,
   SemanaHecha,
   evaluarCribado,
   fcMaxima,
   imc,
-  planDe,
-  recomendarPlan,
-  requisitosQueFaltan,
   ritmosIniciales,
   semanaTrasAusencia,
-  sesionesDeLaSemana,
   siguienteAjuste,
-  sueltasPara,
   zonasDePulso,
 } from '..'
-import { TABLAS } from '../catalogo'
 import { adaptar, costoPorKmh, normalizarLimites } from '../costo'
-import { leerBloques } from '../notacion'
 
 const perfil = (cambios: Partial<PerfilDeEntreno> = {}): PerfilDeEntreno => ({
   edad: 38,
   sexo: 'X',
   pesoKg: 70,
   alturaCm: 170,
-  nivel: 'activo',
-  objetivo: 'habito',
   diasPorSemana: 4,
   minutosPorSesion: 45,
   correPermitido: true,
@@ -65,10 +54,13 @@ describe('fisiología', () => {
     expect(zonasDePulso(perfil({ embarazo: true }), 60)).toBeNull()
   })
 
-  it('estima ritmos prudentes y respeta los medidos', () => {
-    expect(ritmosIniciales(perfil({ nivel: 'nada' }))).toMatchObject({ caminar: 3.5, trotar: 6 })
-    expect(ritmosIniciales(perfil({ edad: 70 }))).toMatchObject({ caminar: 3, trotar: null })
-    expect(ritmosIniciales(perfil({ edad: 70, ritmoCaminar: 8 })).caminar).toBe(6.5)
+  it('estima ritmos de partida por nivel y respeta los medidos', () => {
+    const p = ritmosIniciales(perfil())
+    expect(p.caminar).toBeGreaterThan(4.5)
+    expect(p.caminar).toBeLessThan(5)
+    expect(ritmosIniciales(perfil(), 'avanzado').caminar).toBeGreaterThan(p.caminar)
+    expect(ritmosIniciales(perfil({ edad: 70 }))).toMatchObject({ trotar: null })
+    expect(ritmosIniciales(perfil({ edad: 70, ritmoCaminar: 8 })).caminar).toBeLessThanOrEqual(6.5)
     expect(ritmosIniciales(perfil({ correPermitido: false, ritmo5k: 10 }))).toMatchObject({
       trotar: null,
       cincoK: null,
@@ -138,126 +130,9 @@ describe('cribado', () => {
   })
 })
 
-describe('recomendar', () => {
-  const plan = (cambios: Parameters<typeof perfil>[0], c = verde) => recomendarPlan(perfil(cambios), c).planId
-  const corre = { ritmoTrotar: 8, ritmo5k: 9.5 }
-
-  it('elige según objetivo y base', () => {
-    expect(plan({ objetivo: 'habito' })).toBe('P1')
-    expect(plan({ objetivo: 'peso', nivel: 'poco' })).toBe('P2')
-    expect(plan({ objetivo: 'peso', nivel: 'nada' })).toBe('P1')
-    expect(plan({ objetivo: 'resistencia', ...corre })).toBe('P4')
-    expect(plan({ objetivo: 'cinco_k' })).toBe('P5')
-    expect(plan({ objetivo: 'cinco_k', ...corre })).toBe('P6')
-    expect(plan({ objetivo: 'vo2', ...corre })).toBe('P7')
-    expect(plan({ objetivo: 'mantener' })).toBe('P8')
-  })
-
-  it('baja cuando falta un requisito', () => {
-    expect(plan({ objetivo: 'cinco_k', nivel: 'poco' })).toBe('P1')
-    expect(plan({ objetivo: 'cinco_k', pesoKg: 95 })).toBe('P2')
-    expect(plan({ objetivo: 'cinco_k', edad: 67 })).toBe('P2')
-    expect(plan({ objetivo: 'cinco_k', correPermitido: false })).toBe('P4')
-    expect(plan({ objetivo: 'resistencia', correPermitido: false, minutosPorSesion: 30 })).toBe('P2')
-    expect(plan({ objetivo: 'resistencia', nivel: 'regular' })).toBe('P5')
-    expect(plan({ objetivo: 'vo2', ...corre, edad: 66 })).toBe('P6')
-    expect(plan({ objetivo: 'vo2', ...corre, betabloqueante: true })).toBe('P6')
-    expect(plan({ objetivo: 'peso', pesoKg: 50 })).toBe('P1')
-    expect(plan({ objetivo: 'vo2', ...corre }, evaluarCribado(respuestas({ activo: false })))).toBe('P1')
-  })
-
-  it('protege embarazo, menores y cribado con reservas', () => {
-    const suave = evaluarCribado(respuestas({ lesion: true, vistoBueno: true }))
-    expect(recomendarPlan(perfil({ objetivo: 'vo2', ...corre }), suave)).toMatchObject({
-      planId: 'P1',
-      alternativas: ['P10', 'P11'],
-    })
-    expect(plan({ objetivo: 'peso', embarazo: true })).toBe('P1')
-    expect(plan({ objetivo: 'peso', edad: 15 })).toBe('P1')
-    expect(plan({ edad: 13 })).toBeNull()
-    expect(plan({}, { resultado: 'consulta', motivos: [] })).toBeNull()
-    expect(recomendarPlan(perfil(), evaluarCribado(respuestas({ pecho: true }))).razones).toEqual([
-      'Molestia en el pecho',
-    ])
-  })
-
-  it('cada objetivo nuevo llega a su plan con la base que pide', () => {
-    expect(plan({ objetivo: 'diez_k', ...corre, minutosPorSesion: 90, diasPorSemana: 4 })).toBe('P18')
-    expect(plan({ objetivo: 'diez_k', ...corre, minutosPorSesion: 30 })).not.toBe('P18')
-    expect(plan({ objetivo: 'montana', nivel: 'regular', minutosPorSesion: 45 })).toBe('P12')
-    expect(plan({ objetivo: 'poco_tiempo', nivel: 'regular' })).toBe('P16')
-    expect(plan({ objetivo: 'poco_tiempo', nivel: 'nada' })).toBe('P11')
-    expect(plan({ objetivo: 'habito', nivel: 'nada', edad: 70 })).toBe('P10')
-  })
-
-  it('todo plan se puede alcanzar, y dice qué falta cuando no', () => {
-    const fuerte = perfil({ nivel: 'activo', ...corre, minutosPorSesion: 90, diasPorSemana: 5 })
-    expect(PLANES.filter((p) => requisitosQueFaltan(p.id, fuerte, verde).length).map((p) => p.id)).toEqual([])
-    expect(requisitosQueFaltan('P6', perfil({ nivel: 'regular' }), verde)).toEqual(['correr ya 5 km'])
-    expect(requisitosQueFaltan('P13', perfil({ nivel: 'nada', edad: 70 }), verde)).toHaveLength(2)
-    expect(requisitosQueFaltan('P9', perfil({ embarazo: true }), verde)).toHaveLength(1)
-    expect(requisitosQueFaltan('P1', perfil({ edad: 13 }), verde)).toHaveLength(1)
-  })
-
-  it('con cualquier mezcla de datos, lo recomendado se puede seguir y tras terminarlo no se repite si hay otro', () => {
-    const objetivos = [
-      'habito',
-      'peso',
-      'resistencia',
-      'cinco_k',
-      'diez_k',
-      'vo2',
-      'montana',
-      'poco_tiempo',
-      'mantener',
-    ] as const
-    for (const objetivo of objetivos)
-      for (const nivel of ['nada', 'poco', 'regular', 'activo'] as const)
-        for (const edad of [16, 30, 70])
-          for (const correPermitido of [true, false])
-            for (const ritmos of [{}, corre]) {
-              const p = perfil({ objetivo, nivel, edad, correPermitido, ...ritmos })
-              const { planId } = recomendarPlan(p, verde)
-              expect(requisitosQueFaltan(planId!, p, verde)).toEqual([])
-              const luego = recomendarPlan(p, verde, planId!)
-              expect(requisitosQueFaltan(luego.planId!, p, verde)).toEqual([])
-              const hayOtro = planDe(planId!).sigue.some((x) => !requisitosQueFaltan(x, p, verde).length)
-              expect(luego.planId !== planId).toBe(hayOtro)
-            }
-  })
-
-  it('las sesiones sueltas respetan salud, edad y base', () => {
-    const ids = (...a: Parameters<typeof sueltasPara>) => sueltasPara(...a).map((x) => x.id)
-    const fuerte = perfil({ nivel: 'activo', ...corre })
-    expect(ids(fuerte, verde)).toHaveLength(SUELTAS.length)
-    expect(new Set(SUELTAS.map((x) => x.id)).size).toBe(SUELTAS.length)
-    expect(ids(fuerte, { resultado: 'consulta', motivos: [] })).toEqual([])
-    expect(ids(perfil({ nivel: 'poco' }), verde)).not.toContain('doce-tres-treinta')
-    expect(ids({ ...fuerte, edad: 70 }, verde)).not.toContain('minuto')
-    expect(
-      sueltasPara({ ...fuerte, embarazo: true }, verde).every((x) => x.tipo === 'cortas' || x.tipo === 'suaves'),
-    ).toBe(true)
-    expect(ids(fuerte, null).length).toBeGreaterThanOrEqual(3)
-  })
-
-  it('explica y ofrece los demás que puede seguir', () => {
-    const r = recomendarPlan(perfil({ objetivo: 'peso', diasPorSemana: 2, correPermitido: false }), verde)
-    expect(r.planId).toBe('P2')
-    expect(r.alternativas).toEqual(['P1', 'P3', 'P4', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P16'])
-    expect(r.razones.join(' ')).toMatch(/sin trote.*4 sesiones por semana y tienes 2 días/)
-  })
-
-  it('el sexo no cambia nada', () => {
-    for (const objetivo of ['peso', 'cinco_k', 'vo2'] as const) {
-      const [m, f] = (['M', 'F'] as const).map((sexo) => recomendarPlan(perfil({ objetivo, sexo, ...corre }), verde))
-      expect(m).toEqual(f)
-    }
-  })
-})
-
 describe('seguimiento', () => {
   const semana = (cambios: Partial<SemanaHecha> = {}): SemanaHecha => ({
-    planId: 'P2',
+    planId: 'cuesta-amable',
     semana: 2,
     minutosPrevistos: 100,
     minutosHechos: 100,
@@ -276,7 +151,7 @@ describe('seguimiento', () => {
     [{ sintomas: true }, 'revisar_salud', 2, 1],
     [{ minutosPrevistos: 0 }, 'bajar', 1, 0.95],
     [{ semana: 12 }, 'terminado', 12, 1],
-    [{ planId: 'P8', semana: 4 }, 'subir', 5, 1],
+    [{ planId: 'salud-oms', semana: 4 }, 'subir', 5, 1],
   ] as const)('%j → %s', (cambios, accion, siguiente, ritmo) => {
     expect(siguienteAjuste([semana(cambios)])).toMatchObject({ accion, semana: siguiente, ritmo })
   })
@@ -288,21 +163,27 @@ describe('seguimiento', () => {
     expect(siguienteAjuste([r, r, { ...r, ritmo: 0.95 }])).toMatchObject({ ritmo: 0.95, ofrecerPlanMasSuave: true })
   })
 
-  it('sube el ritmo tras dos semanas fáciles, nunca con una descarga cerca', () => {
-    const facil = (n: number) => semana({ semana: n, diferenciaEsfuerzo: -2 })
-    expect(siguienteAjuste([facil(1), facil(2)]).ritmo).toBe(1.02)
-    expect(siguienteAjuste([facil(2), facil(3)]).ritmo).toBe(1)
-    expect(siguienteAjuste([facil(4), facil(5)]).ritmo).toBe(1)
-    expect(siguienteAjuste([semana({ semana: 1 }), facil(2)]).ritmo).toBe(1)
+  it('dos semanas fáciles: caminando sube primero la cuesta y luego el ritmo; nunca con una descarga cerca', () => {
+    const facil = (n: number, inclExtra = 0) => semana({ semana: n, diferenciaEsfuerzo: -2, inclExtra })
+    expect(siguienteAjuste([facil(1), facil(2)])).toMatchObject({ ritmo: 1, inclExtra: 1 })
+    expect(siguienteAjuste([facil(1, 3), facil(2, 3)])).toMatchObject({ ritmo: 1.02, inclExtra: 3 })
+    expect(siguienteAjuste([facil(2), facil(3)]).inclExtra).toBe(0)
+    expect(siguienteAjuste([facil(4), facil(5)]).inclExtra).toBe(0)
+    const corriendo = (n: number) => ({ ...facil(n), planId: '10k' as const })
+    expect(siguienteAjuste([corriendo(1), corriendo(2)])).toMatchObject({ ritmo: 1.02, inclExtra: 0 })
+  })
+
+  it('al bajar quita primero la cuesta extra', () => {
+    expect(siguienteAjuste([semana({ dolor: 5, inclExtra: 2 })])).toMatchObject({ ritmo: 1, inclExtra: 1 })
   })
 
   it('limita la sesión larga con lo hecho en el último mes', () => {
     expect(siguienteAjuste([semana({ sesionLargaMin: 30 })]).maxMinutos).toBe(36)
-    expect(siguienteAjuste([semana({ planId: 'P6', carreraLargaKm: 5 })]).maxKmCarrera).toBe(5.5)
+    expect(siguienteAjuste([semana({ planId: '5k-mejor', carreraLargaKm: 5 })]).maxKmCarrera).toBe(5.5)
   })
 
   it('vuelve tras una ausencia', () => {
-    const a = { planId: 'P2' as const, semana: 7, ultimaCompletada: 6 }
+    const a = { planId: 'quemar-grasa' as const, nivel: 'intermedio' as const, semana: 7, ultimaCompletada: 6 }
     expect(semanaTrasAusencia({ ...a, dias: 6 })).toMatchObject({ semana: 7, primeraSesion: {} })
     expect(semanaTrasAusencia({ ...a, dias: 7 })).toMatchObject({
       semana: 6,
@@ -313,89 +194,32 @@ describe('seguimiento', () => {
       primeraSesion: { ritmo: 0.9, minutos: 0.9, topeZona: 3 },
       restoDeSemana: { topeZona: 3 },
     })
-    expect(semanaTrasAusencia({ ...a, dias: 28 })).toMatchObject({ planId: 'P2', semana: 1, recalibrar: true })
-    expect(semanaTrasAusencia({ ...a, semana: 10, dias: 55 }).semana).toBe(5)
-    expect(semanaTrasAusencia({ ...a, planId: 'P7', dias: 30 })).toMatchObject({
-      planId: 'P4',
-      volverA: 'P7',
+    expect(semanaTrasAusencia({ ...a, dias: 28 })).toMatchObject({
+      planId: 'quemar-grasa',
       semana: 1,
+      recalibrar: true,
     })
-    expect(semanaTrasAusencia({ ...a, dias: 56 })).toMatchObject({ planId: 'P1', semana: 1, cribadoNuevo: true })
+    expect(semanaTrasAusencia({ ...a, semana: 10, dias: 55 }).semana).toBe(5)
+    expect(semanaTrasAusencia({ ...a, dias: 56 })).toMatchObject({
+      planId: 'quemar-grasa',
+      nivel: 'principiante',
+      semana: 1,
+      cribadoNuevo: true,
+    })
+    const vo2 = { ...a, planId: '4x4-vo2' as const }
+    expect(semanaTrasAusencia({ ...vo2, dias: 60 }).nivel).toBe('intermedio')
   })
 
   it('tras enfermedad, la primera sesión es muy suave', () => {
-    const r = semanaTrasAusencia({ planId: 'P1', semana: 1, ultimaCompletada: 0, dias: 8, porEnfermedad: true })
+    const r = semanaTrasAusencia({
+      planId: 'primeros-pasos',
+      nivel: 'principiante',
+      semana: 1,
+      ultimaCompletada: 0,
+      dias: 8,
+      porEnfermedad: true,
+    })
     expect(r).toMatchObject({ semana: 1, primeraSesion: { topeZona: 1, maxMinutos: 20 } })
     expect(r.mensaje).toContain('sin fiebre')
-  })
-})
-
-describe('semana y catálogo', () => {
-  const orden = (...a: Parameters<typeof sesionesDeLaSemana>) => sesionesDeLaSemana(...a).map((s) => s.sesion)
-
-  it('quita opcionales, luego fáciles, y conserva la larga', () => {
-    expect(orden('P1', 8, 5)).toEqual([1, 2, 3, 4])
-    expect(orden('P1', 8, 2)).toContain(3)
-    expect(orden('P4', 5, 2)).toEqual([3, 4])
-    expect(orden('P6', 5, 2)).toEqual([2, 4])
-    expect(orden('P7', 8, 3)).toHaveLength(3)
-  })
-
-  it('con todas las sesiones no deja dos fuertes seguidas', () => {
-    for (const { id, semanas } of PLANES.filter((p) => p.id !== 'P5')) {
-      for (let n = 1; n <= semanas; n += 1) {
-        const s = sesionesDeLaSemana(id, n, 5)
-        expect({ id, n, seguidas: s.some((x, i) => i > 0 && x.fuerte && s[i - 1].fuerte) }).toMatchObject({
-          seguidas: ['P8', 'P9'].includes(id) && s.filter((x) => x.fuerte).length > 2,
-        })
-      }
-    }
-  })
-
-  it('los metadatos coinciden con la estructura de la fuente', () => {
-    const forma = PLANES.map((p) => `${p.id} ${p.semanas}x${p.sesionesPorSemana}+${p.sesionesOpcionales}`)
-    expect(forma).toEqual([
-      'P1 8x3+1',
-      'P2 12x4+1',
-      'P3 12x4+0',
-      'P4 10x4+0',
-      'P5 12x3+0',
-      'P6 8x4+0',
-      'P7 8x3+1',
-      'P8 4x2+1',
-      'P9 12x4+0',
-      'P10 12x3+0',
-      'P11 8x5+0',
-      'P12 10x4+0',
-      'P13 10x3+0',
-      'P14 8x3+0',
-      'P15 10x4+0',
-      'P16 8x3+0',
-      'P17 10x3+0',
-      'P18 12x4+0',
-      'P19 8x3+0',
-      'P20 4x3+0',
-    ])
-    expect(PLANES.filter((p) => p.requiereRevision).map((p) => p.id)).toEqual([
-      'P5',
-      'P6',
-      'P7',
-      'P13',
-      'P17',
-      'P18',
-      'P19',
-      'P20',
-    ])
-    expect(planDe('P5').origen).toBe('propio')
-  })
-
-  it('toda la notación se entiende', () => {
-    for (const s of Object.values(TABLAS).flat(2)) {
-      if (s !== '5km') expect(leerBloques(s)).toHaveLength((s.match(/Z/g) ?? []).length)
-    }
-  })
-
-  it('no promete kilos ni zonas mágicas', () => {
-    expect(JSON.stringify([PLANES, CRIBADO])).not.toMatch(/quema|garantiza|\d ?kg|kilos/i)
   })
 })

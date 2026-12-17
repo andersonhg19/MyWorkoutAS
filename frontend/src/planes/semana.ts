@@ -1,6 +1,6 @@
-import { TABLAS, filaDe } from './catalogo'
+import { filaDe, tablaDe } from './catalogo'
 import { Dosis, leerDosis } from './notacion'
-import type { IdPlan } from './tipos'
+import type { IdPlan, NivelPlan } from './tipos'
 
 export interface SesionDeSemana {
   sesion: number
@@ -42,8 +42,13 @@ const intercalar = (sesiones: Candidata[]): Candidata[] => {
 }
 
 /** Qué sesiones hacer según los días disponibles y en qué orden. Quitar sesiones también quita progreso. */
-export const sesionesDeLaSemana = (planId: IdPlan, semana: number, dias: number): SesionDeSemana[] => {
-  const todas = TABLAS[planId][filaDe(planId, semana)].map(leerDosis).map(candidata)
+export const sesionesDeLaSemana = (
+  planId: IdPlan,
+  nivel: NivelPlan,
+  semana: number,
+  dias: number,
+): SesionDeSemana[] => {
+  const todas = tablaDe(planId, nivel)[filaDe(planId, semana)].map(leerDosis).map(candidata)
   const larga = todas.filter((s) => !s.opcional).reduce((a, b) => (b.minutos >= a.minutos ? b : a))
   const elegidas = [...todas].sort((a, b) => valor(b, larga) - valor(a, larga)).slice(0, Math.max(1, dias))
   return intercalar(todas.filter((s) => elegidas.includes(s))).map(({ sesion, opcional, fuerte }) => ({

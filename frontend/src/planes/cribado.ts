@@ -1,5 +1,9 @@
-/* Cuestionario propio, no validado. No diagnostica: decide si conviene consultar antes de empezar. */
-import type { Nivel, PerfilDeEntreno } from './tipos'
+/* Cuestionario propio, no validado, con la lógica del cribado del ACSM (Riebe 2015). No diagnostica ni elige plan:
+   solo bloquea lo que no conviene hasta consultar. */
+import type { PerfilDeEntreno } from './tipos'
+
+/** Cuánto dice moverse la persona en el formulario. Solo sirve para dar por contestada la pregunta de actividad. */
+export type NivelDeclarado = 'nada' | 'poco' | 'regular' | 'activo'
 
 export type EfectoCribado = 'rojo' | 'ambar' | 'hoy_no' | 'sin_peso' | 'base'
 export type Restriccion = 'sin_peso' | 'sin_pulso' | 'sin_fuerte'
@@ -123,7 +127,7 @@ export const evaluarCribado = (respuestas: RespuestasCribado): ResultadoCribado 
 }
 
 /** Cuando no se preguntó: lo no contestado se da por sano y la base sale de cuánto se mueve. */
-export const sinPreguntas = (nivel: Nivel, antes: RespuestasCribado = {}): RespuestasCribado => ({
+export const sinPreguntas = (nivel: NivelDeclarado, antes: RespuestasCribado = {}): RespuestasCribado => ({
   ...Object.fromEntries(CRIBADO.map((q) => [q.id, false])),
   ...antes,
   activo: nivel === 'regular' || nivel === 'activo',
