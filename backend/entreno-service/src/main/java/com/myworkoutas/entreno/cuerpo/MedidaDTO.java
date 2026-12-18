@@ -10,7 +10,7 @@ import java.time.LocalDate;
 /** Todo en kg y cm: la web convierte si la persona usa libras o pulgadas. Lo que falte queda vacio. */
 public record MedidaDTO(
         @NotNull LocalDate fecha,
-        @DecimalMin("20") @DecimalMax("400") BigDecimal pesoKg,
+        @DecimalMin("25") @DecimalMax("300") BigDecimal pesoKg,
         @DecimalMin("10") @DecimalMax("300") BigDecimal cuelloCm,
         @DecimalMin("10") @DecimalMax("300") BigDecimal pechoCm,
         @DecimalMin("10") @DecimalMax("300") BigDecimal cinturaCm,

@@ -69,10 +69,15 @@ const AMano: React.FC<{ alGuardar: () => Promise<void>; alCerrar: () => void }> 
   const [minutos, setMinutos] = useState(30)
   const [km, setKm] = useState(2.5)
   const [hace, setHace] = useState(0)
+  /* Un solo id por formulario: un doble toque guarda lo mismo dos veces, no dos entrenos. */
+  const [id] = useState(uuid)
+  const [ocupado, setOcupado] = useState(false)
   const guardar = async () => {
+    if (ocupado) return
+    setOcupado(true)
     const fin = new Date(Date.now() - hace * 86400000)
     await guardarSesion({
-      id: uuid(),
+      id,
       inicio: new Date(fin.getTime() - minutos * 60000).toISOString(),
       fin: fin.toISOString(),
       nombre: t('historial.fuera', 'Entreno a mano'),
@@ -85,7 +90,7 @@ const AMano: React.FC<{ alGuardar: () => Promise<void>; alCerrar: () => void }> 
       usuario: activa?.userId,
       estado: 'pendiente',
     })
-    await alGuardar()
+    await alGuardar().finally(() => setOcupado(false))
   }
   return (
     <Panel titulo={t('historial.a_mano', 'Apuntar a mano')}>
@@ -118,7 +123,12 @@ const AMano: React.FC<{ alGuardar: () => Promise<void>; alCerrar: () => void }> 
         paso={0.5}
         alCambiar={setKm}
       />
-      <Boton texto={t('comun.guardar', 'Guardar')} clase="principal" alTocar={() => void guardar()} />
+      <Boton
+        texto={t('comun.guardar', 'Guardar')}
+        clase="principal"
+        inactivo={ocupado}
+        alTocar={() => void guardar()}
+      />
       <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={alCerrar} />
     </Panel>
   )

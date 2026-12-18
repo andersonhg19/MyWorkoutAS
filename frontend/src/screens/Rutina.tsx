@@ -101,6 +101,8 @@ export const EnCurso: React.FC<{
   /* Al acabar no se guarda nada hasta que la persona diga si la hizo: la app no puede medirlo. */
   const [fin, setFin] = useState<{ segundos: number; kcal: number; hecha?: 'si' | 'parte' | 'no' } | null>(null)
   const inicio = useRef<Date | null>(null)
+  /* Lo saltado no se hizo: no cuenta como minutos ni calorías. */
+  const saltado = useRef(0)
   const anuncio = useRef(-1)
   const pitido = useRef(-1)
 
@@ -113,7 +115,7 @@ export const EnCurso: React.FC<{
 
   const terminar = async (hasta: number) => {
     setCorriendo(false)
-    const segundos = Math.round(hasta)
+    const segundos = Math.max(0, Math.round(hasta - saltado.current))
     const kcal = kcalRutina(r, pesoKg, segundos)
     setFin({ segundos, kcal })
     if (voz) decir(t('rutinas.fin_voz', '¡Terminaste! ¿La hiciste?'))
@@ -357,7 +359,11 @@ export const EnCurso: React.FC<{
           alto={72}
           style={{ flex: 1 }}
           inactivo={!ahora}
-          alTocar={() => setS((x) => Math.min(total, x + (ahora?.resta ?? 0)))}
+          alTocar={() => {
+            const resta = Math.min(total - s, ahora?.resta ?? 0)
+            saltado.current += resta
+            setS((x) => Math.min(total, x + resta))
+          }}
         />
       </View>
       {s > 0 && (

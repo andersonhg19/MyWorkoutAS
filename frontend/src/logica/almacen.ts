@@ -78,6 +78,14 @@ export const leer = async <T>(clave: string): Promise<T | null> => {
   }
 }
 export const escribir = (clave: string, valor: unknown) => AsyncStorage.setItem(clave, JSON.stringify(valor))
+
+/** Al salir de una cuenta en un equipo compartido: se borran las copias de sus datos (perfil, ciclo, medidas,
+ * ayunos, historial). Lo que falta por subir (entrenos y avance del plan) se queda para no perderlo. */
+export const olvidarCopias = async (userId: number) => {
+  const claves = await AsyncStorage.getAllKeys()
+  const suyas = claves.filter((k) => k.startsWith(`mwas.cache.${userId}.`) && !k.endsWith('.plan'))
+  await Promise.all(suyas.map((k) => AsyncStorage.removeItem(k)))
+}
 const leerLista = async <T>(clave: string): Promise<T[]> => {
   const l = await leer<T[]>(clave)
   return Array.isArray(l) ? l : []

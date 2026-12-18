@@ -14,6 +14,7 @@ import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
+import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import {
   ClaveMedida,
   MEDIDAS,
@@ -273,7 +274,8 @@ const Fotos: React.FC = () => {
 }
 
 const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg }) => {
-  const { perfil, api, ponerPerfil } = useCuenta()
+  const { perfil, api } = useCuenta()
+  const guardarPerfil = useGuardarPerfil()
   const t = useT()
   const [texto, setTexto] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -285,7 +287,7 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
     if (v === null || !api) return
     setError(null)
     try {
-      ponerPerfil(await api.guardarPerfil({ ...perfil, entreno: { ...perfil.entreno, metaPesoKg: pesoDesde(v, u) } }))
+      await guardarPerfil({ entreno: { metaPesoKg: pesoDesde(v, u) } })
       setTexto('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Algo falló')

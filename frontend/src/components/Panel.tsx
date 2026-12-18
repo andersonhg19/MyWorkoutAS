@@ -66,11 +66,27 @@ interface PropsPagina {
   alVolver?: { texto: string; ir: () => void }
   ancho?: number
 }
+/** Dónde iba el scroll de cada pantalla: al volver de un detalle, la lista sigue donde estaba. */
+const scrolls = new Map<string, number>()
+
 export const Pagina: React.FC<React.PropsWithChildren<PropsPagina>> = ({ titulo, alVolver, ancho = 720, children }) => {
   const c = useColores()
+  const clave = `${globalThis.location?.hash ?? ''}|${titulo}`
+  const ref = useRef<ScrollView>(null)
+  const pendiente = useRef(scrolls.get(clave) ?? 0)
   return (
     <ScrollView
+      ref={ref}
       style={{ backgroundColor: c.fondo }}
+      scrollEventThrottle={200}
+      onScroll={(e) => scrolls.set(clave, e.nativeEvent.contentOffset.y)}
+      onContentSizeChange={(_, alto) => {
+        /* Vuelve al punto de antes en cuanto el contenido alcanza esa altura. */
+        if (pendiente.current > 0 && alto > pendiente.current) {
+          ref.current?.scrollTo({ y: pendiente.current, animated: false })
+          pendiente.current = 0
+        }
+      }}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 16, gap: 16, width: '100%', maxWidth: ancho, alignSelf: 'center' }}
     >
@@ -135,10 +151,14 @@ export const Contador: React.FC<PropsContador> = ({ rotulo, valor, unidad, min, 
     />
   )
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+      accessible={false}
+      accessibilityLabel={`${rotulo}: ${valor} ${unidad}`.trim()}
+    >
       <Texto style={{ flex: 1 }}>{rotulo}</Texto>
       {boton('−', 'Bajar', Number((valor - paso).toFixed(1)))}
-      <Texto peso="fuerte" style={{ width: 84, textAlign: 'center' }}>
+      <Texto peso="fuerte" style={{ width: 84, textAlign: 'center' }} accessibilityLiveRegion="polite">
         {`${valor} ${unidad}`.trim()}
       </Texto>
       {boton('+', 'Subir', Number((valor + paso).toFixed(1)))}

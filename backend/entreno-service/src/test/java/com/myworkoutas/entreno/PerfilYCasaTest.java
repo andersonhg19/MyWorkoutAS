@@ -37,9 +37,12 @@ class PerfilYCasaTest extends PostgresDeVerdad {
         assertThat(error(ANA, "/v1/perfil/save", perfil("", 3))).isEqualTo(120);
         assertThat(error(ANA, "/v1/perfil/save", perfil("Ana", 3).put("pesoKg", 900))).isEqualTo(120);
         assertThat(error(ANA, "/v1/perfil/save", perfil("Ana", 3).put("sexo", "Z"))).isEqualTo(120);
+        var grande = perfil("Ana", 3);
+        grande.putObject("entreno").put("x", "a".repeat(12_000));
+        bien(ANA, "/v1/perfil/save", grande);
         var gordo = perfil("Ana", 3);
-        gordo.putObject("entreno").put("x", "a".repeat(9000));
-        assertThat(error(ANA, "/v1/perfil/save", gordo)).isEqualTo(120);
+        gordo.putObject("entreno").put("x", "a".repeat(17_000));
+        assertThat(error(ANA, "/v1/perfil/save", gordo)).as("tope de 16000").isEqualTo(120);
         assertThat(error(ANA, "/v1/perfil/save", "{roto")).isEqualTo(120);
         assertThat(error(ANA, "/v1/perfil/save", "{\"nacimiento\":\"hola\"}")).isEqualTo(120);
     }

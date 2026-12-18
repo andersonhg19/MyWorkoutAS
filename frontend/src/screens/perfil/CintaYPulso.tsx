@@ -5,6 +5,7 @@ import { Aviso, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import { useColores } from '@tema'
 
 import type { Comun } from '../comun'
@@ -15,7 +16,8 @@ export interface Volver {
 }
 
 export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entrenando, volver }) => {
-  const { perfil, api, ponerPerfil } = useCuenta()
+  const { perfil, api } = useCuenta()
+  const guardarPerfil = useGuardarPerfil()
   const c = useColores()
   const t = useT()
   const [error, setError] = useState<string | null>(null)
@@ -25,14 +27,8 @@ export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entr
   /* Con cuenta, los límites son de la persona; sin cuenta, del dispositivo. */
   const cambiar = (x: { velMax?: number; inclMax?: number; pesoKg?: number }) => {
     if (!perfil || !api) return alAjustar(x)
-    const { plan, casa, ...resto } = perfil
-    const nuevo = { ...resto, ...x }
     setError(null)
-    ponerPerfil({ ...nuevo, plan, casa })
-    api.guardarPerfil(nuevo).catch((e: unknown) => {
-      ponerPerfil(perfil)
-      setError(e instanceof Error ? e.message : 'Algo falló')
-    })
+    guardarPerfil({ campos: x }).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'))
   }
   return (
     <Pagina titulo={t('perfil.cinta', 'Cinta y límites')} alVolver={volver}>

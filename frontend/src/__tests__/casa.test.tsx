@@ -46,6 +46,8 @@ let medidas: Record<string, unknown>[] = []
 let fotos: Record<string, unknown>[] = []
 let ayunoAbierto: Record<string, unknown> | null = null
 let ayunosHechos: Record<string, unknown>[] = []
+let comidas: Record<string, unknown>[] = []
+let horarioAyuno: Record<string, unknown> | null = null
 class Fallo {
   constructor(
     readonly codigo: number,
@@ -78,6 +80,8 @@ beforeEach(() => {
   memoria.clear()
   ayunoAbierto = null
   ayunosHechos = []
+  comidas = []
+  horarioAyuno = null
   llamadas = []
   conRed = true
   jest.mocked(AsyncStorage.getItem).mockImplementation(async (k) => memoria.get(k) ?? null)
@@ -163,7 +167,20 @@ beforeEach(() => {
       return c
     },
     '/cuerpo/foto/all': () => fotos,
-    '/ayuno/mio': () => ({ activo: ayunoAbierto, historial: ayunosHechos }),
+    '/ayuno/mio': () => ({ activo: ayunoAbierto, historial: ayunosHechos, comidas, horario: horarioAyuno }),
+    '/ayuno/comida/crear': (c: Record<string, unknown>) => {
+      const nueva = { id: `c${comidas.length + 1}`, tipo: c.tipo, momento: c.momento ?? new Date().toISOString() }
+      comidas = [nueva, ...comidas]
+      return nueva
+    },
+    '/ayuno/comida/delete/c1': () => ((comidas = comidas.filter((x) => x.id !== 'c1')), true),
+    '/ayuno/horario/guardar': (c: Record<string, unknown>) => (horarioAyuno = c),
+    '/ayuno/horario/delete': () => ((horarioAyuno = null), true),
+    '/ayuno/olvidado': (c: Record<string, unknown>) => {
+      const hecho: Record<string, unknown> = { id: `o${ayunosHechos.length}`, ...c }
+      ayunosHechos = [...ayunosHechos, hecho].sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)))
+      return hecho
+    },
     '/ayuno/empezar': (c: Record<string, unknown>) =>
       (ayunoAbierto = {
         id: `a${ayunosHechos.length + 9}`,
@@ -173,8 +190,8 @@ beforeEach(() => {
         fin: null,
       }),
     '/ayuno/inicio': (c: Record<string, unknown>) => (ayunoAbierto = { ...ayunoAbierto, inicio: c.hora }),
-    '/ayuno/terminar': () => {
-      const hecho = { ...ayunoAbierto, fin: new Date().toISOString() }
+    '/ayuno/terminar': (c: Record<string, unknown>) => {
+      const hecho = { ...ayunoAbierto, fin: (c?.hora as string | null) ?? new Date().toISOString() }
       ayunosHechos = [hecho, ...ayunosHechos]
       ayunoAbierto = null
       return hecho
@@ -224,6 +241,12 @@ const tocar = async (nombre: string | RegExp) => {
 const pestana = async (nombre: string) => {
   fireEvent.press(screen.getByRole('tab', { name: nombre }))
   await avanzar()
+}
+/** Abre la hoja de filtros, toca cada opción y aplica, como lo haría la persona. */
+const filtrar = async (...opciones: string[]) => {
+  await tocar(/^Filtros/)
+  for (const o of opciones) await tocar(o)
+  await tocar(/^Mostrar \d+/)
 }
 const escribir = (rotulo: string | RegExp, texto: string) => fireEvent.changeText(screen.getByLabelText(rotulo), texto)
 const de = (ruta: string) => llamadas.filter((l) => l.ruta === ruta)
@@ -294,15 +317,17 @@ it('filtra los planes por objetivo, nivel y tipo, y dice cuánto corre', async (
   await conPerfil()
   await pestana('Planes')
   expect(screen.queryByRole('button', { name: 'Primeros pasos: Recomendado' })).toBeNull()
-  await tocar('Objetivo: Bajar de peso')
-  await tocar('Nivel: Principiante')
+  await filtrar('Objetivo: Bajar de peso', 'Nivel: Principiante')
   expect(screen.getByRole('button', { name: 'Primeros pasos: Recomendado' })).toBeTruthy()
-  await tocar('Objetivo: 10 km')
+  expect(screen.getByRole('button', { name: 'Filtros, 2 puestos' })).toBeTruthy()
+  await filtrar('Objetivo: 10 km')
   expect(screen.queryByRole('button', { name: /^(10 km|Media maratón): Recomendado/ })).toBeNull()
   expect(screen.getByText(/entrenador/)).toBeTruthy()
-  await tocar('Objetivo: Todos')
-  await tocar('Nivel: Todos')
-  await tocar('Tipo: Correr')
+  /* La ✕ de una pastilla quita solo ese filtro. */
+  await tocar('Quitar filtro 10 km')
+  await tocar('Quitar filtro Principiante')
+  expect(screen.getByRole('button', { name: 'Filtros' })).toBeTruthy()
+  await filtrar('Tipo: Correr')
   expect(screen.getByText('De cero a 5 km')).toBeTruthy()
   expect(screen.queryByText('Primeros pasos')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Correr: Trote fácil' })).toBeNull()
@@ -431,9 +456,13 @@ it('amigos: crea el grupo, ve la tabla, invita, cambia el código y sale', async
 it('planes: filtra, abre, cambia de semana, lo sigue y lo deja', async () => {
   await conPerfil()
   await pestana('Planes')
-  await tocar('Correr')
+  await filtrar('Tipo: Correr')
   expect(screen.queryByText('Primeros pasos')).toBeNull()
-  await tocar('Caminar')
+  await filtrar('Tipo: Caminar')
+  await tocar(/^Primeros pasos/)
+  /* Al volver, los filtros siguen puestos. */
+  await tocar('‹ Planes')
+  expect(screen.getByRole('button', { name: 'Quitar filtro Caminar' })).toBeTruthy()
   await tocar(/^Primeros pasos/)
   await tocar('Semana: 3')
   await tocar('Seguir este plan')
@@ -448,6 +477,42 @@ it('planes: filtra, abre, cambia de semana, lo sigue y lo deja', async () => {
   expect(screen.queryByText('En qué se basa')).toBeNull()
   await tocar('Dejar este plan')
   expect(de('/perfil/plan')[1].cuerpo).toEqual({})
+})
+
+it('sesión del plan: la abre, la ajusta para hoy, edita la cuesta de un tramo, la guarda y vuelve al original', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  await tocar(/^Primeros pasos/)
+  await tocar('Seguir este plan')
+  await tocar('Ver y ajustar la sesión')
+  expect(screen.getByText('Semana 1 · sesión 1')).toBeTruthy()
+  expect(screen.getByLabelText('Velocidad e inclinación de cada tramo')).toBeTruthy()
+
+  await tocar('Cansado')
+  const hoy = de('/perfil/plan').at(-1)?.cuerpo as { retoques: { hoy: { k: string } } }
+  expect(hoy.retoques.hoy.k).toBe('cansado')
+  expect(screen.getByText(/10 % más suave/)).toBeTruthy()
+
+  await tocar('Editar tramos')
+  await tocar(/^Calentar:/)
+  await tocar('Subir inclinación')
+  await tocar('Subir inclinación')
+  expect(screen.getByRole('button', { name: 'Empezar' })).toBeTruthy()
+  await tocar('Guardar mis cambios')
+  const editado = de('/perfil/plan').at(-1)?.cuerpo as { retoques: { e: Record<string, unknown[]> } }
+  expect(editado.retoques.e['1-1']).toEqual([{ p: '0', i: 1 }])
+  expect(screen.getByText('Tu versión de esta sesión · 1 cambios')).toBeTruthy()
+
+  await tocar('Volver al original')
+  const original = de('/perfil/plan').at(-1)?.cuerpo as { retoques: { e: Record<string, unknown[]> } }
+  expect(original.retoques.e).toEqual({})
+
+  /* Desde Hoy también se abre. */
+  await pestana('Hoy')
+  expect(screen.getByText('Ajustada para hoy: más suave')).toBeTruthy()
+  await tocar('Ver la sesión y ajustarla')
+  await tocar('Normal')
+  expect((de('/perfil/plan').at(-1)?.cuerpo as { retoques: object }).retoques).toEqual({ e: {} })
 })
 
 it('importa un entreno de otra app, lo lista y lo quita', async () => {
@@ -898,7 +963,8 @@ it('entreno libre con meta de pasos: cuenta los pasos y avisa al cumplir', async
   await avanzar(30 * 60_000)
   expect(screen.getByText(/Meta cumplida/)).toBeTruthy()
   expect(screen.getByText('Pasos (estimados)')).toBeTruthy()
-}, 150_000)
+  /* Simula 30 min de cinta segundo a segundo: en un equipo cargado pasa de 2,5 min. */
+}, 400_000)
 
 it('con el reloj vinculado, empezar y terminar en el reloj mueve la cinta sola', async () => {
   servidor['/reloj/estado'] = { vinculado: true, ultimoArranque: null, ultimoFin: null }
@@ -958,8 +1024,7 @@ it('fuerza: filtra el catálogo, elige programa y herramientas, guía las series
   await pestana('Planes')
   await tocar('Fuerza')
   await tocar('Fuerza en casa o en el gimnasio')
-  await tocar('Dónde: En casa')
-  await tocar('Nivel: Principiante')
+  await filtrar('Dónde: En casa', 'Nivel: Principiante')
   expect(screen.queryByText('Fuerza general con barra')).toBeNull()
   await tocar(/^Primeros pasos: cuerpo completo/)
   expect(screen.getByText('¿De dónde sale?')).toBeTruthy()
@@ -984,6 +1049,52 @@ it('fuerza: filtra el catálogo, elige programa y herramientas, guía las series
   await avanzar(500)
   expect(de('/sesion/save')[0].cuerpo).toMatchObject({ planRef: 'F-primeros-pasos', manual: true })
   expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { fuerza: { sesion: 2, hechas: 1 } } })
+})
+
+it('fuerza: si sales a mitad de la sesión guiada, al volver sigue donde ibas', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  await tocar('Fuerza')
+  await tocar('Fuerza en casa o en el gimnasio')
+  await tocar(/^Primeros pasos: cuerpo completo/)
+  await tocar('Empezar este programa')
+  await avanzar(500)
+  await tocar('Empezar')
+  fireEvent.press(screen.getByRole('button', { name: 'Serie hecha' }))
+  await avanzar()
+  expect(screen.getByText(/serie 2 de/)).toBeTruthy()
+  await pestana('Hoy')
+  await pestana('Planes')
+  await tocar('Fuerza')
+  await tocar(/Primeros pasos: cuerpo completo/)
+  await tocar('Empezar')
+  expect(screen.getByText('Seguimos donde ibas: 1 series ya anotadas.')).toBeTruthy()
+  expect(screen.getByText(/serie 2 de/)).toBeTruthy()
+})
+
+it('preparación física: su propia sección, sin mezclarse con fuerza, y la batería de pruebas', async () => {
+  await conPerfil()
+  await pestana('Planes')
+  await tocar('Fuerza')
+  await tocar('Fuerza en casa o en el gimnasio')
+  expect(screen.queryByText(/Base de preparación física/)).toBeNull()
+  await tocar('‹ Planes')
+  await tocar('Preparación física')
+  expect(screen.getByText(/Base de preparación física/)).toBeTruthy()
+  expect(screen.getByText(/Rumbo a la prueba física/)).toBeTruthy()
+  expect(screen.queryByText(/Primeros pasos: cuerpo completo/)).toBeNull()
+  await tocar('Hacer mi primera batería')
+  expect(screen.getByRole('button', { name: 'Guardar 0 pruebas' })).toBeTruthy()
+  await tocar('La hice: anotar Flexiones seguidas')
+  await tocar('Subir resultado')
+  await tocar('La hice: anotar Cintura')
+  await tocar('Guardar 2 pruebas')
+  await avanzar(500)
+  const guardado = de('/perfil/save').at(-1)?.cuerpo as { entreno: { pruebas: { v: Record<string, number> }[] } }
+  expect(guardado.entreno.pruebas[0].v).toEqual({ flexiones: 11, cintura: 90 })
+  expect(screen.getByText('Flexiones seguidas: 11 rep')).toBeTruthy()
+  expect(screen.getByText(/Cintura\/altura 0\.53: riesgo aumentado/)).toBeTruthy()
+  expect(screen.getByText('Próxima batería en 28 días.')).toBeTruthy()
 })
 
 it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la fase y termina', async () => {
@@ -1014,7 +1125,7 @@ it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la f
   expect(screen.getByText(/^Ayunando: 19 h/)).toBeTruthy()
   await tocar('Ya comí: terminar ayuno')
   expect(de('/ayuno/terminar')).toHaveLength(1)
-  expect(screen.getByText(/^El último: 19 h/)).toBeTruthy()
+  expect(screen.getByText(/^🍽 Ventana abierta: cierra a las/)).toBeTruthy()
   await tocar('Acabo de comer: empezar 16 h')
   expect(de('/ayuno/empezar')[1].cuerpo).toMatchObject({ protocolo: '16:8', metaHoras: 16 })
   await tocar('Ya comí: terminar ayuno')
@@ -1028,6 +1139,46 @@ it('ayuno: aviso de salud, empieza 16:8 desde hace 2 h, corre el inicio, ve la f
   expect(de('/ayuno/descartar')).toHaveLength(1)
   await tocar('‹ Cuerpo')
   expect(screen.getByText('Ayuno intermitente')).toBeTruthy()
+})
+
+it('ayuno: anota comidas sin mover el ayuno, empieza desde la última, ve la ventana, horario y olvidado', async () => {
+  await conPerfil()
+  await pestana('Cuerpo')
+  await tocar('Ayuno intermitente')
+  await tocar('Anotar: Comida')
+  const comida = de('/ayuno/comida/crear')[0].cuerpo as { tipo: string; momento: string | null }
+  expect(comida.tipo).toBe('comida')
+  expect(screen.getByText(/^Anotado: comida a las/)).toBeTruthy()
+  expect(de('/ayuno/empezar')).toHaveLength(0)
+
+  /* Lo anotado aparece como opción para empezar el ayuno desde esa hora. */
+  await tocar(/^Mi última comida fue: A las .* \(anotada\)/)
+  await tocar('Empezar ayuno de 14 h')
+  const empezo = de('/ayuno/empezar')[0].cuerpo as { inicio: string }
+  expect(empezo.inicio).toBe(comidas[0].momento)
+
+  await avanzar(2 * 3_600_000)
+  await tocar('Anotar: Snack')
+  expect(screen.getByText(/^Anotaste snack a las .* ¿Terminamos el ayuno a esa hora\?/)).toBeTruthy()
+  await tocar('No, sigo ayunando')
+  expect(screen.queryByText(/¿Terminamos el ayuno/)).toBeNull()
+  expect(de('/ayuno/terminar')).toHaveLength(0)
+
+  await avanzar(13 * 3_600_000)
+  await tocar('Terminar ayuno')
+  expect(screen.getByText('🍽 Ventana abierta')).toBeTruthy()
+  expect(screen.getByText(/^Cierra a las/)).toBeTruthy()
+  expect(screen.getByText('Tu próximo ayuno')).toBeTruthy()
+
+  await tocar(/^Mi horario/)
+  await tocar('30 min después')
+  await tocar('Guardar horario')
+  expect(de('/ayuno/horario/guardar')[0].cuerpo).toEqual({ protocolo: '14:10', metaHoras: 14, inicioLocal: '20:30' })
+
+  await tocar(/^Anotar un ayuno que no registré/)
+  await tocar('Terminó: Anteayer')
+  await tocar(/^Anotar ayuno de 14 h/)
+  expect(de('/ayuno/olvidado')[0].cuerpo).toMatchObject({ protocolo: '14:10', metaHoras: 14 })
 })
 
 it('sin consejos (uso en casa): el ayuno empieza directo, sin aviso de salud ni notas', async () => {

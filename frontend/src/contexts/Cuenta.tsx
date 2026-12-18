@@ -1,8 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
-import { CuentaGuardada, escribir, guardarCuentas, leer, leerCuentas, leerSesiones } from '@logica/almacen'
+import {
+  CuentaGuardada,
+  escribir,
+  guardarCuentas,
+  leer,
+  leerCuentas,
+  leerSesiones,
+  olvidarCopias,
+} from '@logica/almacen'
 import { subirPendientes } from '@logica/cola'
 import { MiPlan, miPlanValido } from '@logica/miPlan'
+import { olvidarTodo } from '@logica/recordar'
 import { ErrorApi, SESION_VENCIDA, SIN_RED, Servicio, pedir } from '@servicios/api'
 import { ApiCasa, Perfil, crearCasa } from '@servicios/casa'
 
@@ -83,6 +92,8 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
   }, [])
 
   const activar = useCallback((id: number | null) => {
+    /* Otra persona entra: no hereda los filtros ni pestañas de la anterior. */
+    if (actual.current !== null && actual.current !== id) olvidarTodo()
     actual.current = id
     setActivaId(id)
     setPerfil(undefined)
@@ -235,6 +246,7 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
 
   const salir = useCallback(async () => {
     guardar((await leerCuentas()).filter((x) => x.userId !== activaId))
+    if (activaId !== null) await olvidarCopias(activaId).catch(() => undefined)
     activar(null)
   }, [activaId, activar, guardar])
 

@@ -22,7 +22,7 @@ import java.util.UUID;
 public class PerfilService {
 
     static final int MAX_PERSONAS = 10;
-    private static final int MAX_JSON = 8_000;
+    private static final int MAX_JSON = 16_000;
 
     private final PerfilRepository perfiles;
     private final HogarRepository hogares;

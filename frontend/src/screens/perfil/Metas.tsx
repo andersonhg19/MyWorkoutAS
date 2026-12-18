@@ -8,6 +8,7 @@ import { Aviso, Contador, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import { CLAVE, Metas, Metrica, NOMBRE_METRICA, RANGOS, Rango, acotar, avisoDe } from '@logica/metas'
 import { useColores } from '@tema'
 
@@ -65,7 +66,8 @@ const UnaMeta: React.FC<{
 }
 
 export const PantallaMetas: React.FC<Volver> = ({ volver }) => {
-  const { perfil, api, ponerPerfil } = useCuenta()
+  const { perfil, api } = useCuenta()
+  const guardarPerfil = useGuardarPerfil()
   const t = useT()
   const [error, setError] = useState<string | null>(null)
   if (!perfil || !api) return null
@@ -74,14 +76,10 @@ export const PantallaMetas: React.FC<Volver> = ({ volver }) => {
   const guardar = (cambio: Partial<Metas>, dias?: 2 | 3 | 4 | 5) => {
     const nuevas: Metas = { ...metas, ...cambio }
     for (const k of Object.keys(nuevas) as (keyof Metas)[]) if (nuevas[k] === undefined) delete nuevas[k]
-    const { plan, casa, ...resto } = perfil
-    const nuevo = { ...resto, diasSemana: dias ?? perfil.diasSemana, entreno: { ...perfil.entreno, metas: nuevas } }
     setError(null)
-    ponerPerfil({ ...nuevo, plan, casa })
-    api.guardarPerfil(nuevo).catch((e: unknown) => {
-      ponerPerfil(perfil)
-      setError(e instanceof Error ? e.message : 'Algo falló')
-    })
+    guardarPerfil({ campos: { diasSemana: dias ?? perfil.diasSemana }, entreno: { metas: nuevas } }).catch(
+      (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'),
+    )
   }
 
   const notas: Record<Metrica, string> = {

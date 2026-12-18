@@ -255,7 +255,11 @@ export const useEntreno = (ajustes: Ajustes) => {
     s.terminar()
     setCurso(null)
     setError(null)
-    if (s.estado.segundos < SESION_MINIMA_S) return
+    if (s.estado.segundos < SESION_MINIMA_S) {
+      /* Se dice: un entreno que desaparece sin explicación parece un fallo. */
+      setError(`Duró menos de ${SESION_MINIMA_S} s: no se guardó.`)
+      return
+    }
     const hecha = aGuardada(curso)
     const aqui = await guardarSesion(hecha).then(
       () => true,
