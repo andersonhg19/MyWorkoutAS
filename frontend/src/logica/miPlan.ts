@@ -1,5 +1,7 @@
 /* En qué punto del plan va la persona. Puro: la pantalla lo guarda en el servidor y en el dispositivo. */
 import type { Perfil, Sensacion } from '@servicios/casa'
+import type { Paso } from '@sesion'
+import { metDe } from '@sesion/acsm'
 
 import {
   Ajuste,
@@ -19,6 +21,16 @@ import {
   sesionesDeLaSemana,
   siguienteAjuste,
 } from '../planes'
+import {
+  Rapido,
+  Retoques,
+  ajusteRapido,
+  aplicarCambios,
+  claveSesion,
+  podar,
+  rapidoDeHoy,
+  suavizarCuesta,
+} from './retoques'
 
 /** El estado del plan (id, nivel, semana, hechas, última) más lo que la app necesita para seguirlo. */
 export interface MiPlan extends EstadoPlan {
@@ -29,6 +41,60 @@ export interface MiPlan extends EstadoPlan {
   mensaje?: string
   terminado?: boolean
   revisarSalud?: boolean
+  /** Lo que la persona cambió a mano en sus sesiones y el ajuste rápido de hoy. */
+  retoques?: Retoques
+}
+
+/** Una sesión del plan con los cambios de la persona encima. */
+export type SesionRetocada = SesionDePlan & {
+  retoque?: { cambios: number; descartados: number; topados: number; rapido?: Rapido }
+}
+
+export const duracionPasos = (pasos: Paso[]): number =>
+  pasos.reduce((a, p) => a + (p.type === 'repeat' ? p.times * duracionPasos(p.steps) : p.duration), 0)
+
+/** Un tramo editado nunca pasa los MET del nivel: se baja la velocidad hasta que quepa y se avisa. */
+const bajoElTope = (pasos: Paso[], tope: number): { pasos: Paso[]; topados: number } => {
+  let topados = 0
+  const caber = (v: number, i: number) => {
+    let x = v
+    while (x > 1 && metDe(x, i) > tope) x = Number((x - 0.1).toFixed(1))
+    if (x !== v) topados += 1
+    return x
+  }
+  const recorrer = (ps: Paso[]): Paso[] =>
+    ps.map((p) => {
+      if (p.type === 'repeat') return { ...p, steps: recorrer(p.steps) }
+      if (p.type === 'steady') return { ...p, speed: caber(p.speed, p.incline ?? 0) }
+      return { ...p, to: { ...p.to, speed: caber(p.to.speed, p.to.incline ?? 0) } }
+    })
+  return { pasos: recorrer(pasos), topados }
+}
+
+/** La sesión tal como la hará la persona: el plan, su ajuste rápido de hoy (si es hoy) y sus cambios a mano. */
+export const sesionRetocada = (
+  m: MiPlan,
+  semana: number,
+  sesion: number,
+  perfil: PerfilDeEntreno,
+  limites: LimitesDeUso,
+  ajuste: Ajuste = {},
+  hoy?: string,
+): SesionRetocada => {
+  const rapido = hoy && semana === m.semana ? rapidoDeHoy(m.retoques, hoy) : undefined
+  const base = sesionDelPlan(m.id, m.nivel, semana, sesion, perfil, limites, ajusteRapido(ajuste, rapido))
+  const cambios = m.retoques?.e?.[claveSesion(semana, sesion)] ?? []
+  if (!cambios.length && !rapido) return base
+  const { entreno, descartados } = aplicarCambios(base, cambios)
+  const suave = rapido?.k === 'cansado' ? suavizarCuesta(entreno) : entreno
+  const { pasos, topados } = cambios.length ? bajoElTope(suave.steps, base.topeMet) : { pasos: suave.steps, topados: 0 }
+  const antes = duracionPasos(base.steps)
+  return {
+    ...suave,
+    steps: pasos,
+    minutosPrevistos: antes ? (base.minutosPrevistos * duracionPasos(pasos)) / antes : base.minutosPrevistos,
+    retoque: { cambios: cambios.length, descartados, topados, rapido: rapido?.k },
+  }
 }
 
 const SEMANAS_GUARDADAS = 8
@@ -87,15 +153,24 @@ export const proximaSesion = (
   perfil: PerfilDeEntreno,
   limites: LimitesDeUso,
   tope: Pick<Ajuste, 'maxMinutos' | 'topeZona'> = {},
-): SesionDePlan | null => {
+  hoy?: string,
+): SesionRetocada | null => {
   const sesion = m.terminado ? null : sesionQueToca(m, perfil.diasPorSemana)
   if (sesion === null) return null
   const ajuste = { ...m.ajuste, ...(m.hechas.length === 0 ? m.ajustePrimera : undefined) }
-  return sesionDelPlan(m.id, m.nivel, m.semana, sesion, perfil, limites, {
-    ...ajuste,
-    maxMinutos: menor(ajuste.maxMinutos, tope.maxMinutos),
-    topeZona: menor(ajuste.topeZona, tope.topeZona) as Ajuste['topeZona'],
-  })
+  return sesionRetocada(
+    m,
+    m.semana,
+    sesion,
+    perfil,
+    limites,
+    {
+      ...ajuste,
+      maxMinutos: menor(ajuste.maxMinutos, tope.maxMinutos),
+      topeZona: menor(ajuste.topeZona, tope.topeZona) as Ajuste['topeZona'],
+    },
+    hoy,
+  )
 }
 
 const promedio = (n: number[]) => n.reduce((a, b) => a + b, 0) / Math.max(1, n.length)
@@ -130,6 +205,7 @@ const cerrarSemana = (m: MiPlan): MiPlan => {
       ...(maxKmCarrera && { maxKmCarrera }),
     },
     mensaje,
+    retoques: podar(m.retoques, ciclo ? 1 : semana, m.ultima),
     terminado: accion === 'terminado',
     revisarSalud: accion === 'revisar_salud',
   }

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import type { Limites } from '@cinta'
 import { useT } from '@contextos/Idioma'
@@ -22,6 +22,8 @@ interface Props {
   inactivo?: boolean
   alTocar?: () => void
   alQuitar?: () => void
+  /** Abre el detalle: cada tramo, y cambiarlo si es de su plan. */
+  alVer?: () => void
 }
 
 /** Lo que importa antes de subirse: cuánto dura, hasta qué velocidad e inclinación llega y qué forma tiene. */
@@ -47,17 +49,33 @@ export const FilaEntreno: React.FC<Props> = (p) => {
       alTocar={p.alTocar}
     />
   )
-  return (
-    <View style={{ gap: 10, paddingVertical: 6 }}>
+  const cabeza = (
+    <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
         <Texto tam={p.destacada ? 22 : 18} peso="fuerte" style={{ flexShrink: 1 }}>
           {entreno.name}
         </Texto>
         <Texto color={c.tinta2} style={{ flexShrink: 0 }}>
-          {`${Math.round(total / 60)} min`}
+          {p.alVer ? `${Math.round(total / 60)} min  ›` : `${Math.round(total / 60)} min`}
         </Texto>
       </View>
       <Silueta escalones={escalones} total={total} alto={p.alto ?? 44} descripcion={`Perfil de ${entreno.name}`} />
+    </>
+  )
+  return (
+    <View style={{ gap: 10, paddingVertical: 6 }}>
+      {p.alVer ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('entreno.ver', 'Ver {x}', { x: entreno.name })}
+          onPress={p.alVer}
+          style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.7 : 1 })}
+        >
+          {cabeza}
+        </Pressable>
+      ) : (
+        cabeza
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Texto tam={15} color={c.tinta2} style={{ flexShrink: 1 }}>
           {t('entreno.hasta', 'Hasta {v} km/h y {i} %', { v: velMax.toFixed(1), i: inclMax })}

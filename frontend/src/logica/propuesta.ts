@@ -3,22 +3,13 @@ import { LIMITES_PRUDENTES, Limites } from '@cinta'
 import type { Perfil } from '@servicios/casa'
 import type { Topes } from '@sesion'
 
-import {
-  LimitesDeUso,
-  NivelPlan,
-  Plan,
-  SesionDePlan,
-  Zona,
-  evaluarCribado,
-  planSiguiente,
-  sugerirPlanes,
-} from '../planes'
-import { MiPlan, alVolver, empezarPlan, miPlanValido, perfilDeEntreno, proximaSesion } from './miPlan'
+import { LimitesDeUso, NivelPlan, Plan, Zona, evaluarCribado, planSiguiente, sugerirPlanes } from '../planes'
+import { MiPlan, SesionRetocada, alVolver, empezarPlan, miPlanValido, perfilDeEntreno, proximaSesion } from './miPlan'
 
 export type Propuesta =
   | { tipo: 'consulta'; motivos: string[] }
   | { tipo: 'recomendado'; plan: Plan; nivel: NivelPlan; razones: string[]; nuevo: MiPlan; mensaje?: string }
-  | { tipo: 'sesion'; sesion: SesionDePlan; miPlan: MiPlan; mensaje?: string }
+  | { tipo: 'sesion'; sesion: SesionRetocada; miPlan: MiPlan; mensaje?: string }
 
 export const limitesDeUso = (topes: Topes, cinta: Limites | undefined): LimitesDeUso => ({
   velMin: cinta?.velMin ?? LIMITES_PRUDENTES.velMin,
@@ -41,10 +32,16 @@ export const propuestaDe = (perfil: Perfil, topes: Topes, cinta: Limites | undef
   if (cribado.resultado === 'consulta') return { tipo: 'consulta', motivos: cribado.motivos }
   if (plan?.revisarSalud) return { tipo: 'consulta', motivos: [plan.mensaje ?? 'Toca responder otra vez'] }
   if (plan && !plan.terminado) {
-    const sesion = proximaSesion(plan, persona, limitesDeUso(topes, cinta), {
-      maxMinutos: persona.minutosPorSesion,
-      topeZona: topeDeSalud(perfil),
-    })
+    const sesion = proximaSesion(
+      plan,
+      persona,
+      limitesDeUso(topes, cinta),
+      {
+        maxMinutos: persona.minutosPorSesion,
+        topeZona: topeDeSalud(perfil),
+      },
+      hoy,
+    )
     if (sesion) return { tipo: 'sesion', sesion, miPlan: plan, mensaje: plan.mensaje }
   }
   /* Sin plan, la sugerencia general (salud, principiante); al terminar uno, su paso siguiente. La persona elige

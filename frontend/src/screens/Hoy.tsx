@@ -36,6 +36,7 @@ import { RADIO, useColores } from '@tema'
 import { planDe } from '../planes'
 import { AyunoRapido } from './Ayuno'
 import { CicloEnHoy } from './Ciclo'
+import { rutaSesion } from './SesionPlan'
 import type { Comun } from './comun'
 
 const ANCHA = 900
@@ -431,6 +432,24 @@ const Propuesta: React.FC<Comun> = (p) => {
           boton={e.conectando ? t('cinta.conectando', 'Conectando…') : t('hoy.empezar', 'Empezar')}
           inactivo={!puede}
           alTocar={() => void e.empezar(x.sesion)}
+        />
+        {x.sesion.retoque?.rapido && (
+          <Texto tam={15} color={c.accion}>
+            {
+              {
+                cansado: t('hoy.ajuste_cansado', 'Ajustada para hoy: más suave'),
+                corto: t('hoy.ajuste_corto', 'Ajustada para hoy: más corta'),
+                duro: t('hoy.ajuste_duro', 'Ajustada para hoy: con más ganas'),
+              }[x.sesion.retoque.rapido]
+            }
+          </Texto>
+        )}
+        <Boton
+          texto={t('hoy.ver_sesion', 'Ver la sesión y ajustarla')}
+          clase="normal"
+          alTocar={() =>
+            ir(rutaSesion(x.sesion.plan.id, x.sesion.plan.nivel, x.sesion.plan.semana, x.sesion.plan.sesion))
+          }
         />
         {x.mensaje && <Texto color={c.tinta2}>{x.mensaje}</Texto>}
         {(conConsejos() ? x.sesion.avisos : []).map((m) => (
