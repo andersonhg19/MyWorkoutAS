@@ -3,7 +3,7 @@
    lo que adelgaza es el déficit, no el horario. Por eso la app lo trata como una herramienta más, insiste en
    proteína y fuerza (TREAT 2020 vio pérdida de músculo con 16:8) y no muestra "autofagia" ni promesas.
    Fases solo orientativas: la cetosis real suele empezar después de 18 a 36 h. */
-import type { Ayuno, Protocolo } from '@servicios/casa'
+import type { Ayuno, Comida, HorarioAyuno, Protocolo } from '@servicios/casa'
 
 export interface InfoProtocolo {
   id: Protocolo
@@ -83,3 +83,121 @@ export const aHorasMin = (horas: number): string => {
   const m = total % 60
   return `${h} h ${String(m).padStart(2, '0')} min`
 }
+
+/* ------------------------------------------------------------------ Ventana de comida y marcas */
+
+const HORA_MS = 3_600_000
+/** Una ventana sin ayuno nuevo más allá de esto ya no es «la ventana de hoy». */
+const VENTANA_VIGENTE_MS = 24 * HORA_MS
+/** «Empezar desde mi última comida» solo si fue hace poco (como Simple). */
+export const ULTIMA_COMIDA_MAX_MS = 8 * HORA_MS
+
+export type EstadoAyuno =
+  | { tipo: 'ayunando'; desde: number; meta: number; horas: number }
+  | { tipo: 'ventana'; desde: number; cierra: number; faltaMs: number; horas: number }
+  | { tipo: 'cerrada'; cerro: number }
+  | { tipo: 'libre' }
+
+export const calorica = (c: Comida) => c.tipo !== 'sin_calorias'
+
+/** La próxima vez (desde `desde`) que el reloj local marca HH:MM. */
+export const proximaHora = (hhmm: string, desde: number): number => {
+  const [h, m] = hhmm.split(':').map(Number)
+  const d = new Date(desde)
+  d.setHours(h, m, 0, 0)
+  if (d.getTime() <= desde) d.setDate(d.getDate() + 1)
+  return d.getTime()
+}
+
+/** Cuándo cierra la ventana que abrió `finAyuno`: la hora del horario si hay, si no, 24 h menos la meta. */
+export const cierreVentana = (finAyuno: number, meta: number, horario?: HorarioAyuno | null): number =>
+  horario ? proximaHora(horario.inicioLocal, finAyuno) : finAyuno + (24 - meta) * HORA_MS
+
+/** Ayunando, ventana abierta, ventana cerrada o libre (sin ayuno reciente). Nunca una pantalla vacía. */
+export const estadoAyuno = (
+  d: { activo: Ayuno | null; historial: Ayuno[]; horario?: HorarioAyuno | null },
+  ahora = Date.now(),
+): EstadoAyuno => {
+  if (d.activo) {
+    const desde = Date.parse(d.activo.inicio)
+    return { tipo: 'ayunando', desde, meta: d.activo.metaHoras, horas: horasEntre(d.activo.inicio, ahora) }
+  }
+  const ultimo = d.historial.find((a) => a.fin)
+  if (!ultimo?.fin) return { tipo: 'libre' }
+  const fin = Date.parse(ultimo.fin)
+  if (ahora - fin > VENTANA_VIGENTE_MS) return { tipo: 'libre' }
+  const meta = d.horario?.metaHoras ?? ultimo.metaHoras
+  const cierra = cierreVentana(fin, meta, d.horario)
+  if (ahora < cierra)
+    return { tipo: 'ventana', desde: fin, cierra, faltaMs: cierra - ahora, horas: (cierra - fin) / HORA_MS }
+  return { tipo: 'cerrada', cerro: cierra }
+}
+
+const mismoDia = (a: number, b: Date) => {
+  const x = new Date(a)
+  return x.getFullYear() === b.getFullYear() && x.getMonth() === b.getMonth() && x.getDate() === b.getDate()
+}
+
+/** Las marcas de un día local, de la más temprana a la más tarde. */
+export const comidasDelDia = (comidas: Comida[], dia = new Date()): Comida[] =>
+  comidas.filter((c) => mismoDia(Date.parse(c.momento), dia)).sort((a, b) => a.momento.localeCompare(b.momento))
+
+/** La última comida con calorías, si fue hace menos de 8 h: de ahí puede empezar el ayuno. */
+export const ultimaComida = (comidas: Comida[], ahora = Date.now()): Comida | undefined =>
+  comidas
+    .filter(
+      (c) => calorica(c) && Date.parse(c.momento) <= ahora && ahora - Date.parse(c.momento) <= ULTIMA_COMIDA_MAX_MS,
+    )
+    .sort((a, b) => b.momento.localeCompare(a.momento))[0]
+
+/** Con un ayuno abierto, la primera comida con calorías anotada después de empezarlo: «¿terminamos a esa hora?». */
+export const comidaDuranteAyuno = (comidas: Comida[], activo: Ayuno | null): Comida | undefined =>
+  activo
+    ? comidas
+        .filter((c) => calorica(c) && c.momento > activo.inicio)
+        .sort((a, b) => a.momento.localeCompare(b.momento))[0]
+    : undefined
+
+/** Para anotar un ayuno olvidado del día `dia`: desde la última comida del día anterior hasta la primera de ese día. */
+export const sugerirOlvidado = (
+  comidas: Comida[],
+  dia: Date,
+  meta: number,
+): { inicio: number; fin: number; desdeMarcas: boolean } => {
+  const ayer = new Date(dia)
+  ayer.setDate(ayer.getDate() - 1)
+  const antes = comidasDelDia(comidas, ayer).filter(calorica)
+  const hoy = comidasDelDia(comidas, dia).filter(calorica)
+  if (antes.length && hoy.length) {
+    const inicio = Date.parse(antes[antes.length - 1].momento)
+    const fin = Date.parse(hoy[0].momento)
+    if (fin - inicio >= HORA_MS) return { inicio, fin, desdeMarcas: true }
+  }
+  const fin = new Date(dia)
+  fin.setHours(12, 0, 0, 0)
+  return { inicio: fin.getTime() - meta * HORA_MS, fin: fin.getTime(), desdeMarcas: false }
+}
+
+/** De la semana: a qué hora suele empezar y terminar de comer (promedio de la primera y última marca de cada día). */
+export const ventanaPromedio = (comidas: Comida[], hoy = new Date()): { primera: number; ultima: number } | null => {
+  const minutos = (ms: number) => {
+    const d = new Date(ms)
+    return d.getHours() * 60 + d.getMinutes()
+  }
+  const primeras: number[] = []
+  const ultimas: number[] = []
+  for (let n = 0; n < 7; n += 1) {
+    const dia = new Date(hoy)
+    dia.setDate(dia.getDate() - n)
+    const del = comidasDelDia(comidas, dia).filter(calorica)
+    if (del.length < 2) continue
+    primeras.push(minutos(Date.parse(del[0].momento)))
+    ultimas.push(minutos(Date.parse(del[del.length - 1].momento)))
+  }
+  if (!primeras.length) return null
+  const media = (x: number[]) => Math.round(x.reduce((a, b) => a + b, 0) / x.length)
+  return { primera: media(primeras), ultima: media(ultimas) }
+}
+
+export const aReloj = (minutosDelDia: number) =>
+  `${Math.floor(minutosDelDia / 60)}:${String(minutosDelDia % 60).padStart(2, '0')}`

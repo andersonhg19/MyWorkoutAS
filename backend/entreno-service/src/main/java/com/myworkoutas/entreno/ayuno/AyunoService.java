@@ -27,11 +27,22 @@ public class AyunoService {
     static final Duration MAXIMO = Duration.ofHours(72);
     static final Duration ATRAS = Duration.ofHours(48);
 
+    /** Las comidas que se devuelven y hasta cuando atras se pueden anotar. */
+    static final Duration COMIDAS_VISIBLES = Duration.ofDays(14);
+    static final Duration COMIDA_ATRAS = Duration.ofDays(7);
+    /** Un ayuno olvidado o corregido puede ser de hasta 2 semanas atras. */
+    static final Duration EDITAR_ATRAS = Duration.ofDays(14);
+
     private final AyunoRepository ayunos;
+    private final ComidaRepository comidas;
+    private final HorarioAyunoRepository horarios;
     private final Clock reloj;
 
-    public AyunoService(AyunoRepository ayunos, Clock reloj) {
+    public AyunoService(AyunoRepository ayunos, ComidaRepository comidas, HorarioAyunoRepository horarios,
+            Clock reloj) {
         this.ayunos = ayunos;
+        this.comidas = comidas;
+        this.horarios = horarios;
         this.reloj = reloj;
     }
 
@@ -40,7 +51,80 @@ public class AyunoService {
         cerrarSiPasoElMaximo(usuario);
         AyunoDTO activo = ayunos.findByUsuarioIdAndFinIsNull(usuario).map(AyunoDTO::de).orElse(null);
         return new MisAyunosDTO(activo,
-                ayunos.findTop90ByUsuarioIdAndFinNotNullOrderByInicioDesc(usuario).stream().map(AyunoDTO::de).toList());
+                ayunos.findTop90ByUsuarioIdAndFinNotNullOrderByInicioDesc(usuario).stream().map(AyunoDTO::de).toList(),
+                comidas.findTop200ByUsuarioIdAndMomentoAfterOrderByMomentoDesc(usuario,
+                        reloj.instant().minus(COMIDAS_VISIBLES)).stream().map(ComidaDTO::de).toList(),
+                horarios.findById(usuario).map(HorarioAyunoDTO::de).orElse(null));
+    }
+
+    /** Anota una comida. Nunca toca el ayuno: si la persona quiere terminarlo, la app lo pide aparte. */
+    @Transactional
+    public ComidaDTO anotarComida(Long usuario, NuevaComidaDTO d) {
+        Instant ahora = reloj.instant();
+        Instant momento = d.momento() == null ? ahora : d.momento();
+        if (momento.isAfter(ahora) || momento.isBefore(ahora.minus(COMIDA_ATRAS))) {
+            throw new ValidationException(Msj.horaInvalida, CodigoError.DATO_INVALIDO);
+        }
+        Comida c = new Comida();
+        c.setId(UUID.randomUUID());
+        c.setUsuarioId(usuario);
+        c.setMomento(momento);
+        c.setTipo(d.tipo());
+        c.setNota(d.nota() == null || d.nota().isBlank() ? null : d.nota().strip());
+        c.setCreation(ahora);
+        return ComidaDTO.de(comidas.saveAndFlush(c));
+    }
+
+    @Transactional
+    public boolean borrarComida(Long usuario, UUID id) {
+        comidas.delete(comidas.findByIdAndUsuarioId(id, usuario)
+                .orElseThrow(() -> new ValidationException(Msj.comidaNoEncontrada, CodigoError.NO_ENCONTRADO)));
+        return true;
+    }
+
+    @Transactional
+    public HorarioAyunoDTO guardarHorario(Long usuario, HorarioAyunoDTO d) {
+        HorarioAyuno h = horarios.findById(usuario).orElseGet(HorarioAyuno::new);
+        h.setUsuarioId(usuario);
+        h.setProtocolo(d.protocolo());
+        h.setMetaHoras(d.metaHoras().setScale(1, RoundingMode.HALF_UP));
+        h.setInicioLocal(d.inicioLocal());
+        h.setActualizado(reloj.instant());
+        return HorarioAyunoDTO.de(horarios.saveAndFlush(h));
+    }
+
+    @Transactional
+    public boolean quitarHorario(Long usuario) {
+        horarios.findById(usuario).ifPresent(horarios::delete);
+        return true;
+    }
+
+    /** Corrige inicio y fin de un ayuno ya terminado. */
+    @Transactional
+    public AyunoDTO editar(Long usuario, UUID id, EditarAyunoDTO d) {
+        Ayuno a = ayunos.findByIdAndUsuarioId(id, usuario)
+                .filter(x -> x.getFin() != null)
+                .orElseThrow(() -> new ValidationException(Msj.sinAyuno, CodigoError.NO_ENCONTRADO));
+        exigirTramo(usuario, id, d.inicio(), d.fin());
+        a.setInicio(d.inicio());
+        a.setFin(d.fin());
+        return AyunoDTO.de(ayunos.saveAndFlush(a));
+    }
+
+    /** Un ayuno que se hizo sin la app: se anota ya terminado. */
+    @Transactional
+    public AyunoDTO olvidado(Long usuario, OlvidadoDTO d) {
+        UUID id = UUID.randomUUID();
+        exigirTramo(usuario, id, d.inicio(), d.fin());
+        Ayuno a = new Ayuno();
+        a.setId(id);
+        a.setUsuarioId(usuario);
+        a.setProtocolo(d.protocolo());
+        a.setMetaHoras(d.metaHoras().setScale(1, RoundingMode.HALF_UP));
+        a.setInicio(d.inicio());
+        a.setFin(d.fin());
+        a.setCreation(reloj.instant());
+        return AyunoDTO.de(ayunos.saveAndFlush(a));
     }
 
     @Transactional
@@ -116,6 +200,17 @@ public class AyunoService {
                 .map(u -> inicio.isBefore(u.getFin())).orElse(false);
         if (futuro || viejo || solapa) {
             throw new ValidationException(Msj.horaInvalida, CodigoError.DATO_INVALIDO);
+        }
+    }
+
+    private void exigirTramo(Long usuario, UUID id, Instant inicio, Instant fin) {
+        Instant ahora = reloj.instant();
+        Duration dura = Duration.between(inicio, fin);
+        boolean mal = fin.isAfter(ahora) || inicio.isBefore(ahora.minus(EDITAR_ATRAS))
+                || dura.compareTo(MINIMO) < 0 || dura.compareTo(MAXIMO) > 0
+                || ayunos.cruces(usuario, id, inicio, fin) > 0;
+        if (mal) {
+            throw new ValidationException(Msj.ayunoSeCruza, CodigoError.DATO_INVALIDO);
         }
     }
 

@@ -42,6 +42,8 @@ public final class Message {
         sinAyuno,
         horaInvalida,
         cicloNoEncontrado,
-        sintomaInvalido
+        sintomaInvalido,
+        comidaNoEncontrada,
+        ayunoSeCruza
     }
 }

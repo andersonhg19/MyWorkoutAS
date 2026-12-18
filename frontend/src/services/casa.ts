@@ -138,9 +138,27 @@ export type Sintoma =
   | 'animo_bajo'
   | 'nauseas'
   | 'sueno_malo'
+export type TipoComida = 'comida' | 'snack' | 'bebida' | 'sin_calorias'
+/** Una marca de «comí»: solo control, no mueve el ayuno. */
+export interface Comida {
+  id: string
+  momento: string
+  tipo: TipoComida
+  nota?: string | null
+}
+/** El horario habitual: protocolo y hora local (HH:MM) a la que suele empezar a ayunar. */
+export interface HorarioAyuno {
+  protocolo: Exclude<Protocolo, 'libre'>
+  metaHoras: number
+  inicioLocal: string
+}
+
 export interface MisAyunos {
   activo: Ayuno | null
   historial: Ayuno[]
+  /** Las de las últimas 2 semanas, de la más nueva a la más vieja. */
+  comidas?: Comida[]
+  horario?: HorarioAyuno | null
 }
 export interface Pagina<T> {
   content: T[]
@@ -241,6 +259,14 @@ export const crearCasa = (pedir: Pedir) => {
     inicioAyuno: (hora: string) => e<Ayuno>('/ayuno/inicio', { hora }),
     descartarAyuno: () => e<boolean>('/ayuno/descartar'),
     borrarAyuno: (id: string) => e<boolean>(`/ayuno/delete/${id}`),
+    editarAyuno: (id: string, inicio: string, fin: string) => e<Ayuno>(`/ayuno/editar/${id}`, { inicio, fin }),
+    ayunoOlvidado: (protocolo: Protocolo, metaHoras: number, inicio: string, fin: string) =>
+      e<Ayuno>('/ayuno/olvidado', { protocolo, metaHoras, inicio, fin }),
+    anotarComida: (tipo: TipoComida, momento?: string, nota?: string) =>
+      e<Comida>('/ayuno/comida/crear', { tipo, momento: momento ?? null, nota: nota ?? null }),
+    borrarComida: (id: string) => e<boolean>(`/ayuno/comida/delete/${id}`),
+    guardarHorarioAyuno: (h: HorarioAyuno) => e<HorarioAyuno>('/ayuno/horario/guardar', h),
+    quitarHorarioAyuno: () => e<boolean>('/ayuno/horario/delete'),
     vincularReloj: () => e<Reloj>('/reloj/vincular'),
     desvincularReloj: () => e<boolean>('/reloj/desvincular'),
     empezarReloj: (tipo: 'caminar' | 'correr' | 'prueba') => e<boolean>('/reloj/empezar', { tipo }),

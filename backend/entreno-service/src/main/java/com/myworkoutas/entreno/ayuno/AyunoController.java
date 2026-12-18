@@ -56,6 +56,42 @@ public class AyunoController {
         return ResponseEntity.ok(new ResultDTO(ayunos.descartar(usuarioActual())));
     }
 
+    @Operation(summary = "Corrige inicio y fin de un ayuno terminado (sin cruzarse con otro)")
+    @PostMapping(value = "/editar/{id}", produces = "application/json")
+    public ResponseEntity<ResultDTO> editar(@PathVariable UUID id, @Valid @RequestBody EditarAyunoDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.editar(usuarioActual(), id, dto)));
+    }
+
+    @Operation(summary = "Anota un ayuno que se hizo sin la app (hasta 14 dias atras)")
+    @PostMapping(value = "/olvidado", produces = "application/json")
+    public ResponseEntity<ResultDTO> olvidado(@Valid @RequestBody OlvidadoDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.olvidado(usuarioActual(), dto)));
+    }
+
+    @Operation(summary = "Anota una comida; no empieza ni termina el ayuno")
+    @PostMapping(value = "/comida/crear", produces = "application/json")
+    public ResponseEntity<ResultDTO> comida(@Valid @RequestBody NuevaComidaDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.anotarComida(usuarioActual(), dto)));
+    }
+
+    @Operation(summary = "Borra una comida anotada")
+    @PostMapping(value = "/comida/delete/{id}", produces = "application/json")
+    public ResponseEntity<ResultDTO> borrarComida(@PathVariable UUID id) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.borrarComida(usuarioActual(), id)));
+    }
+
+    @Operation(summary = "Guarda el horario habitual: protocolo y hora local a la que suele empezar")
+    @PostMapping(value = "/horario/guardar", produces = "application/json")
+    public ResponseEntity<ResultDTO> horario(@Valid @RequestBody HorarioAyunoDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.guardarHorario(usuarioActual(), dto)));
+    }
+
+    @Operation(summary = "Quita el horario habitual")
+    @PostMapping(value = "/horario/delete", produces = "application/json")
+    public ResponseEntity<ResultDTO> quitarHorario() {
+        return ResponseEntity.ok(new ResultDTO(ayunos.quitarHorario(usuarioActual())));
+    }
+
     @Operation(summary = "Borra un ayuno del historial")
     @PostMapping(value = "/delete/{id}", produces = "application/json")
     public ResponseEntity<ResultDTO> borrar(@PathVariable UUID id) {
