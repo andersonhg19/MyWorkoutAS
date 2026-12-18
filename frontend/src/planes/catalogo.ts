@@ -4,9 +4,11 @@ import { leerDosis } from './notacion'
 import {
   CUATRO_CUESTA,
   CUESTA_AMABLE,
+  DIEZ_POR_UNO,
   DOCE_3_30,
   INTERVALOS_3_3,
   MANTENER_PESO,
+  MOCHILA_EN_CUESTA,
   PASEO_COMIDA,
   PRIMEROS_PASOS,
   QUEMAR_GRASA,
@@ -33,6 +35,8 @@ export const TABLAS: Record<IdPlan, Partial<Record<NivelPlan, string[][]>>> = {
   '10k': DIEZ_K,
   'media-maraton': MEDIA_MARATON,
   '4x4-vo2': CUATRO_VO2,
+  '10x1-cuesta': DIEZ_POR_UNO,
+  'mochila-en-cuesta': MOCHILA_EN_CUESTA,
 }
 
 /* Fuentes compartidas. */
@@ -475,6 +479,65 @@ const FICHAS: Ficha[] = [
     aviso: AVISO_INTENSO,
     descargas: [],
     calentar: 'largo',
+  },
+  {
+    id: '10x1-cuesta',
+    nombre: '10×1 en cuesta',
+    resumen: 'Un minuto fuerte caminando en cuesta y uno suave, hasta 10 veces: unos 25 minutos en total.',
+    objetivos: ['vo2', 'peso'],
+    tipo: 'caminar',
+    queEsperar:
+      'Con poco tiempo, mejoras de capacidad aeróbica parecidas a las del ejercicio continuo más largo. No quema más grasa que caminar seguido: ahorra tiempo.',
+    requisitos: { intermedio: caminar30, avanzado: caminar30 },
+    intensidad: 'vigorosa',
+    fuentes: [
+      {
+        cita: 'Gibala MJ, Little JP, MacDonald MJ, Hawley JA. Adaptaciones fisiológicas al entrenamiento por intervalos de bajo volumen y alta intensidad. J Physiol 2012;590(5):1077–1084',
+        url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3381816/',
+        tipo: 'revision',
+      },
+      F.ehlen,
+      F.riebe,
+    ],
+    evidencia: 'media',
+    origen: 'adaptado',
+    adaptacion:
+      'El protocolo publicado es en bicicleta (10 × 60 s al ~90 % de la FC máxima, 60 s suaves). Aquí el minuto fuerte es caminar rápido en cuesta, para no correr con rodillas delicadas. Empezamos con 6 repeticiones y llegamos a 10 en la semana 5.',
+    aviso: `${AVISO_INTENSO} Nunca en días seguidos.`,
+    descargas: [],
+    calentar: 'corto',
+  },
+  {
+    id: 'mochila-en-cuesta',
+    nombre: 'Mochila en cuesta',
+    resumen: 'Caminar con una mochila con peso en cuesta moderada: más gasto y fuerza sin correr.',
+    objetivos: ['peso', 'salud'],
+    tipo: 'caminar',
+    queEsperar:
+      'Más aguante cargando peso y más gasto que caminar sin carga. Es la marcha con mochila de la preparación militar, en versión casera y de bajo impacto.',
+    requisitos: { principiante: caminar30, intermedio: caminar30 },
+    intensidad: 'moderada',
+    fuentes: [
+      {
+        cita: 'Knapik JJ et al. Marcha con carga: efectos de la frecuencia de entrenamiento en un programa progresivo. Mil Med 2004;169(1):45–56',
+        url: 'https://academic.oup.com/milmed/article/169/1/45/4831716',
+        tipo: 'ensayo',
+      },
+      {
+        cita: 'Army Public Health Center. Lesiones por marcha con carga: prevención (hoja informativa)',
+        url: 'https://ph.health.mil/PHC%20Resource%20Library/cphe-ip-road-marching-injuries.pdf',
+        tipo: 'guia',
+      },
+      F.ehlen,
+    ],
+    evidencia: 'media',
+    origen: 'adaptado',
+    adaptacion:
+      'La regla de subir minutos y carga en semanas distintas, un 10 % cada vez, es de la hoja del Army Public Health; la frecuencia baja (1–2 por semana) sale de Knapik 2004. Los minutos y la cuesta de cada semana son nuestros. Empieza con una carga de alrededor del 5–10 % de tu peso (cifra orientativa).',
+    aviso:
+      'Mochila ajustada y con el peso alto en la espalda (libros o botellas bien sujetos). Para si duele la rodilla o la espalda. No te sujetes a los pasamanos.',
+    descargas: [4, 8],
+    calentar: 'corto',
   },
 ]
 

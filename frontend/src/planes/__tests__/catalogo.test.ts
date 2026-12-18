@@ -92,6 +92,8 @@ describe('catálogo', () => {
       '10k',
       'media-maraton',
       '4x4-vo2',
+      '10x1-cuesta',
+      'mochila-en-cuesta',
     ])
     for (const p of PLANES) {
       expect(p.fuentes.length).toBeGreaterThan(0)
@@ -122,6 +124,8 @@ describe('catálogo', () => {
       '10k 8s pi',
       'media-maraton 12s pi',
       '4x4-vo2 8s ia',
+      '10x1-cuesta 6s ia',
+      'mochila-en-cuesta 8s pi',
     ])
   })
 

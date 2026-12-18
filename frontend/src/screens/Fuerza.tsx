@@ -7,18 +7,20 @@ import { Image, Linking, Pressable, View } from 'react-native'
 
 import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
-import { Chips } from '@componentes/Chips'
+import { Filtros, GrupoFiltro, TODOS, Valores } from '@componentes/Filtros'
 import { Mascota } from '@componentes/Mascota'
-import { Movimiento } from '@componentes/Movimiento'
+import { Movimiento, useMenosMovimiento } from '@componentes/Movimiento'
 import { Aviso, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Portada } from '@componentes/Portada'
 import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta, useSexo } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import { guardarSesion } from '@logica/almacen'
 import { aFecha, uuid } from '@logica/formato'
 import { MiFuerza, aplicarProgreso, avanzar, circuitoARutina, empezarPrograma, sesionDeHoy } from '@logica/miFuerza'
+import { useRecordado } from '@logica/recordar'
 import { RADIO, useColores } from '@tema'
 import { decir, mantenerPantalla, pitar } from '@utils/dispositivo'
 
@@ -30,6 +32,7 @@ import {
   Programa,
   RegistroSerie,
   SesionArmada,
+  esPreparacion,
   fotosDe,
   implementosIniciales,
   kcalNetasSesion,
@@ -56,20 +59,10 @@ const ORIGEN: Record<Programa['origen'], string> = {
 /* ------------------------------------------------------------------ Estado en el perfil */
 
 export const useMiFuerza = () => {
-  const { perfil, api, ponerPerfil } = useCuenta()
+  const { perfil } = useCuenta()
+  const guardarPerfil = useGuardarPerfil()
   const mia = (perfil?.entreno as { fuerza?: MiFuerza } | undefined)?.fuerza
-  const guardar = async (nueva: MiFuerza | undefined) => {
-    if (!perfil || !api) return
-    const { plan, casa, ...resto } = perfil
-    const entreno: Record<string, unknown> = { ...perfil.entreno, fuerza: nueva }
-    if (!nueva) delete entreno.fuerza
-    const nuevo = { ...resto, entreno: entreno as typeof perfil.entreno }
-    ponerPerfil({ ...nuevo, plan, casa })
-    await api.guardarPerfil(nuevo).catch((e: unknown) => {
-      ponerPerfil(perfil)
-      throw e
-    })
-  }
+  const guardar = (nueva: MiFuerza | undefined) => guardarPerfil({ entreno: { fuerza: nueva } })
   return { mia, guardar, pesoKg: perfil?.pesoKg }
 }
 
@@ -79,12 +72,14 @@ export const useMiFuerza = () => {
 export const Gesto: React.FC<{ ejercicio: Ejercicio; alto?: number }> = ({ ejercicio, alto = 240 }) => {
   const c = useColores()
   const fotos = fotosDe(ejercicio.id)
+  const quieto = useMenosMovimiento()
   const [fin, setFin] = useState(false)
   useEffect(() => {
-    if (!fotos) return
+    /* Con «reducir movimiento» no alterna: queda la foto del gesto terminado. */
+    if (!fotos || quieto) return
     const r = setInterval(() => setFin((x) => !x), 1300)
     return () => clearInterval(r)
-  }, [fotos])
+  }, [fotos, quieto])
   return (
     <View
       style={{
@@ -100,7 +95,11 @@ export const Gesto: React.FC<{ ejercicio: Ejercicio; alto?: number }> = ({ ejerc
       accessibilityLabel={`Cómo se hace: ${ejercicio.nombre}`}
     >
       {fotos ? (
-        <Image source={fin ? fotos.fin : fotos.inicio} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+        <Image
+          source={fin || quieto ? fotos.fin : fotos.inicio}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="contain"
+        />
       ) : (
         <Movimiento nombre={ejercicio.nombre} tam={alto - 20} />
       )}
@@ -197,78 +196,104 @@ export const TarjetaFuerza: React.FC<{ ir: (r: string) => void }> = ({ ir }) => 
   )
 }
 
-const Catalogo: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+/** Un programa en una lista: nombre, ficha corta y evidencia. */
+export const TarjetaPrograma: React.FC<{ p: Programa; recomendado?: boolean; ir: (r: string) => void }> = ({
+  p,
+  recomendado,
+  ir,
+}) => {
   const t = useT()
   const c = useColores()
+  return (
+    <Pressable
+      onPress={() => ir(`planes/fuerza-programa-${p.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`${p.nombre}${recomendado ? ', recomendado' : ''}`}
+      style={{ padding: 14, borderRadius: RADIO.panel, backgroundColor: c.hundido, gap: 4 }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Texto peso="fuerte" tam={18} style={{ flex: 1 }}>
+          {p.nombre}
+        </Texto>
+        {recomendado && (
+          <Texto tam={13} peso="fuerte" color={c.accion}>
+            {t('fuerza.recomendado', 'RECOMENDADO')}
+          </Texto>
+        )}
+      </View>
+      <Texto tam={14} color={c.tinta2}>
+        {[
+          p.niveles.map((n) => NOMBRE_NIVEL[n]).join(' / '),
+          `${p.diasPorSemana} días/sem`,
+          `${p.semanas} semanas`,
+          `${p.minutos[0]}-${p.minutos[1]} min`,
+          p.lugares.map((l) => NOMBRE_LUGAR[l]).join(' o '),
+        ].join(' · ')}
+      </Texto>
+      <Texto tam={14}>{p.resumen}</Texto>
+      <Texto tam={13} color={c.tinta2}>{`${EVIDENCIA[p.evidencia]} · ${ORIGEN[p.origen]}`}</Texto>
+    </Pressable>
+  )
+}
+
+const Catalogo: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+  const t = useT()
   const sexo = useSexo() ?? 'X'
-  const [lugar, setLugar] = useState<Lugar | 'todos'>('todos')
-  const [nivel, setNivel] = useState<NivelPersona | 'todos'>('todos')
-  const [objetivo, setObjetivo] = useState<Objetivo | 'todos'>('todos')
-  const { programas, recomendado } = sugerirProgramas({
-    lugar: lugar === 'todos' ? undefined : lugar,
-    nivel: nivel === 'todos' ? undefined : nivel,
-    objetivo: objetivo === 'todos' ? undefined : objetivo,
-    sexo,
+  const [valores, setValores] = useRecordado<Valores>('planes.fuerza.filtros', {
+    lugar: TODOS,
+    nivel: TODOS,
+    objetivo: TODOS,
   })
+  /* Preparación física tiene su sección: aquí solo fuerza. */
+  const sugerir = (v: Valores) => {
+    const r = sugerirProgramas({
+      lugar: v.lugar === TODOS ? undefined : (v.lugar as Lugar),
+      nivel: v.nivel === TODOS ? undefined : (v.nivel as NivelPersona),
+      objetivo: v.objetivo === TODOS ? undefined : (v.objetivo as Objetivo),
+      sexo,
+    })
+    return { ...r, programas: r.programas.filter((p) => !esPreparacion(p)) }
+  }
+  const { programas, recomendado } = sugerir(valores)
+  const grupos: GrupoFiltro[] = [
+    {
+      clave: 'lugar',
+      rotulo: t('fuerza.donde', 'Dónde'),
+      opciones: [
+        [TODOS, 'Todos'] as const,
+        ...(['casa', 'gimnasio'] as const).map((l) => [l, NOMBRE_LUGAR[l]] as const),
+      ],
+    },
+    {
+      clave: 'nivel',
+      rotulo: t('fuerza.nivel', 'Nivel'),
+      opciones: [
+        [TODOS, 'Todos'] as const,
+        ...(['principiante', 'intermedio', 'avanzado'] as const).map((n) => [n, NOMBRE_NIVEL[n]] as const),
+      ],
+    },
+    {
+      clave: 'objetivo',
+      rotulo: t('fuerza.objetivo', 'Qué quieres trabajar'),
+      opciones: [
+        [TODOS, 'Todo'] as const,
+        ...(Object.keys(NOMBRE_OBJETIVO) as Objetivo[])
+          .filter((o) => o !== 'preparacion')
+          .map((o) => [o, NOMBRE_OBJETIVO[o]] as const),
+      ],
+    },
+  ]
   return (
     <Panel titulo={t('fuerza.programas', 'Programas de fuerza')}>
-      <Chips
-        rotulo={t('fuerza.donde', 'Dónde')}
-        valor={lugar}
-        opciones={[
-          ['todos', 'Todos'] as const,
-          ...(['casa', 'gimnasio'] as const).map((l) => [l, NOMBRE_LUGAR[l]] as const),
-        ]}
-        alElegir={setLugar}
-      />
-      <Chips
-        rotulo={t('fuerza.nivel', 'Nivel')}
-        valor={nivel}
-        opciones={[
-          ['todos', 'Todos'] as const,
-          ...(['principiante', 'intermedio', 'avanzado'] as const).map((n) => [n, NOMBRE_NIVEL[n]] as const),
-        ]}
-        alElegir={setNivel}
-      />
-      <Chips
-        rotulo={t('fuerza.objetivo', 'Qué quieres trabajar')}
-        valor={objetivo}
-        opciones={[
-          ['todos', 'Todo'] as const,
-          ...(Object.keys(NOMBRE_OBJETIVO) as Objetivo[]).map((o) => [o, NOMBRE_OBJETIVO[o]] as const),
-        ]}
-        alElegir={setObjetivo}
+      <Filtros
+        grupos={grupos}
+        valores={valores}
+        alCambiar={setValores}
+        contar={(v) => sugerir(v).programas.length}
+        nombre={[t('fuerza.programa', 'programa'), t('fuerza.programas_min', 'programas')]}
       />
       {programas.map((p) => (
-        <Pressable
-          key={p.id}
-          onPress={() => ir(`planes/fuerza-programa-${p.id}`)}
-          accessibilityRole="button"
-          accessibilityLabel={`${p.nombre}${p.id === recomendado ? ', recomendado' : ''}`}
-          style={{ padding: 14, borderRadius: RADIO.panel, backgroundColor: c.hundido, gap: 4 }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Texto peso="fuerte" tam={18} style={{ flex: 1 }}>
-              {p.nombre}
-            </Texto>
-            {p.id === recomendado && (
-              <Texto tam={13} peso="fuerte" color={c.accion}>
-                {t('fuerza.recomendado', 'RECOMENDADO')}
-              </Texto>
-            )}
-          </View>
-          <Texto tam={14} color={c.tinta2}>
-            {[
-              p.niveles.map((n) => NOMBRE_NIVEL[n]).join(' / '),
-              `${p.diasPorSemana} días/sem`,
-              `${p.semanas} semanas`,
-              `${p.minutos[0]}-${p.minutos[1]} min`,
-              p.lugares.map((l) => NOMBRE_LUGAR[l]).join(' o '),
-            ].join(' · ')}
-          </Texto>
-          <Texto tam={14}>{p.resumen}</Texto>
-          <Texto tam={13} color={c.tinta2}>{`${EVIDENCIA[p.evidencia]} · ${ORIGEN[p.origen]}`}</Texto>
-        </Pressable>
+        <TarjetaPrograma key={p.id} p={p} recomendado={p.id === recomendado} ir={ir} />
       ))}
       {!programas.length && (
         <Texto>{t('fuerza.ninguno', 'Ningún programa con esos filtros. Prueba quitar uno.')}</Texto>
@@ -546,20 +571,33 @@ interface Fin {
   hecha?: Hecha
 }
 
+interface Curso {
+  n: number
+  serie: number
+  series: RegistroSerie[]
+  inicio: string
+}
+const SEIS_H = 6 * 3_600_000
+const cursoNuevo = (): Curso => ({ n: 0, serie: 1, series: [], inicio: new Date().toISOString() })
+
 const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
   const t = useT()
   const c = useColores()
   const { activa, subir } = useCuenta()
   const { mia, guardar, pesoKg } = useMiFuerza()
   const [sesion, setSesion] = useState<SesionArmada | null>(() => (mia ? sesionDeHoy(mia) : null))
-  const [n, setN] = useState(0)
-  const [serie, setSerie] = useState(1)
-  const [series, setSeries] = useState<RegistroSerie[]>([])
+  /* Dónde va la sesión: sobrevive a tocar otra pestaña o recargar la página. Más de 6 h después, empieza de nuevo. */
+  const clave = mia ? `fuerza.curso.${mia.id}.${mia.semana}.${mia.sesion}` : 'fuerza.curso'
+  const [guardado, setCurso] = useRecordado<Curso>(clave, cursoNuevo())
+  const curso = Date.now() - Date.parse(guardado.inicio) < SEIS_H ? guardado : cursoNuevo()
+  const { n, serie, series } = curso
+  const inicio = new Date(curso.inicio)
+  const [retomada] = useState(() => curso.series.length > 0)
   const [reps, setReps] = useState(10)
   const [kg, setKg] = useState(0)
   const [descanso, setDescanso] = useState(0)
-  const [inicio] = useState(() => new Date())
   const [fin, setFin] = useState<Fin | null>(null)
+  const [noGuardo, setNoGuardo] = useState<string | null>(null)
   const actual = sesion?.ejercicios[n]
   const kgCuerpo = pesoKg ?? ajustes.pesoKg
 
@@ -619,7 +657,10 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
   const confirmar = async (hecha: Hecha) => {
     if (!fin) return
     setFin({ ...fin, hecha })
-    if (hecha === 'no' || !series.length) return
+    if (hecha === 'no' || !series.length) {
+      setCurso(cursoNuevo())
+      return
+    }
     const parte = hecha === 'si' ? 1 : 0.5
     await guardarSesion({
       id: uuid(),
@@ -637,8 +678,18 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
       estado: activa ? 'pendiente' : undefined,
     }).catch(() => undefined)
     if (activa) void subir().catch(() => undefined)
-    await guardar(avanzar(aplicarProgreso(mia, sesion, series, aFecha()))).catch(() => undefined)
+    await guardarProgreso()
   }
+  /** Si el progreso no se pudo guardar (sin red, servidor caído), se dice y se puede reintentar. */
+  const guardarProgreso = () =>
+    guardar(avanzar(aplicarProgreso(mia, sesion, series, aFecha())))
+      .then(() => {
+        setNoGuardo(null)
+        setCurso(cursoNuevo())
+      })
+      .catch((x: unknown) =>
+        setNoGuardo(x instanceof Error ? x.message : t('fuerza.no_guardo', 'No pude guardar tu avance.')),
+      )
 
   if (fin && !fin.hecha) {
     return (
@@ -660,6 +711,25 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
         />
         <Boton texto={t('rutinas.parte', 'Hice una parte')} alto={56} alTocar={() => void confirmar('parte')} />
         <Boton texto={t('rutinas.no', 'No la hice')} clase="plano" alTocar={() => void confirmar('no')} />
+      </Pagina>
+    )
+  }
+  if (fin && noGuardo) {
+    return (
+      <Pagina titulo={sesion.nombre} alVolver={volver}>
+        <Aviso texto={noGuardo} />
+        <Texto>
+          {t(
+            'fuerza.reintentar_txt',
+            'Tu entreno quedó anotado en este equipo, pero el avance del programa no se guardó.',
+          )}
+        </Texto>
+        <Boton
+          texto={t('comun.reintentar', 'Reintentar')}
+          clase="principal"
+          alto={60}
+          alTocar={() => void guardarProgreso()}
+        />
       </Pagina>
     )
   }
@@ -691,19 +761,21 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
   const porTiempo = e.tipo === 'tiempo'
   const ultimaVez = mia.ultimas?.[e.id]
   const hecha = () => {
-    setSeries((x) => [
-      ...x,
+    const nuevas = [
+      ...series,
       { ejercicioId: e.id, ...(porTiempo ? { segundos: reps } : { reps }), ...(kg ? { kg } : {}) },
-    ])
+    ]
     if (serie < actual.series) {
-      setSerie(serie + 1)
+      setCurso({ ...curso, series: nuevas, serie: serie + 1 })
       setDescanso(actual.descanso)
       if (ajustes.voz) decir(`Descansa ${actual.descanso} segundos`)
     } else if (n < sesion.ejercicios.length - 1) {
-      setN(n + 1)
-      setSerie(1)
+      setCurso({ ...curso, series: nuevas, n: n + 1, serie: 1 })
       setDescanso(Math.min(actual.descanso, 90))
-    } else terminar()
+    } else {
+      setCurso({ ...curso, series: nuevas })
+      terminar()
+    }
   }
   const cambiarPor = (otro: Ejercicio) => {
     const ejercicios = sesion.ejercicios.map((x, i) => (i === n ? { ...x, ejercicio: otro } : x))
@@ -721,6 +793,11 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
           t: actual.series,
         })}
       </Texto>
+      {retomada && (
+        <Texto tam={15} color={c.accion}>
+          {t('fuerza.retomada', 'Seguimos donde ibas: {n} series ya anotadas.', { n: series.length })}
+        </Texto>
+      )}
       <Gesto ejercicio={e} />
       <Texto tam={26} peso="cifra">
         {e.nombre}

@@ -15,7 +15,15 @@
 import type { CargaRodilla, Implemento, Lugar, NivelPersona, Patron } from './tipos'
 
 export type Objetivo =
-  'cuerpo_completo' | 'pierna_gluteo' | 'tren_superior' | 'core' | 'fuerza' | 'quema' | 'calistenia' | 'rodilla'
+  | 'cuerpo_completo'
+  | 'pierna_gluteo'
+  | 'tren_superior'
+  | 'core'
+  | 'fuerza'
+  | 'quema'
+  | 'calistenia'
+  | 'rodilla'
+  | 'preparacion'
 export type Intensidad = 'suave' | 'moderada' | 'alta'
 export type Evidencia = 'alta' | 'media' | 'baja'
 export type Origen = 'publicado' | 'adaptado' | 'propio'
@@ -272,6 +280,21 @@ const F = {
     cita: 'Lopes JSS, et al. Effects of training with elastic resistance versus conventional resistance on muscular strength: a systematic review and meta-analysis. SAGE Open Med 2019;7:2050312119831116.',
     url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6383082',
     tipo: 'metaanalisis',
+  },
+  force: {
+    cita: 'CFMWS / PSP. FORCE Preparation Guide: programa de preparación física de las Fuerzas Armadas de Canadá (2024).',
+    url: 'https://cfmws.ca/CFMWS/media/NationalCapitalRegion/documents/Fitness/FORCE-Preparation-Guide.pdf',
+    tipo: 'formato',
+  },
+  adf: {
+    cita: 'ADF Careers. Training for the Pre-entry Fitness Assessment: flexiones, abdominales y aguante (agosto 2025).',
+    url: 'https://adfcareers.gov.au/-/media/DFR/Files/Training-for-the-PFA-Brochure.pdf',
+    tipo: 'formato',
+  },
+  klika: {
+    cita: 'Klika B, Jordan C. High-intensity circuit training using body weight: maximum results with minimal investment. ACSM Health Fit J 2013;17(3):8-13.',
+    url: 'https://doi.org/10.1249/FIT.0b013e31828cb1e8',
+    tipo: 'formato',
   },
   mcgill: {
     cita: 'McGill SM. Core training: evidence translating to better performance and injury prevention. Strength Cond J 2010;32(3):33-46.',
@@ -1214,6 +1237,244 @@ export const PROGRAMAS: Programa[] = [
     sigue: [],
     avisos: [],
   },
+  {
+    id: 'pf-base-force',
+    nombre: 'Base de preparación física (tipo FORCE)',
+    resumen: 'Fuerza, aguante y core en 6 semanas con el peso del cuerpo o una mochila con peso.',
+    paraQuien: 'Para quien ya terminó un plan de inicio y quiere una base física general, como la de un aspirante.',
+    lugares: ['casa'],
+    niveles: ['principiante', 'intermedio'],
+    objetivos: ['preparacion', 'cuerpo_completo'],
+    intensidad: 'moderada',
+    diasPorSemana: 3,
+    diasMinimos: 2,
+    semanas: 6,
+    minutos: [30, 50],
+    implementos: { casa: { minimos: [], opcionales: [...CASA_BASICA, 'escalon'] } },
+    soloCuerpo: true,
+    formato: 'series',
+    rodillaMax: 'media',
+    sesiones: [
+      {
+        id: 'A',
+        nombre: 'A · Empujar y agacharse',
+        huecos: [
+          h(['sentadilla'], 'principal', { enfasis: 'Piernas' }),
+          h(['traccion_h'], 'principal', { enfasis: 'Remo (mochila)' }),
+          h(['unilateral'], 'principal', { enfasis: 'Zancada' }),
+          h(['empuje_h'], 'principal', { enfasis: 'Flexiones' }),
+          h(['antirrotacion'], 'core', { enfasis: 'Plancha lateral' }),
+        ],
+      },
+      {
+        id: 'B',
+        nombre: 'B · Levantar y cargar',
+        huecos: [
+          h(['bisagra'], 'principal', { enfasis: 'Peso muerto (mochila)' }),
+          h(['unilateral', 'sentadilla'], 'principal', { enfasis: 'Subida a silla' }),
+          h(['empuje_v', 'empuje_h'], 'principal'),
+          h(['puente'], 'accesorio'),
+          h(['antiextension'], 'core', { enfasis: 'Hollow o dead bug' }),
+        ],
+      },
+    ],
+    dosis: { principiante: PRINCIPIANTE, intermedio: INTERMEDIO },
+    faseTecnica: { principiante: 2 },
+    descargas: [],
+    progresion: {
+      tipo: 'doble',
+      texto: `${DOBLE} Como en la guía FORCE, sube primero las vueltas: 1 en las semanas 1-2, 2 en las 3-4 y 3 en las 5-6.`,
+    },
+    fuentes: [F.force, F.acsm2009, F.acsm2026],
+    evidencia: 'media',
+    evidenciaTexto:
+      'Es un programa institucional sin ensayo propio, pero sigue principios con buena evidencia: fuerza 2-3 veces por semana y trabajo de aguante.',
+    origen: 'adaptado',
+    adaptacion:
+      'Redactado por nosotros a partir de la estructura de la guía (activación, fuerza en superseries, intervalos, core). Los burpees y saltos se cambian por versiones sin impacto para cuidar las rodillas. Mide el avance con la batería de pruebas al empezar y al terminar.',
+    sigue: ['pf-rumbo-militar', 'cuerpo-completo-intermedio'],
+    avisos: ['Haz la batería de pruebas antes de empezar y en la semana 6: así ves cuánto mejoraste.'],
+  },
+  {
+    id: 'pf-rumbo-militar',
+    nombre: 'Rumbo a la prueba física: flexiones y abdominales',
+    resumen: 'Ocho semanas para subir tus flexiones y abdominales con técnica de prueba, con metas medidas.',
+    paraQuien: 'Para quien quiere una meta concreta y medible, como las pruebas de ingreso de las fuerzas armadas.',
+    lugares: ['casa'],
+    niveles: ['principiante', 'intermedio'],
+    objetivos: ['preparacion', 'tren_superior', 'core'],
+    intensidad: 'moderada',
+    diasPorSemana: 3,
+    diasMinimos: 2,
+    semanas: 8,
+    minutos: [25, 40],
+    implementos: { casa: { minimos: [], opcionales: ['silla', 'colchoneta', 'banco', 'mancuernas'] } },
+    soloCuerpo: true,
+    formato: 'series',
+    rodillaMax: 'media',
+    sesiones: [
+      {
+        id: 'A',
+        nombre: 'A · Flexiones',
+        huecos: [
+          h(['empuje_h'], 'principal', { enfasis: 'Flexiones: tu peldaño' }),
+          h(['empuje_h'], 'principal', { enfasis: 'Flexiones: un peldaño más fácil' }),
+          h(['traccion_h', 'traccion_v'], 'accesorio'),
+          h(['triceps', 'empuje_v', 'antirrotacion'], 'accesorio'),
+          h(['antiextension'], 'core'),
+        ],
+      },
+      {
+        id: 'B',
+        nombre: 'B · Abdominales y piernas',
+        huecos: [
+          h(['flexion_tronco'], 'principal', { enfasis: 'Abdominal de prueba' }),
+          h(['sentadilla'], 'principal'),
+          h(['antiextension'], 'core'),
+          h(['puente', 'bisagra'], 'accesorio'),
+          h(['antirrotacion'], 'core'),
+        ],
+      },
+    ],
+    dosis: {
+      principiante: { ...PRINCIPIANTE, principal: d(4, 5, 12, 2, 90) },
+      intermedio: { ...INTERMEDIO, principal: d(5, 6, 15, 1, 90) },
+    },
+    faseTecnica: { principiante: 1 },
+    descargas: [],
+    progresion: {
+      tipo: 'doble',
+      texto:
+        'Cada semana, 1-2 repeticiones más por serie. Cuando logres 3 × 12, pasa al siguiente peldaño: pared, mesa, silla, suelo. Haz una prueba de práctica cada 2 semanas.',
+    },
+    fuentes: [F.adf, F.acsm2009, F.kotarsky],
+    evidencia: 'media',
+    evidenciaTexto:
+      'Las metas vienen de estándares oficiales de ingreso; la progresión de carga es la de la ACSM. Las flexiones progresivas dan ganancias de fuerza parecidas al press de banca.',
+    origen: 'adaptado',
+    adaptacion:
+      'La estructura de 3 días, las series y la escalera de flexiones son nuestras, siguiendo los consejos del folleto. El aguante lo haces en la caminadora (plan 10×1 en cuesta o Mochila en cuesta) en vez de correr.',
+    sigue: ['calistenia-escaleras', 'pf-base-force'],
+    avisos: [
+      'Flexión de prueba: bajas hasta que el brazo queda paralelo al suelo y el cuerpo va recto. Cuenta solo las bien hechas.',
+    ],
+  },
+  {
+    id: 'pf-circuito-7',
+    nombre: 'Circuito de 7 minutos con progresión',
+    resumen: '12 ejercicios seguidos con el peso del cuerpo: de 1 a 3 vueltas en 6 semanas, sin saltos.',
+    paraQuien: 'Para días con poco tiempo, cuando ya tienes la técnica básica. No como primer plan.',
+    lugares: ['casa'],
+    niveles: ['principiante', 'intermedio'],
+    objetivos: ['preparacion', 'quema'],
+    intensidad: 'alta',
+    diasPorSemana: 3,
+    diasMinimos: 2,
+    semanas: 6,
+    minutos: [12, 30],
+    implementos: { casa: { minimos: [], opcionales: ['silla', 'colchoneta'] } },
+    soloCuerpo: true,
+    formato: 'circuito',
+    circuito: {
+      principiante: { trabajo: 20, pausa: 20, vueltas: 1, pausaVuelta: 120 },
+      intermedio: { trabajo: 30, pausa: 10, vueltas: 2, pausaVuelta: 90 },
+    },
+    rodillaMax: 'media',
+    sesiones: [
+      {
+        id: 'A',
+        nombre: 'Los 12',
+        huecos: [
+          h(['sentadilla'], 'principal'),
+          h(['empuje_h'], 'principal'),
+          h(['flexion_tronco'], 'core'),
+          h(['unilateral', 'sentadilla'], 'principal', { enfasis: 'Subida a silla' }),
+          h(['triceps', 'empuje_h'], 'accesorio', { enfasis: 'Fondos en silla' }),
+          h(['antiextension'], 'core', { enfasis: 'Plancha' }),
+          h(['puente'], 'accesorio'),
+          h(['antirrotacion'], 'core', { enfasis: 'Plancha lateral' }),
+        ],
+      },
+    ],
+    dosis: { principiante: PRINCIPIANTE, intermedio: INTERMEDIO },
+    faseTecnica: {},
+    descargas: [],
+    progresion: {
+      tipo: 'circuito',
+      texto:
+        'Semanas 1-2: 1 vuelta de 20 s con 20 s de pausa. Semanas 3-4: 30 s con 10 s. Semanas 5-6: 2-3 vueltas, como sugieren los autores. Esfuerzo de 7-8 sobre 10.',
+    },
+    fuentes: [F.klika, F.circuito],
+    evidencia: 'baja',
+    evidenciaTexto:
+      'Es un diseño basado en una revisión de la literatura, no un ensayo. Los circuitos de fuerza sí tienen metaanálisis a favor; para fuerza máxima no es lo mejor.',
+    origen: 'adaptado',
+    adaptacion:
+      'Los saltos de tijera y las rodillas arriba van al calentamiento marchando; la zancada pasa a subida a silla o puente. Las vueltas y tiempos por nivel son nuestros.',
+    sigue: ['circuito-quema', 'pf-base-force'],
+    avisos: ['Es intenso: si te falta el aire para hablar, alarga la pausa. No lo hagas como tu primer plan.'],
+  },
+  {
+    id: 'rodilla-y-cadera',
+    nombre: 'Rodilla y cadera fuertes',
+    resumen: 'Cadera y cuádriceps fuertes sin cargar la rodilla: la base del tratamiento del dolor de rodilla.',
+    paraQuien: 'Para rodillas delicadas o con molestias al subir escaleras, agacharse o caminar en bajada.',
+    lugares: ['casa', 'gimnasio'],
+    niveles: ['principiante', 'intermedio'],
+    objetivos: ['rodilla', 'pierna_gluteo'],
+    intensidad: 'suave',
+    diasPorSemana: 3,
+    diasMinimos: 2,
+    semanas: 8,
+    minutos: [25, 40],
+    implementos: {
+      casa: { minimos: [], opcionales: ['minibanda', 'banda', 'silla', 'colchoneta', 'escalon', 'mancuernas'] },
+      gimnasio: { minimos: [], opcionales: GIM_TODO },
+    },
+    soloCuerpo: true,
+    formato: 'series',
+    rodillaMax: 'media',
+    sesiones: [
+      {
+        id: 'A',
+        nombre: 'A · Cadera',
+        huecos: [
+          h(['puente'], 'principal', { enfasis: 'Glúteo' }),
+          h(['abduccion'], 'principal', { enfasis: 'Glúteo medio' }),
+          h(['cuadriceps', 'sentadilla'], 'principal', { enfasis: 'Cuádriceps', rodillaMax: 'media', desdeSemana: 3 }),
+          h(['traccion_h', 'traccion_v'], 'accesorio'),
+          h(['antirrotacion'], 'core'),
+        ],
+      },
+      {
+        id: 'B',
+        nombre: 'B · Rodilla',
+        huecos: [
+          h(['sentadilla', 'cuadriceps'], 'principal', { enfasis: 'Sentadilla a silla', rodillaMax: 'media' }),
+          h(['bisagra', 'puente'], 'principal'),
+          h(['abduccion'], 'accesorio'),
+          h(['gemelo'], 'accesorio'),
+          h(['antiextension'], 'core'),
+        ],
+      },
+    ],
+    dosis: { principiante: PRINCIPIANTE, intermedio: INTERMEDIO },
+    faseTecnica: { principiante: 2, intermedio: 1 },
+    descargas: [],
+    progresion: {
+      tipo: 'doble',
+      texto: `${DOBLE} El dolor durante el ejercicio puede llegar a 2-3 de 10 si baja al día siguiente; si sube, vuelve al peldaño anterior.`,
+    },
+    fuentes: [F.willy, F.crossley, F.rodillaObesidad],
+    evidencia: 'alta',
+    evidenciaTexto:
+      'Las guías clínicas recomiendan combinar ejercicio de cadera y de rodilla para el dolor de rodilla; el ejercicio reduce dolor y mejora la función también con sobrepeso.',
+    origen: 'adaptado',
+    adaptacion:
+      'Las sesiones A/B, el orden (primero cadera, luego rodilla desde la semana 3) y la regla de dolor de 0 a 10 son nuestras, a partir de las guías.',
+    sigue: ['torso-rodilla-amable', 'pierna-gluteo'],
+    avisos: ['Si la rodilla se hincha, se bloquea o falla, consulta antes de seguir.'],
+  },
 ]
 
 export const programaDe = (id: string): Programa | undefined => PROGRAMAS.find((p) => p.id === id)
@@ -1227,7 +1488,11 @@ export const NOMBRE_OBJETIVO: Record<Objetivo, string> = {
   quema: 'Quemar calorías (circuito)',
   calistenia: 'Calistenia (flexiones, dominadas, velita)',
   rodilla: 'Rodilla amable',
+  preparacion: 'Preparación física',
 }
+
+/** Los de preparación física van en su propia sección: no se mezclan con los de fuerza. */
+export const esPreparacion = (p: Programa) => p.objetivos[0] === 'preparacion'
 
 export const NOMBRE_NIVEL: Record<NivelPersona, string> = {
   principiante: 'Principiante',

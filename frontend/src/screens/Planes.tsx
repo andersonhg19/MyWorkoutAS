@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { Linking, View } from 'react-native'
 
@@ -9,6 +9,7 @@ import { TipoArte, grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
 import { FilaEntreno } from '@componentes/FilaEntreno'
+import { Filtros, GrupoFiltro, TODOS, Valores } from '@componentes/Filtros'
 import { Aviso, Barra, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Portada } from '@componentes/Portada'
 import { FilaConArte, Pastillas, Tarjeta } from '@componentes/Tarjeta'
@@ -20,8 +21,9 @@ import { guardarImportado, leerImportados, quitarImportado } from '@logica/almac
 import { LIMITES_VISTA, PERSONA_MEDIA, sueltasDe } from '@logica/entrenos'
 import { aFecha } from '@logica/formato'
 import { importarEntreno } from '@logica/importar'
-import { empezarPlan, perfilDeEntreno, sesionQueToca } from '@logica/miPlan'
+import { empezarPlan, perfilDeEntreno, sesionQueToca, sesionRetocada } from '@logica/miPlan'
 import { limitesDeUso, propuestaDe, topeDeSalud } from '@logica/propuesta'
+import { olvidarTodo, useRecordado } from '@logica/recordar'
 import { Entreno, aplanar, duracionDe } from '@sesion'
 import { useColores } from '@tema'
 import { elegirArchivo } from '@utils/dispositivo'
@@ -44,8 +46,10 @@ import {
   sugerirPlanes,
 } from '../planes'
 import { PantallaFuerza, TarjetaFuerza } from './Fuerza'
+import { PantallaPruebas, SeccionPreparacion } from './Preparacion'
 import { ListaRutinas } from './Rutina'
 import { ListaSeries, PantallaSerie } from './Series'
+import { SesionPlan, rutaSesion } from './SesionPlan'
 import type { Comun } from './comun'
 
 /** Minutos. Recortar menos que esto no se nota. */
@@ -83,11 +87,15 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
   const sesiones = sesionesDeLaSemana(id, nivel, semana, persona.diasPorSemana)
   const detalle = plan.porNivel[nivel]!
   const puede = !e.conectando && (!!e.cinta || hayBluetooth()) && (!!actual || !faltan.length)
+  const tope = {
+    maxMinutos: perfil ? persona.minutosPorSesion : undefined,
+    topeZona: perfil ? topeDeSalud(perfil) : undefined,
+  }
+  /* Si es su plan, con sus cambios a mano. */
   const sesionDe = (n: number) =>
-    sesionDelPlan(id, nivel, semana, n, persona, limites, {
-      maxMinutos: perfil ? persona.minutosPorSesion : undefined,
-      topeZona: perfil ? topeDeSalud(perfil) : undefined,
-    })
+    actual && actual.nivel === nivel
+      ? sesionRetocada(actual, semana, n, persona, limites, tope)
+      : sesionDelPlan(id, nivel, semana, n, persona, limites, tope)
   return (
     <Pagina titulo={plan.nombre} alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}>
       <Panel destacado>
@@ -173,6 +181,7 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
             accion={t('hoy.elegir', 'Elegir')}
             inactivo={!puede}
             alTocar={perfil ? () => void e.empezar(sesionDe(s.sesion)) : undefined}
+            alVer={() => ir(rutaSesion(id, nivel, semana, s.sesion))}
           />
         ))}
       </Panel>
@@ -221,62 +230,81 @@ const NOMBRE_NIVEL_CINTA: Record<NivelPlan, string> = {
   avanzado: 'Avanzado',
 }
 
-/** Como FitShow: la persona filtra por objetivo, nivel y tipo, y elige. "Recomendado" solo si la evidencia lo respalda. */
+/** Como FitShow: la persona filtra por objetivo, nivel y tipo, y elige. "Recomendado" solo si la evidencia lo respalda.
+ * Los filtros van en una hoja (como Airbnb) y se recuerdan al entrar a un plan y volver. */
 const Catalogo: React.FC<Comun> = ({ ir }) => {
   const { perfil } = useCuenta()
   const c = useColores()
   const t = useT()
-  const [objetivo, setObjetivo] = useState<Objetivo | 'todos'>('todos')
-  const [nivel, setNivel] = useState<NivelPlan | 'todos'>('todos')
-  const [tipo, setTipo] = useState<TipoPlan | 'todos'>('todos')
+  const [valores, setValores] = useRecordado<Valores>('planes.cinta.filtros', {
+    objetivo: TODOS,
+    nivel: TODOS,
+    tipo: TODOS,
+  })
+  const sugerir = useCallback(
+    (v: Valores) => {
+      const persona = perfil ? perfilDeEntreno(perfil) : null
+      return sugerirPlanes({
+        sexo: persona?.sexo ?? 'X',
+        objetivo: v.objetivo === TODOS ? undefined : (v.objetivo as Objetivo),
+        nivel: v.nivel === TODOS ? undefined : (v.nivel as NivelPlan),
+        tipo: v.tipo === TODOS ? undefined : (v.tipo as TipoPlan),
+        cribado: perfil ? evaluarCribado(perfil.entreno.cribado) : null,
+        edad: persona?.edad,
+        embarazo: persona?.embarazo,
+      })
+    },
+    [perfil],
+  )
+  const enCurso = perfil?.plan && !perfil.plan.terminado ? perfil.plan.id : null
+  const conObjetivo = valores.objetivo !== TODOS
   const { fichas, porque } = useMemo(() => {
-    const persona = perfil ? perfilDeEntreno(perfil) : null
-    const r = sugerirPlanes({
-      sexo: persona?.sexo ?? 'X',
-      objetivo: objetivo === 'todos' ? undefined : objetivo,
-      nivel: nivel === 'todos' ? undefined : nivel,
-      tipo: tipo === 'todos' ? undefined : tipo,
-      cribado: perfil ? evaluarCribado(perfil.entreno.cribado) : null,
-      edad: persona?.edad,
-      embarazo: persona?.embarazo,
-    })
+    const r = sugerir(valores)
     return {
       fichas: r.sugerencias.map((x) => ({
         plan: x.plan,
         faltan: x.bloqueo ? [x.bloqueo] : [],
         /* Sin objetivo elegido no hay a quién recomendar nada: la persona explora. */
-        recomendado: objetivo !== 'todos' && x.recomendado,
-        motivo: objetivo !== 'todos' && x.recomendado ? x.porque[0] : undefined,
+        recomendado: conObjetivo && x.recomendado,
+        motivo: conObjetivo && x.recomendado ? x.porque[0] : undefined,
       })),
-      porque: objetivo !== 'todos' && !r.recomendado ? r.porque : null,
+      porque: conObjetivo && !r.recomendado ? r.porque : null,
     }
-  }, [perfil, objetivo, nivel, tipo])
-  const enCurso = perfil?.plan && !perfil.plan.terminado ? perfil.plan.id : null
+  }, [sugerir, valores, conObjetivo])
   const visibles = fichas.filter(({ plan }) => plan.id !== enCurso)
-  const todos = ['todos', t('planes.todos', 'Todos')] as const
+  const todos = [TODOS, t('planes.todos', 'Todos')] as const
+  const grupos: GrupoFiltro[] = [
+    {
+      clave: 'objetivo',
+      rotulo: t('planes.objetivo', 'Objetivo'),
+      opciones: [
+        todos,
+        ...(Object.keys(NOMBRE_OBJETIVO_CINTA) as Objetivo[]).map((o) => [o, NOMBRE_OBJETIVO_CINTA[o]] as const),
+      ],
+    },
+    {
+      clave: 'nivel',
+      rotulo: t('planes.nivel', 'Nivel'),
+      opciones: [todos, ...NIVELES.map((n) => [n, NOMBRE_NIVEL_CINTA[n]] as const)],
+    },
+    {
+      clave: 'tipo',
+      rotulo: t('planes.tipo', 'Tipo'),
+      opciones: [todos, ['caminar', t('planes.caminar', 'Caminar')], ['correr', t('planes.correr', 'Correr')]],
+    },
+  ]
   return (
     <Panel>
-      <Chips
-        rotulo={t('planes.objetivo', 'Objetivo')}
-        valor={objetivo}
-        opciones={[
-          todos,
-          ...(Object.keys(NOMBRE_OBJETIVO_CINTA) as Objetivo[]).map((o) => [o, NOMBRE_OBJETIVO_CINTA[o]] as const),
-        ]}
-        alElegir={setObjetivo}
+      <Filtros
+        grupos={grupos}
+        valores={valores}
+        alCambiar={setValores}
+        contar={(v) => sugerir(v).sugerencias.filter((x) => x.plan.id !== enCurso).length}
+        nombre={[t('planes.plan', 'plan'), t('planes.planes', 'planes')]}
       />
-      <Chips
-        rotulo={t('planes.nivel', 'Nivel')}
-        valor={nivel}
-        opciones={[todos, ...NIVELES.map((n) => [n, NOMBRE_NIVEL_CINTA[n]] as const)]}
-        alElegir={setNivel}
-      />
-      <Chips
-        rotulo={t('planes.tipo', 'Tipo')}
-        valor={tipo}
-        opciones={[todos, ['caminar', t('planes.caminar', 'Caminar')], ['correr', t('planes.correr', 'Correr')]]}
-        alElegir={setTipo}
-      />
+      <Texto tam={14} color={c.tinta2}>
+        {t('planes.n_planes', '{n} planes', { n: visibles.length })}
+      </Texto>
       {porque && (
         <Texto tam={15} color={c.tinta2}>
           {porque}
@@ -397,13 +425,13 @@ const Sueltos: React.FC<Comun> = ({ entrenando: e, ajustes }) => {
   )
 }
 
-type Seccion = 'planes' | 'series' | 'fuerza' | 'casa' | 'sueltos'
+/** Disciplinas: cada una con su lista, sin mezclarlas (así lo hacen las apps con varias disciplinas). */
+type Disciplina = 'cinta' | 'fuerza' | 'prepa' | 'casa'
+/** Dentro de la caminadora: planes de semanas, series sueltas de un día y entrenos sueltos. */
+type VistaCinta = 'planes' | 'series' | 'sueltos'
 
-/* Al volver de un plan o una serie, Planes sigue en la misma pestaña. Solo en memoria, mientras la app está abierta. */
-let recordada: Seccion = 'planes'
-export const olvidarSeccion = () => {
-  recordada = 'planes'
-}
+/** Para las pruebas: cada una empieza sin filtros ni pestaña recordada. */
+export const olvidarSeccion = olvidarTodo
 
 /** Como FitShow: si ya sigues un plan, lo primero es tu sesión de hoy, no el catálogo. */
 const TuPlan: React.FC<Comun> = ({ entrenando: e, ajustes, ir }) => {
@@ -454,7 +482,20 @@ const TuPlan: React.FC<Comun> = ({ entrenando: e, ajustes, ir }) => {
           descripcion={t('planes.avance', 'Avance del plan')}
         />
       </Portada>
-      <Boton texto={t('planes.ver_plan', 'Ver el plan completo')} clase="plano" alTocar={() => ir(`planes/${mi.id}`)} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        {x.tipo === 'sesion' && toca !== null && (
+          <Boton
+            texto={t('planes.ver_sesion', 'Ver y ajustar la sesión')}
+            clase="plano"
+            alTocar={() => ir(rutaSesion(mi.id, mi.nivel, mi.semana, toca))}
+          />
+        )}
+        <Boton
+          texto={t('planes.ver_plan', 'Ver el plan completo')}
+          clase="plano"
+          alTocar={() => ir(`planes/${mi.id}`)}
+        />
+      </View>
     </View>
   )
 }
@@ -464,21 +505,25 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
   const { perfil } = useCuenta()
   const t = useT()
   const miPlan = !!perfil?.plan && !perfil.plan.terminado
-  const [seccion, ponerSeccion] = useState<Seccion>(recordada)
-  const setSeccion = (x: Seccion) => {
-    recordada = x
-    ponerSeccion(x)
-  }
+  /* Al volver de un plan o una serie, Planes sigue en la misma pestaña. */
+  const [disciplina, setDisciplina] = useRecordado<Disciplina>('planes.disciplina', 'cinta')
+  const [vista, setVista] = useRecordado<VistaCinta>('planes.cinta.vista', 'planes')
   const elegido = PLANES.find((x) => x.id === id)
   if (elegido) return <Detalle {...p} id={elegido.id} key={elegido.id} />
+  if (id?.startsWith('sesion~')) return <SesionPlan {...p} sub={id} />
   if (id?.startsWith('serie-')) return <PantallaSerie {...p} id={id.slice(6)} />
+  if (id === 'pruebas') return <PantallaPruebas ir={ir} />
   if (id === 'fuerza' || id?.startsWith('fuerza-')) return <PantallaFuerza {...p} id={id} />
   const trota = !!perfil && perfilDeEntreno(perfil).correPermitido
-  const secciones: [Seccion, string][] = [
+  const disciplinas: [Disciplina, string][] = [
+    ['cinta', t('planes.cinta', 'Caminadora')],
+    ['fuerza', t('planes.fuerza', 'Fuerza')],
+    ['prepa', t('planes.prepa', 'Preparación física')],
+    ['casa', t('planes.casa', 'En casa')],
+  ]
+  const vistas: [VistaCinta, string][] = [
     ['planes', miPlan ? t('planes.otros_planes', 'Otros planes') : t('menu.planes', 'Planes')],
     ['series', t('planes.series', 'Series')],
-    ['fuerza', t('planes.fuerza', 'Fuerza')],
-    ['casa', t('planes.casa', 'En casa')],
     ['sueltos', t('planes.sueltos_corto', 'Sueltos')],
   ]
   return (
@@ -486,16 +531,18 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
       {miPlan && <TuPlan {...p} />}
       <Chips
         rotulo={miPlan ? t('planes.explorar', 'Explorar') : undefined}
-        valor={seccion}
-        opciones={secciones}
-        alElegir={setSeccion}
+        valor={disciplina}
+        opciones={disciplinas}
+        alElegir={setDisciplina}
       />
-      <Aparecer key={seccion} desde={10} dura={240} style={{ gap: 16 }}>
-        {seccion === 'planes' && <Catalogo {...p} />}
-        {seccion === 'series' && <ListaSeries ir={ir} trota={trota} />}
-        {seccion === 'fuerza' && <TarjetaFuerza ir={ir} />}
-        {seccion === 'casa' && <ListaRutinas ir={ir} pesoKg={p.ajustes.pesoKg} />}
-        {seccion === 'sueltos' && <Sueltos {...p} />}
+      <Aparecer key={disciplina} desde={10} dura={240} style={{ gap: 16 }}>
+        {disciplina === 'cinta' && <Chips valor={vista} opciones={vistas} alElegir={setVista} />}
+        {disciplina === 'cinta' && vista === 'planes' && <Catalogo {...p} />}
+        {disciplina === 'cinta' && vista === 'series' && <ListaSeries ir={ir} trota={trota} />}
+        {disciplina === 'cinta' && vista === 'sueltos' && <Sueltos {...p} />}
+        {disciplina === 'fuerza' && <TarjetaFuerza ir={ir} />}
+        {disciplina === 'prepa' && <SeccionPreparacion ir={ir} />}
+        {disciplina === 'casa' && <ListaRutinas ir={ir} pesoKg={p.ajustes.pesoKg} />}
       </Aparecer>
     </Pagina>
   )

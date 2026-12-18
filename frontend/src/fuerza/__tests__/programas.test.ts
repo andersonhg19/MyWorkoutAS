@@ -11,9 +11,9 @@ const semanasDe = (p: Programa) => Array.from({ length: p.semanas }, (_, i) => i
 const sesionesDe = (p: Programa) => Array.from({ length: p.diasPorSemana }, (_, i) => i + 1)
 
 describe('catálogo de programas', () => {
-  it('entre 8 y 14 programas con ids únicos', () => {
+  it('entre 8 y 20 programas con ids únicos', () => {
     expect(PROGRAMAS.length).toBeGreaterThanOrEqual(8)
-    expect(PROGRAMAS.length).toBeLessThanOrEqual(14)
+    expect(PROGRAMAS.length).toBeLessThanOrEqual(20)
     expect(new Set(PROGRAMAS.map((p) => p.id)).size).toBe(PROGRAMAS.length)
     expect(programaDe('nada')).toBeUndefined()
   })

@@ -157,3 +157,32 @@ export const SALUD_OMS: Tablas = {
     tramo(40, 100, 'C', 3, 2),
   ]),
 }
+
+/* 10×1 en cuesta: el intervalo de bajo volumen de Gibala (10 × 60 s fuertes, ~85–90 % de la FC máxima, con 60 s
+   suaves), llevado a la cinta caminando rápido en cuesta en vez de pedalear o correr. 6, 8 y 10 repeticiones cada
+   dos semanas; 2–3 sesiones por semana, nunca en días seguidos. La cuesta de cada nivel es nuestra. */
+const diezPorUno = (veces: number, incl: number): string =>
+  serie(veces, tramo(1, 105, 'C', incl, 4), tramo(1, 75, 'C', 0, 1))
+const reps10x1 = (s: number) => (s <= 2 ? 6 : s <= 4 ? 8 : 10)
+export const DIEZ_POR_UNO: Tablas = {
+  intermedio: porSemana(6, (s) => igual(2, diezPorUno(reps10x1(s), 8))),
+  avanzado: porSemana(6, (s) => igual(3, diezPorUno(reps10x1(s), s <= 2 ? 10 : 12))),
+}
+
+/* Mochila en cuesta: caminar con carga en cuesta moderada, a ritmo constante. Se sube distancia (minutos) y carga en
+   semanas distintas, un 10 % cada vez (Army Public Health); con 1–2 sesiones por semana basta (Knapik 2004). La carga
+   la pone la persona: la app solo marca minutos y cuesta. [min, cuesta] */
+const MOCHILA: [number, number][] = [
+  [20, 3],
+  [22, 3],
+  [22, 4],
+  [18, 3],
+  [25, 4],
+  [27, 5],
+  [30, 5],
+  [24, 4],
+]
+export const MOCHILA_EN_CUESTA: Tablas = {
+  principiante: MOCHILA.map(([min, incl]) => igual(1, tramo(min, 80, 'C', incl, 2))),
+  intermedio: MOCHILA.map(([min, incl]) => igual(2, tramo(min + 5, 85, 'C', incl + 1, 3))),
+}

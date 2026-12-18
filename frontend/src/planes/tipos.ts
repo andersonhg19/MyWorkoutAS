@@ -16,6 +16,8 @@ export type IdPlan =
   | '10k'
   | 'media-maraton'
   | '4x4-vo2'
+  | '10x1-cuesta'
+  | 'mochila-en-cuesta'
 
 export type NivelPlan = 'principiante' | 'intermedio' | 'avanzado'
 export type Objetivo =
@@ -31,7 +33,7 @@ export type Intensidad = 'ligera' | 'moderada' | 'vigorosa'
 export interface Fuente {
   cita: string
   url: string
-  tipo: 'guia' | 'metaanalisis' | 'ensayo' | 'programa' | 'convencion'
+  tipo: 'guia' | 'metaanalisis' | 'revision' | 'ensayo' | 'programa' | 'convencion'
 }
 
 /** Lo que conviene poder hacer antes de empezar. El chequeo es para preguntarlo con un toque. */
