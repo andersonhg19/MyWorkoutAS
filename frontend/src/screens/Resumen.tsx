@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react'
 import { View } from 'react-native'
 
 import { Boton } from '@componentes/Boton'
+import { Mascota } from '@componentes/Mascota'
 import { Opciones, Pagina } from '@componentes/Panel'
 import { Silueta } from '@componentes/Silueta'
 import { Texto } from '@componentes/Texto'
@@ -71,7 +72,11 @@ export const Resumen: React.FC<Props> = ({ terminado, sinCalorias, mensaje, alSe
           </View>
         ))}
       </View>
-      {mensaje && <Texto peso="fuerte">{mensaje}</Texto>}
+      <Mascota
+        pose={sensacion === 'dolor' ? 'descansa' : 'celebra'}
+        tam={96}
+        dice={mensaje ?? t('resumen.chada', '¡Eso es! Cada recorrido suma. Hidrátate y estira un poco.')}
+      />
       {alSentir && (
         <Opciones
           rotulo={t('resumen.sento', '¿Cómo te sentó?')}

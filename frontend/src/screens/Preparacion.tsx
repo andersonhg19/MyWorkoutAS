@@ -6,6 +6,7 @@ import { Linking, View } from 'react-native'
 
 import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
+import { Mascota } from '@componentes/Mascota'
 import { Aviso, Contador, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
@@ -25,6 +26,7 @@ import {
   resumenPrueba,
 } from '@logica/pruebas'
 import { RADIO, useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import { PROGRAMAS, esPreparacion } from '../fuerza'
 import { TarjetaPrograma } from './Fuerza'
@@ -137,16 +139,51 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
   const [ocupado, setOcupado] = useState(false)
   const [falla, setFalla] = useState<string | null>(null)
   const [seguro, setSeguro] = useState<string | null>(null)
+  /** Al guardar: cuántas de las hechas son tu mejor marca (con historia previa). */
+  const [listo, setListo] = useState<{ records: string[]; total: number } | null>(null)
   const volver = { texto: t('prepa.titulo', 'Preparación física'), ir: () => ir('planes') }
   const alternar = (id: IdPrueba) => setHechas((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
   const anotar = () => {
     setOcupado(true)
     setFalla(null)
     const v = Object.fromEntries(hechas.map((id) => [id, valores[id]]))
+    const records = hechas
+      .filter((id) => {
+        const antes = resumenPrueba(lista, id).mejor
+        if (antes === undefined) return false
+        return pruebaDe(id).mas ? valores[id] > antes : valores[id] < antes
+      })
+      .map((id) => pruebaDe(id).nombre)
     guardar(anotarBateria(lista, { fecha: aFecha(), v }))
-      .then(() => ir('planes'))
-      .catch((e: unknown) => setFalla(e instanceof Error ? e.message : t('pruebas.no_guardo', 'No se pudo guardar.')))
+      .then(() => setListo({ records, total: hechas.length }))
+      .catch((e: unknown) => setFalla(mensajeDe(e, t('pruebas.no_guardo', 'No se pudo guardar.'))))
       .finally(() => setOcupado(false))
+  }
+  if (listo) {
+    return (
+      <Pagina titulo={t('pruebas.anotar', 'Batería de pruebas')} alVolver={volver}>
+        <Panel destacado>
+          <Mascota
+            pose={listo.records.length ? 'celebra' : 'anima'}
+            tam={120}
+            dice={
+              listo.records.length
+                ? t('pruebas.record', '¡Nueva mejor marca en {x}! Así se nota el trabajo.', {
+                    x: listo.records.join(', '),
+                  })
+                : t(
+                    'pruebas.anotadas',
+                    '{n} pruebas anotadas. Este es tu punto de partida: en 4 semanas lo superamos.',
+                    {
+                      n: listo.total,
+                    },
+                  )
+            }
+          />
+          <Boton texto={t('comun.listo', 'Listo')} clase="principal" alto={60} alTocar={() => ir('planes')} />
+        </Panel>
+      </Pagina>
+    )
   }
   return (
     <Pagina titulo={t('pruebas.anotar', 'Batería de pruebas')} alVolver={volver}>
@@ -222,7 +259,7 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
                 alTocar={() =>
                   seguro === b.fecha
                     ? void guardar(quitarBateria(lista, b.fecha)).catch((e: unknown) =>
-                        setFalla(e instanceof Error ? e.message : 'No se pudo borrar.'),
+                        setFalla(mensajeDe(e, 'No se pudo borrar.')),
                       )
                     : setSeguro(b.fecha)
                 }
