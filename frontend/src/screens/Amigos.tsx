@@ -16,6 +16,7 @@ import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import type { FilaTabla } from '@servicios/casa'
 import { RADIO, useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import type { Comun } from './comun'
 
@@ -25,9 +26,13 @@ const SinCasa: React.FC<{ alEntrar: () => void }> = ({ alEntrar }) => {
   const [nombre, setNombre] = useState('')
   const [codigo, setCodigo] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  /** Un toque a la vez: dos toques rápidos no crean dos grupos. */
   const hacer = (f: Promise<unknown> | undefined) => {
+    if (!f) return
     setError(null)
-    f?.then(alEntrar, (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'))
+    setOcupado(true)
+    f.then(alEntrar, (e: unknown) => setError(mensajeDe(e))).finally(() => setOcupado(false))
   }
   return (
     <>
@@ -45,7 +50,7 @@ const SinCasa: React.FC<{ alEntrar: () => void }> = ({ alEntrar }) => {
         <Boton
           texto={t('amigos.entrar', 'Entrar al grupo')}
           clase="principal"
-          inactivo={!codigo.trim()}
+          inactivo={!codigo.trim() || ocupado}
           alTocar={() => hacer(api?.unirse(codigo))}
         />
       </Panel>
@@ -53,7 +58,7 @@ const SinCasa: React.FC<{ alEntrar: () => void }> = ({ alEntrar }) => {
         <Campo rotulo={t('amigos.nombre', 'Nombre del grupo')} value={nombre} onChangeText={setNombre} maxLength={60} />
         <Boton
           texto={t('amigos.crear_boton', 'Crear')}
-          inactivo={!nombre.trim()}
+          inactivo={!nombre.trim() || ocupado}
           alTocar={() => hacer(api?.crearCasa(nombre))}
         />
       </Acordeon>
@@ -158,7 +163,7 @@ export const Amigos: React.FC<Comun> = ({ ir }) => {
   }
   const hacer = (f: Promise<unknown> | undefined) => {
     setFalla(null)
-    f?.catch((e: unknown) => setFalla(e instanceof Error ? e.message : 'Algo falló'))
+    f?.catch((e: unknown) => setFalla(mensajeDe(e)))
   }
   if (!activa || !perfil) {
     return (

@@ -381,7 +381,7 @@ const Propuesta: React.FC<Comun> = (p) => {
               entreno={x}
               limites={e.cinta?.limites}
               topes={ajustes}
-              accion={t('hoy.elegir', 'Elegir')}
+              accion={t('hoy.empezar_este', 'Empezar')}
               inactivo={!puede}
               alTocar={() => void e.empezar(x)}
             />
@@ -543,12 +543,13 @@ export const Hoy: React.FC<Comun> = (p) => {
         </View>
       ) : (
         <>
-          {activa && perfil && <LaSemana ir={p.ir} />}
-          {activa && perfil && <CicloEnHoy ir={p.ir} />}
-          {activa && <AyunoRapido ir={p.ir} />}
+          {/* En el teléfono, lo de hoy primero: qué toca y Empezar; la semana y lo demás, debajo. */}
           {nuevo}
           <Propuesta {...p} />
           <LaCinta {...p} />
+          {activa && <AyunoRapido ir={p.ir} />}
+          {activa && perfil && <LaSemana ir={p.ir} />}
+          {activa && perfil && <CicloEnHoy ir={p.ir} />}
           {activa && perfil && <Juntos />}
           {otra}
         </>

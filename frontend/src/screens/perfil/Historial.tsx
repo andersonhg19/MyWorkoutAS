@@ -12,6 +12,7 @@ import { SesionGuardada, guardarSesion, leerSesiones } from '@logica/almacen'
 import { aDia, aKm, aReloj, uuid } from '@logica/formato'
 import type { SesionServidor } from '@servicios/casa'
 import { vo2 } from '@sesion'
+import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -21,7 +22,7 @@ const Detalle: React.FC<Volver & { id: string; alBorrar: () => void }> = ({ id, 
   const [s, setS] = useState<SesionServidor | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [seguro, setSeguro] = useState(false)
-  const falla = (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló')
+  const falla = (e: unknown) => setError(mensajeDe(e))
   useEffect(() => void api?.sesion(id).then(setS, falla), [api, id])
   const escalones = useMemo(() => (s?.muestras ?? []).map((m) => ({ s: m.s, esfuerzo: vo2(m.v, m.i) })), [s])
   if (!s) {
@@ -154,7 +155,7 @@ export const Historial: React.FC<Volver & { id?: string; ir: (r: string) => void
         setPaginas({ vistas: n + 1, total: p.totalPages })
         setError(null)
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Algo falló')
+        setError(mensajeDe(e))
       }
     },
     [api, activa?.userId],

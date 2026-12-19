@@ -7,6 +7,7 @@ import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import { useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import type { Comun } from '../comun'
 
@@ -28,7 +29,7 @@ export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entr
   const cambiar = (x: { velMax?: number; inclMax?: number; pesoKg?: number }) => {
     if (!perfil || !api) return alAjustar(x)
     setError(null)
-    guardarPerfil({ campos: x }).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'))
+    guardarPerfil({ campos: x }).catch((e: unknown) => setError(mensajeDe(e)))
   }
   return (
     <Pagina titulo={t('perfil.cinta', 'Cinta y límites')} alVolver={volver}>

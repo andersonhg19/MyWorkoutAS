@@ -8,6 +8,7 @@ import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { RADIO, useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 const CARA = 160
 
@@ -59,7 +60,7 @@ export const Entrar: React.FC<Props> = ({ usuario = '', alSinCuenta }) => {
     setError(null)
     setEntrando(true)
     entrar(quien, clave)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'))
+      .catch((e: unknown) => setError(mensajeDe(e)))
       .finally(() => setEntrando(false))
   }
 

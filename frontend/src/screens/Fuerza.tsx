@@ -23,6 +23,7 @@ import { MiFuerza, aplicarProgreso, avanzar, circuitoARutina, empezarPrograma, s
 import { useRecordado } from '@logica/recordar'
 import { RADIO, useColores } from '@tema'
 import { decir, mantenerPantalla, pitar } from '@utils/dispositivo'
+import { mensajeDe } from '@utils/errores'
 
 import {
   EjercicioDeSesion,
@@ -343,7 +344,7 @@ const DetallePrograma: React.FC<{ id: string; ir: (r: string) => void }> = ({ id
       await guardar(mismo ? { ...mismo, ...ajustes } : empezarPrograma({ id: p.id, ...ajustes, empezo: aFecha() }))
       ir('planes/fuerza')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo falló')
+      setError(mensajeDe(e))
     }
   }
   return (
@@ -459,7 +460,7 @@ const InicioFuerza: React.FC<Comun> = ({ ir }) => {
   const [error, setError] = useState<string | null>(null)
   const dejar = () => {
     setError(null)
-    guardar(undefined).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'))
+    guardar(undefined).catch((e: unknown) => setError(mensajeDe(e)))
   }
   const fase =
     sesion?.fase === 'tecnica' ? ' · semana de técnica' : sesion?.fase === 'descarga' ? ' · semana suave' : ''
@@ -687,9 +688,7 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
         setNoGuardo(null)
         setCurso(cursoNuevo())
       })
-      .catch((x: unknown) =>
-        setNoGuardo(x instanceof Error ? x.message : t('fuerza.no_guardo', 'No pude guardar tu avance.')),
-      )
+      .catch((x: unknown) => setNoGuardo(mensajeDe(x, t('fuerza.no_guardo', 'No pude guardar tu avance.'))))
 
   if (fin && !fin.hecha) {
     return (
@@ -747,7 +746,7 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
                     m: Math.round(fin.segundos / 60),
                     k: fin.kcal,
                   })
-                : t('rutinas.no_hecha', 'Tranquilo, no la guardo. Otro día la hacemos juntos.')
+                : t('rutinas.no_hecha', 'Sin problema, no la guardo. Otro día la hacemos juntos.')
             }
           />
         </Panel>
@@ -810,13 +809,18 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
       )}
       {descanso > 0 ? (
         <Panel destacado>
-          <Texto tam={18} peso="fuerte">
-            {t('fuerza.descansa', 'Descansa')}
-          </Texto>
-          <Texto tam={64} peso="cifra" style={{ textAlign: 'center' }}>
-            {String(Math.ceil(descanso))}
-          </Texto>
-          <Boton texto={t('fuerza.ya', 'Ya estoy lista o listo')} alTocar={() => setDescanso(0)} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Mascota pose="descansa" tam={88} />
+            <View style={{ flex: 1 }}>
+              <Texto tam={18} peso="fuerte">
+                {t('fuerza.descansa', 'Descansa')}
+              </Texto>
+              <Texto tam={64} peso="cifra">
+                {String(Math.ceil(descanso))}
+              </Texto>
+            </View>
+          </View>
+          <Boton texto={t('fuerza.ya', 'Ya puedo seguir')} alTocar={() => setDescanso(0)} />
         </Panel>
       ) : (
         <Panel destacado>

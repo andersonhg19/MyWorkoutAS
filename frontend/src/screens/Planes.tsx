@@ -8,6 +8,7 @@ import { Aparecer } from '@componentes/Aparecer'
 import { TipoArte, grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
+import { Confirmar } from '@componentes/Confirmar'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Filtros, GrupoFiltro, TODOS, Valores } from '@componentes/Filtros'
 import { Aviso, Barra, Opciones, Pagina, Panel } from '@componentes/Panel'
@@ -27,6 +28,7 @@ import { olvidarTodo, useRecordado } from '@logica/recordar'
 import { Entreno, aplanar, duracionDe } from '@sesion'
 import { useColores } from '@tema'
 import { elegirArchivo } from '@utils/dispositivo'
+import { mensajeDe } from '@utils/errores'
 
 import {
   IdPlan,
@@ -140,12 +142,25 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
                 })}
               </Texto>
             )}
-            <Boton
-              texto={t('hoy.seguir_plan', 'Seguir este plan')}
-              clase="principal"
-              alto={60}
-              alTocar={() => void guardarPlan(empezarPlan(id, nivel, aFecha())).then(() => ir('planes'))}
-            />
+            {enCurso ? (
+              <Confirmar
+                texto={t('hoy.seguir_plan', 'Seguir este plan')}
+                clase="principal"
+                alto={60}
+                pregunta={t('planes.cambiar_seguro', 'Dejas «{plan}» y empiezas este desde la semana 1.', {
+                  plan: planDe(enCurso.id).nombre,
+                })}
+                confirmar={t('planes.si_cambiar', 'Sí, cambiar de plan')}
+                alConfirmar={() => void guardarPlan(empezarPlan(id, nivel, aFecha())).then(() => ir('planes'))}
+              />
+            ) : (
+              <Boton
+                texto={t('hoy.seguir_plan', 'Seguir este plan')}
+                clase="principal"
+                alto={60}
+                alTocar={() => void guardarPlan(empezarPlan(id, nivel, aFecha())).then(() => ir('planes'))}
+              />
+            )}
           </>
         )}
       </Panel>
@@ -178,7 +193,7 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
             entreno={sesionDe(s.sesion)}
             limites={e.cinta?.limites}
             topes={ajustes}
-            accion={t('hoy.elegir', 'Elegir')}
+            accion={t('hoy.empezar_este', 'Empezar')}
             inactivo={!puede}
             alTocar={perfil ? () => void e.empezar(sesionDe(s.sesion)) : undefined}
             alVer={() => ir(rutaSesion(id, nivel, semana, s.sesion))}
@@ -203,10 +218,14 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
         )}
       </Acordeon>
       {actual && (
-        <Boton
+        <Confirmar
           texto={t('planes.dejar', 'Dejar este plan')}
-          clase="plano"
-          alTocar={() => void guardarPlan(null).then(() => ir('planes'))}
+          pregunta={t(
+            'planes.dejar_seguro',
+            'Dejas de seguirlo y pierdes la semana en la que vas. Tus entrenos hechos se conservan.',
+          )}
+          confirmar={t('planes.si_dejar', 'Sí, dejar el plan')}
+          alConfirmar={() => void guardarPlan(null).then(() => ir('planes'))}
         />
       )}
     </Pagina>
@@ -379,7 +398,7 @@ const Sueltos: React.FC<Comun> = ({ entrenando: e, ajustes }) => {
       const umbral = ritmosIniciales(perfil ? perfilDeEntreno(perfil) : PERSONA_MEDIA).cincoK ?? 8
       setImportados(await guardarImportado(importarEntreno(archivo.nombre, archivo.texto, umbral)))
     } catch (x) {
-      setError(x instanceof Error ? x.message : 'No pudimos leer ese archivo')
+      setError(mensajeDe(x, 'No pudimos leer ese archivo'))
     }
   }
   const puede = !e.conectando && (!!e.cinta || hayBluetooth())
@@ -389,7 +408,7 @@ const Sueltos: React.FC<Comun> = ({ entrenando: e, ajustes }) => {
       entreno={x}
       limites={cinta}
       topes={ajustes}
-      accion={t('hoy.elegir', 'Elegir')}
+      accion={t('hoy.empezar_este', 'Empezar')}
       inactivo={!puede}
       alTocar={() => void e.empezar(x)}
       alQuitar={alQuitar}

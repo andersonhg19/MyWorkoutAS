@@ -5,10 +5,11 @@ import { Image, View } from 'react-native'
 import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
+import { Confirmar } from '@componentes/Confirmar'
 import { FiguraCuerpo, Marca } from '@componentes/FiguraCuerpo'
 import { Grafica } from '@componentes/Grafica'
 import { Mascota } from '@componentes/Mascota'
-import { Aviso, Barra, Campo, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Aviso, Barra, Campo, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
@@ -40,6 +41,7 @@ import { aDia, aFecha } from '@logica/formato'
 import type { Foto, PoseFoto } from '@servicios/casa'
 import { useColores } from '@tema'
 import { elegirFoto } from '@utils/dispositivo'
+import { mensajeDe } from '@utils/errores'
 
 import { PantallaAyuno, TarjetaAyuno } from './Ayuno'
 import { PantallaCiclo, TarjetaCiclo, usaCiclo } from './Ciclo'
@@ -92,7 +94,7 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
       setPeso('')
       setMedidas({})
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo falló')
+      setError(mensajeDe(e))
     } finally {
       setGuardando(false)
     }
@@ -165,7 +167,7 @@ const Fotos: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [abiertas, setAbiertas] = useState(false)
-  const falla = (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló')
+  const falla = (e: unknown) => setError(mensajeDe(e))
   const cargar = useCallback(() => void api?.fotos().then(setLista, falla), [api])
   useEffect(cargar, [cargar])
 
@@ -230,11 +232,13 @@ const Fotos: React.FC = () => {
         )}
       </View>
       {f && (
-        <Boton
+        <Confirmar
           texto={t('cuerpo.borrar_foto', 'Borrar')}
-          clase="plano"
+          etiqueta={t('cuerpo.borrar_foto_de', 'Borrar la foto de {d}', { d: aDia(f.fecha) })}
+          pregunta={t('cuerpo.foto_seguro', 'La foto se borra para siempre.')}
+          confirmar={t('cuerpo.si_borrar', 'Sí, borrar')}
           alto={44}
-          alTocar={() => void api?.borrarFoto(f.id).then(cargar, falla)}
+          alConfirmar={() => void api?.borrarFoto(f.id).then(cargar, falla)}
         />
       )}
     </View>
@@ -290,7 +294,7 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
       await guardarPerfil({ entreno: { metaPesoKg: pesoDesde(v, u) } })
       setTexto('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo falló')
+      setError(mensajeDe(e))
     }
   }
   const falta = metaKg && actualKg ? actualKg - metaKg : null
@@ -353,7 +357,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const [historial, setHistorial] = useState(false)
   const [anotar, setAnotar] = useState(false)
   const [seccion, setSeccion] = useState<Seccion>('medidas')
-  const falla = (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló')
+  const falla = (e: unknown) => setError(mensajeDe(e))
   const cargar = useCallback(() => void api?.medidas().then(setMedidas, falla), [api])
   const ayunos = useDatos('ayunos', (a) => a.ayunos())
   useEffect(cargar, [cargar])
@@ -509,21 +513,30 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
         {seccion === 'registro' && medidas && (
           <>
             {(historial ? [...medidas].reverse() : [...medidas].reverse().slice(0, 5)).map((m) => (
-              <Fila
-                key={m.fecha}
-                texto={aDia(m.fecha)}
-                detalle={[
-                  m.pesoKg ? `${uno(pesoA(m.pesoKg, u))} ${unidadPeso(u)}` : null,
-                  m.cinturaCm ? `${t('cuerpo.cintura', 'Cintura')} ${uno(largoA(m.cinturaCm, u))}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                alTocar={() => void api?.borrarMedida(m.fecha).then(cargar, falla)}
-              />
+              <View key={m.fecha} style={{ gap: 4, paddingVertical: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                  <Texto peso="fuerte" style={{ flex: 1 }}>
+                    {aDia(m.fecha)}
+                  </Texto>
+                  <Texto color={c.tinta2}>
+                    {[
+                      m.pesoKg ? `${uno(pesoA(m.pesoKg, u))} ${unidadPeso(u)}` : null,
+                      m.cinturaCm ? `${t('cuerpo.cintura', 'Cintura')} ${uno(largoA(m.cinturaCm, u))}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Texto>
+                </View>
+                <Confirmar
+                  texto={t('comun.borrar', 'Borrar')}
+                  etiqueta={t('cuerpo.borrar_dia', 'Borrar el {d}', { d: aDia(m.fecha) })}
+                  pregunta={t('cuerpo.medida_seguro', 'Se borran las medidas de ese día.')}
+                  confirmar={t('cuerpo.si_borrar', 'Sí, borrar')}
+                  alto={40}
+                  alConfirmar={() => void api?.borrarMedida(m.fecha).then(cargar, falla)}
+                />
+              </View>
             ))}
-            <Texto tam={14} color={c.tinta2}>
-              {t('cuerpo.tocar_borra', 'Toca un día para borrarlo.')}
-            </Texto>
             {!historial && medidas.length > 5 && (
               <Boton texto={t('cuerpo.ver_todo', 'Ver todo')} clase="plano" alTocar={() => setHistorial(true)} />
             )}

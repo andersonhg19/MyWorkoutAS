@@ -208,7 +208,7 @@ export const EnCurso: React.FC<{
                     k: fin.kcal,
                   })
                 : fin.hecha === 'no'
-                  ? t('rutinas.no_hecha', 'Tranquilo, no la guardo. Otro día la hacemos juntos.')
+                  ? t('rutinas.no_hecha', 'Sin problema, no la guardo. Otro día la hacemos juntos.')
                   : t('rutinas.corto', 'Muy corto para guardarlo. ¡La próxima vamos completos!')
             }
           />

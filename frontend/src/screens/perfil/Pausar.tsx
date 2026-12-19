@@ -7,6 +7,7 @@ import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import { aDia, aFecha } from '@logica/formato'
+import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -22,7 +23,7 @@ export const Pausar: React.FC<Volver> = ({ volver }) => {
   const [falla, setFalla] = useState<string | null>(null)
   const hacer = (f: Promise<unknown> | undefined) => {
     setFalla(null)
-    f?.then(recargar).catch((e: unknown) => setFalla(e instanceof Error ? e.message : 'Algo falló'))
+    f?.then(recargar).catch((e: unknown) => setFalla(mensajeDe(e)))
   }
   return (
     <Pagina titulo={t('perfil.pausa', 'Pausar mi racha')} alVolver={volver}>

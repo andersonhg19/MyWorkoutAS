@@ -11,6 +11,7 @@ import { useT } from '@contextos/Idioma'
 import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import { CLAVE, Metas, Metrica, NOMBRE_METRICA, RANGOS, Rango, acotar, avisoDe } from '@logica/metas'
 import { useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -78,7 +79,7 @@ export const PantallaMetas: React.FC<Volver> = ({ volver }) => {
     for (const k of Object.keys(nuevas) as (keyof Metas)[]) if (nuevas[k] === undefined) delete nuevas[k]
     setError(null)
     guardarPerfil({ campos: { diasSemana: dias ?? perfil.diasSemana }, entreno: { metas: nuevas } }).catch(
-      (e: unknown) => setError(e instanceof Error ? e.message : 'Algo falló'),
+      (e: unknown) => setError(mensajeDe(e)),
     )
   }
 

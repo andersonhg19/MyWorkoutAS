@@ -12,6 +12,7 @@ import { useDatos } from '@hooks/useDatos'
 import { aDia, aHora } from '@logica/formato'
 import type { Reloj as Estado } from '@servicios/casa'
 import { useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -218,7 +219,7 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
         setNuevo(x)
         poner({ ...x, enlace: null })
       },
-      (e: unknown) => setFalla(e instanceof Error ? e.message : 'Algo falló'),
+      (e: unknown) => setFalla(mensajeDe(e)),
     )
   }
   const textoPrueba = {

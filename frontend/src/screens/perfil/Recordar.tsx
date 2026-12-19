@@ -7,6 +7,7 @@ import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import type { Recordatorio } from '@servicios/casa'
+import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -40,7 +41,7 @@ export const Recordar: React.FC<Volver> = ({ volver }) => {
         poner(x)
         setAviso(t('comun.guardado', 'Guardado'))
       },
-      (e: unknown) => setAviso(e instanceof Error ? e.message : 'Algo falló'),
+      (e: unknown) => setAviso(mensajeDe(e)),
     )
   }
   return (

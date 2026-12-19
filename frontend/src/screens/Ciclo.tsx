@@ -16,6 +16,7 @@ import { NOMBRE_SINTOMA, pideSuave, resumenDelCiclo } from '@logica/ciclo'
 import { aDia, aFecha } from '@logica/formato'
 import type { DiaDeCiclo, Sintoma } from '@servicios/casa'
 import { RADIO, useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import type { Comun } from './comun'
 
@@ -85,7 +86,7 @@ const SuaveSiHaceFalta: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
         }
       />
       <Boton texto={t('ciclo.movilidad', 'Movilidad y estiramiento')} alTocar={() => ir('rutina/R-MOV')} />
-      <Boton texto={t('ciclo.descanso', 'Hoy descanso')} clase="plano" alTocar={() => setCerrado(true)} />
+      <Boton texto={t('ciclo.descanso', 'Sí, hoy descanso')} clase="plano" alTocar={() => setCerrado(true)} />
     </View>
   )
 }
@@ -102,6 +103,7 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
   const [energia, setEnergia] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
   const [aBorrar, setABorrar] = useState<string | null>(null)
 
   useEffect(() => {
@@ -116,7 +118,9 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
   const r = resumenDelCiclo(dato ?? [], hoy)
 
   const guardar = async () => {
+    if (ocupado) return
     setError(null)
+    setOcupado(true)
     try {
       await api.guardarDiaDeCiclo({
         fecha: hoy,
@@ -127,7 +131,9 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
       setGuardado(true)
       recargar()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo falló')
+      setError(mensajeDe(e))
+    } finally {
+      setOcupado(false)
     }
   }
   const borrar = async (fecha: string) => {
@@ -137,7 +143,7 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
       setABorrar(null)
       recargar()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo falló')
+      setError(mensajeDe(e))
     }
   }
   const alternar = (s: Sintoma) => {
@@ -195,6 +201,7 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
         <Boton
           texto={guardado ? t('ciclo.guardado', 'Guardado') : t('ciclo.guardar', 'Guardar hoy')}
           clase="principal"
+          inactivo={ocupado}
           alTocar={() => void guardar()}
         />
         <Texto tam={14} color={c.tinta2}>

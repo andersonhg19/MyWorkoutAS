@@ -6,6 +6,7 @@ import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
+import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -25,7 +26,7 @@ export const Administrar: React.FC<Volver> = ({ volver }) => {
       despues()
       setAviso(t('comun.guardado', 'Guardado'))
       await recargar()
-    }).catch((e: unknown) => setAviso(e instanceof Error ? e.message : 'Algo falló'))
+    }).catch((e: unknown) => setAviso(mensajeDe(e)))
   }
   return (
     <Pagina titulo={t('perfil.administrar', 'Administrar')} alVolver={volver}>

@@ -19,6 +19,7 @@ import { Meta, parteDe, pasosDe, textoMeta } from '@logica/meta'
 import { Intencion, Sesion, Tramo, duracionDe } from '@sesion'
 import { RADIO, useColores } from '@tema'
 import { decir } from '@utils/dispositivo'
+import { mensajeDe } from '@utils/errores'
 
 const NOMBRES: Record<Intencion, string> = {
   calentar: 'Calentar',
@@ -89,7 +90,7 @@ export const Consola: React.FC<Props> = (p) => {
 
   const intentar = (f: () => Promise<void>) => {
     setFalla(null)
-    f().catch((x: unknown) => setFalla(x instanceof Error ? x.message : 'La cinta no respondió'))
+    f().catch((x: unknown) => setFalla(mensajeDe(x, 'La cinta no respondió')))
   }
   const moverVelocidad = (paso: number) => {
     const lim = cinta.limites

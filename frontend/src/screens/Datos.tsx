@@ -9,10 +9,12 @@ import { Texto } from '@componentes/Texto'
 import { PREGUNTAS_DE_SALUD, conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { aplicarCambio } from '@hooks/useGuardarPerfil'
 import { aFecha } from '@logica/formato'
 import { alVolver, perfilDeEntreno } from '@logica/miPlan'
 import type { Perfil } from '@servicios/casa'
 import { useColores } from '@tema'
+import { mensajeDe } from '@utils/errores'
 
 import { CRIBADO, RespuestasCribado, evaluarCribado, ritmosIniciales, sinPreguntas } from '../planes'
 
@@ -92,15 +94,27 @@ export const Datos: React.FC<{ alTerminar: () => void }> = ({ alTerminar }) => {
     }
     setGuardando(true)
     try {
-      const { plan, casa, ...enviar } = datos
-      const guardado = await api.guardarPerfil(enviar)
+      /* Sobre el perfil más reciente: solo lo que este formulario cambió, para no pisar lo que otro
+         dispositivo guardó mientras tanto (pruebas, progreso de fuerza, ajustes…). */
+      const original = (perfil?.entreno ?? {}) as Record<string, unknown>
+      const nuevo = datos.entreno as Record<string, unknown>
+      const cambios = Object.fromEntries(
+        [...new Set([...Object.keys(original), ...Object.keys(nuevo)])]
+          .filter((k) => JSON.stringify(original[k]) !== JSON.stringify(nuevo[k]))
+          .map((k) => [k, nuevo[k]]),
+      )
+      const { plan, casa, entreno: _e, ...campos } = datos
+      const fresco = perfil ? ((await api.perfil()) ?? perfil) : null
+      const enviar = fresco ? aplicarCambio(fresco, { campos, entreno: cambios }) : datos
+      const { plan: _p, casa: _c, ...sinPlan } = enviar
+      const guardado = await api.guardarPerfil(sinPlan as Perfil)
       /* Respondió otra vez las preguntas: se quita el freno que las pedía. */
       const vigente = plan && alVolver(plan, aFecha())
       if (vigente?.revisarSalud) ponerPerfil(await api.guardarPlan({ ...vigente, revisarSalud: false }))
       else ponerPerfil({ ...guardado, casa: guardado.casa ?? casa })
       alTerminar()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo falló')
+      setError(mensajeDe(e))
     } finally {
       setGuardando(false)
     }
