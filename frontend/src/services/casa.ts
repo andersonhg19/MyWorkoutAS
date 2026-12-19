@@ -120,6 +120,8 @@ export interface Ayuno {
   metaHoras: number
   inicio: string
   fin: string | null
+  /** Empezó solo al terminar de comer. */
+  automatico?: boolean
 }
 export interface DiaDeCiclo {
   fecha: string
@@ -139,10 +141,15 @@ export type Sintoma =
   | 'nauseas'
   | 'sueno_malo'
 export type TipoComida = 'comida' | 'snack' | 'bebida' | 'sin_calorias'
-/** Una marca de «comí»: solo control, no mueve el ayuno. */
+/** Una comida: de «Voy a comer» (momento) a «Terminé de comer» (fin; null = comiendo). Ver documentación/ayuno-comidas.md. */
 export interface Comida {
   id: string
   momento: string
+  fin?: string | null
+  /** Se cerró sola a las 2 h, con fin estimado. */
+  finAuto?: boolean
+  /** Solo se marcó «Terminé»: la hora de inicio es estimada. */
+  sinInicio?: boolean
   tipo: TipoComida
   nota?: string | null
 }
@@ -262,6 +269,16 @@ export const crearCasa = (pedir: Pedir) => {
     editarAyuno: (id: string, inicio: string, fin: string) => e<Ayuno>(`/ayuno/editar/${id}`, { inicio, fin }),
     ayunoOlvidado: (protocolo: Protocolo, metaHoras: number, inicio: string, fin: string) =>
       e<Ayuno>('/ayuno/olvidado', { protocolo, metaHoras, inicio, fin }),
+    /** «Voy a comer»: corta el ayuno en marcha y abre la comida. */
+    voyAComer: (momento?: string, tipo?: TipoComida) =>
+      e<MisAyunos>('/ayuno/comer/empezar', { momento: momento ?? null, tipo: tipo ?? null }),
+    /** «Terminé de comer»: cierra la comida (o la anota entera) y empieza el ayuno automático. */
+    termineDeComer: (momento?: string, empezo?: string, tipo?: TipoComida) =>
+      e<MisAyunos>('/ayuno/comer/terminar', { momento: momento ?? null, empezo: empezo ?? null, tipo: tipo ?? null }),
+    deshacerComida: () => e<MisAyunos>('/ayuno/comer/deshacer'),
+    comidaPasada: (inicio: string, fin: string) => e<MisAyunos>('/ayuno/comida/pasada', { inicio, fin }),
+    editarComida: (id: string, inicio: string, fin: string) =>
+      e<MisAyunos>(`/ayuno/comida/editar/${id}`, { inicio, fin }),
     anotarComida: (tipo: TipoComida, momento?: string, nota?: string) =>
       e<Comida>('/ayuno/comida/crear', { tipo, momento: momento ?? null, nota: nota ?? null }),
     borrarComida: (id: string) => e<boolean>(`/ayuno/comida/delete/${id}`),

@@ -80,6 +80,36 @@ public class AyunoController {
         return ResponseEntity.ok(new ResultDTO(ayunos.borrarComida(usuarioActual(), id)));
     }
 
+    @Operation(summary = "Voy a comer: termina el ayuno en marcha y abre la comida")
+    @PostMapping(value = "/comer/empezar", produces = "application/json")
+    public ResponseEntity<ResultDTO> voyAComer(@Valid @RequestBody(required = false) ComerDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.voyAComer(usuarioActual(), dto)));
+    }
+
+    @Operation(summary = "Termine de comer: cierra la comida y empieza un ayuno automatico")
+    @PostMapping(value = "/comer/terminar", produces = "application/json")
+    public ResponseEntity<ResultDTO> termine(@Valid @RequestBody(required = false) ComerDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.termine(usuarioActual(), dto)));
+    }
+
+    @Operation(summary = "Deshace el ultimo Voy a comer o Termine de comer (hasta 2 h)")
+    @PostMapping(value = "/comer/deshacer", produces = "application/json")
+    public ResponseEntity<ResultDTO> deshacer() {
+        return ResponseEntity.ok(new ResultDTO(ayunos.deshacer(usuarioActual())));
+    }
+
+    @Operation(summary = "Anota una comida que no se marco, con inicio y fin (hasta 7 dias)")
+    @PostMapping(value = "/comida/pasada", produces = "application/json")
+    public ResponseEntity<ResultDTO> comidaPasada(@Valid @RequestBody EditarComidaDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.comidaPasada(usuarioActual(), dto, null)));
+    }
+
+    @Operation(summary = "Corrige inicio y fin de una comida cerrada")
+    @PostMapping(value = "/comida/editar/{id}", produces = "application/json")
+    public ResponseEntity<ResultDTO> editarComida(@PathVariable UUID id, @Valid @RequestBody EditarComidaDTO dto) {
+        return ResponseEntity.ok(new ResultDTO(ayunos.editarComida(usuarioActual(), id, dto)));
+    }
+
     @Operation(summary = "Guarda el horario habitual: protocolo y hora local a la que suele empezar")
     @PostMapping(value = "/horario/guardar", produces = "application/json")
     public ResponseEntity<ResultDTO> horario(@Valid @RequestBody HorarioAyunoDTO dto) {

@@ -31,4 +31,6 @@ public class Ayuno {
     /** NULL mientras sigue ayunando. */
     private Instant fin;
     private Instant creation;
+    /** Empezo solo al terminar de comer. */
+    private boolean automatico;
 }

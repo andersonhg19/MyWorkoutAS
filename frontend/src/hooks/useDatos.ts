@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCuenta } from '@contextos/Cuenta'
 import { escribir, leer } from '@logica/almacen'
 import type { ApiCasa } from '@servicios/casa'
+import { mensajeDe } from '@utils/errores'
 
 interface Copia<D> {
   dato: D
@@ -45,7 +46,7 @@ export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>)
     try {
       poner(await pedirlo.current(api))
     } catch (e) {
-      const error = e instanceof Error ? e.message : 'Algo falló'
+      const error = mensajeDe(e)
       if (vigente.current === clave)
         setEstado((x) => ({ ...(x.clave === clave ? x : { clave, deAntes: null }), error }))
     }

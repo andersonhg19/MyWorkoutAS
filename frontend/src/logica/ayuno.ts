@@ -92,8 +92,14 @@ const VENTANA_VIGENTE_MS = 24 * HORA_MS
 /** «Empezar desde mi última comida» solo si fue hace poco (como Simple). */
 export const ULTIMA_COMIDA_MAX_MS = 8 * HORA_MS
 
+/** Igual que el servidor (AyunoService): ver documentación/ayuno-comidas.md. */
+export const CIERRA_SOLA_MS = 2 * HORA_MS
+export const DURACION_SUPUESTA_MS = HORA_MS
+
 export type EstadoAyuno =
-  | { tipo: 'ayunando'; desde: number; meta: number; horas: number }
+  | { tipo: 'comiendo'; desde: number; cierraSola: number; finSupuesto: number; minutos: number }
+  /** pausa: empezó solo al terminar de comer y aún no llega a la mitad de la meta; si come, no se guarda. */
+  | { tipo: 'ayunando'; desde: number; meta: number; horas: number; automatico: boolean; pausaHasta: number | null }
   | { tipo: 'ventana'; desde: number; cierra: number; faltaMs: number; horas: number }
   | { tipo: 'cerrada'; cerro: number }
   | { tipo: 'libre' }
@@ -114,13 +120,48 @@ export const cierreVentana = (finAyuno: number, meta: number, horario?: HorarioA
   horario ? proximaHora(horario.inicioLocal, finAyuno) : finAyuno + (24 - meta) * HORA_MS
 
 /** Ayunando, ventana abierta, ventana cerrada o libre (sin ayuno reciente). Nunca una pantalla vacía. */
+/** La comida que se está comiendo ahora (sin «Terminé»). */
+export const comidaAbierta = (comidas: Comida[] | undefined): Comida | undefined =>
+  comidas?.find((c) => calorica(c) && !c.fin)
+
+/** Hasta cuándo un ayuno automático es solo una pausa entre comidas (mitad de la meta, mínimo 1 h). */
+export const pausaHasta = (a: Ayuno): number | null =>
+  a.automatico ? Date.parse(a.inicio) + Math.max(1, a.metaHoras / 2) * HORA_MS : null
+
 export const estadoAyuno = (
-  d: { activo: Ayuno | null; historial: Ayuno[]; horario?: HorarioAyuno | null },
+  d: { activo: Ayuno | null; historial: Ayuno[]; horario?: HorarioAyuno | null; comidas?: Comida[] },
   ahora = Date.now(),
 ): EstadoAyuno => {
+  const abierta = comidaAbierta(d.comidas)
+  if (abierta) {
+    const desde = Date.parse(abierta.momento)
+    const cierraSola = desde + CIERRA_SOLA_MS
+    const finSupuesto = desde + DURACION_SUPUESTA_MS
+    if (ahora < cierraSola)
+      return { tipo: 'comiendo', desde, cierraSola, finSupuesto, minutos: (ahora - desde) / 60_000 }
+    /* Pasaron 2 h: el servidor la cierra en la próxima consulta; mientras, se ve como él la dejará. */
+    const meta = d.horario?.metaHoras ?? d.historial[0]?.metaHoras ?? 16
+    const inicio = new Date(finSupuesto).toISOString()
+    return estadoAyuno(
+      {
+        ...d,
+        comidas: [],
+        activo: { id: '', protocolo: '16:8', metaHoras: meta, inicio, fin: null, automatico: true },
+      },
+      ahora,
+    )
+  }
   if (d.activo) {
     const desde = Date.parse(d.activo.inicio)
-    return { tipo: 'ayunando', desde, meta: d.activo.metaHoras, horas: horasEntre(d.activo.inicio, ahora) }
+    const hasta = pausaHasta(d.activo)
+    return {
+      tipo: 'ayunando',
+      desde,
+      meta: d.activo.metaHoras,
+      horas: horasEntre(d.activo.inicio, ahora),
+      automatico: !!d.activo.automatico,
+      pausaHasta: hasta !== null && ahora < hasta ? hasta : null,
+    }
   }
   const ultimo = d.historial.find((a) => a.fin)
   if (!ultimo?.fin) return { tipo: 'libre' }
@@ -137,6 +178,10 @@ const mismoDia = (a: number, b: Date) => {
   const x = new Date(a)
   return x.getFullYear() === b.getFullYear() && x.getMonth() === b.getMonth() && x.getDate() === b.getDate()
 }
+
+/** Cuánto duró una comida, en minutos; null si sigue abierta o no tiene inicio marcado. */
+export const minutosDeComida = (c: Comida): number | null =>
+  c.fin && !c.sinInicio ? Math.round((Date.parse(c.fin) - Date.parse(c.momento)) / 60_000) : null
 
 /** Las marcas de un día local, de la más temprana a la más tarde. */
 export const comidasDelDia = (comidas: Comida[], dia = new Date()): Comida[] =>

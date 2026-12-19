@@ -11,7 +11,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Una marca de "comi": para llevar el control de la ventana, no para mover el ayuno. */
+/** Una comida: de "Voy a comer" (momento) a "Terminé de comer" (fin; NULL = comiendo). Ver documentación/ayuno-comidas.md. */
 @Entity
 @Table(name = "mwas_comida")
 @Getter
@@ -26,7 +26,20 @@ public class Comida {
     private Long usuarioId;
 
     private Instant momento;
+    private Instant fin;
+    /** Se cerro sola a las 2 h, con fin estimado. */
+    private boolean finAuto;
+    /** Se marco solo "Terminé": la hora de inicio es estimada o desconocida. */
+    private boolean sinInicio;
     private String tipo;
     private String nota;
     private Instant creation;
+    private Instant actualizado;
+
+    /* Foto del ayuno que esta comida corto, para deshacer el toque. */
+    private UUID cortoAyunoId;
+    private Instant cortoInicio;
+    private java.math.BigDecimal cortoMeta;
+    private String cortoProtocolo;
+    private Boolean cortoAutomatico;
 }

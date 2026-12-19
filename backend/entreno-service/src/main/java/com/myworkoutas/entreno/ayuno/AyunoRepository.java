@@ -25,4 +25,8 @@ public interface AyunoRepository extends JpaRepository<Ayuno, UUID> {
             + " and a.inicio < :fin and (a.fin is null or a.fin > :inicio)")
     long cruces(@Param("u") Long usuario, @Param("id") UUID id, @Param("inicio") Instant inicio,
             @Param("fin") Instant fin);
+
+    /** Los ayunos (abierto incluido, hasta ahora) que se cruzan con [inicio, fin). */
+    @Query("select a from Ayuno a where a.usuarioId = :u and a.inicio < :fin and (a.fin is null or a.fin > :inicio)")
+    List<Ayuno> queSeCruzan(@Param("u") Long usuario, @Param("inicio") Instant inicio, @Param("fin") Instant fin);
 }

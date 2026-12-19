@@ -44,6 +44,10 @@ public final class Message {
         cicloNoEncontrado,
         sintomaInvalido,
         comidaNoEncontrada,
-        ayunoSeCruza
+        ayunoSeCruza,
+        comidaAbierta,
+        comidaInvalida,
+        comidaEnAyuno,
+        nadaQueDeshacer
     }
 }

@@ -53,6 +53,23 @@
         "required" : [ "codigo" ],
         "type" : "object"
       },
+      "ComerDTO" : {
+        "properties" : {
+          "empezo" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "momento" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tipo" : {
+            "pattern" : "comida|snack|bebida",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "DiaDeCicloDTO" : {
         "properties" : {
           "energia" : {
@@ -84,6 +101,20 @@
         "type" : "object"
       },
       "EditarAyunoDTO" : {
+        "properties" : {
+          "fin" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "inicio" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "fin", "inicio" ],
+        "type" : "object"
+      },
+      "EditarComidaDTO" : {
         "properties" : {
           "fin" : {
             "format" : "date-time",
@@ -699,6 +730,81 @@
         "tags" : [ "Atajo" ]
       }
     },
+    "/v1/ayuno/comer/deshacer" : {
+      "post" : {
+        "operationId" : "deshacer",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Deshace el ultimo Voy a comer o Termine de comer (hasta 2 h)",
+        "tags" : [ "Ayuno" ]
+      }
+    },
+    "/v1/ayuno/comer/empezar" : {
+      "post" : {
+        "operationId" : "voyAComer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComerDTO"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Voy a comer: termina el ayuno en marcha y abre la comida",
+        "tags" : [ "Ayuno" ]
+      }
+    },
+    "/v1/ayuno/comer/terminar" : {
+      "post" : {
+        "operationId" : "termine",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComerDTO"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Termine de comer: cierra la comida y empieza un ayuno automatico",
+        "tags" : [ "Ayuno" ]
+      }
+    },
     "/v1/ayuno/comida/crear" : {
       "post" : {
         "operationId" : "comida",
@@ -753,6 +859,73 @@
           }
         },
         "summary" : "Borra una comida anotada",
+        "tags" : [ "Ayuno" ]
+      }
+    },
+    "/v1/ayuno/comida/editar/{id}" : {
+      "post" : {
+        "operationId" : "editarComida",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditarComidaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Corrige inicio y fin de una comida cerrada",
+        "tags" : [ "Ayuno" ]
+      }
+    },
+    "/v1/ayuno/comida/pasada" : {
+      "post" : {
+        "operationId" : "comidaPasada",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditarComidaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Anota una comida que no se marco, con inicio y fin (hasta 7 dias)",
         "tags" : [ "Ayuno" ]
       }
     },
