@@ -203,4 +203,51 @@ class AyunoComidasTest extends PostgresDeVerdad {
         bien(ANA, "/v1/ayuno/comida/delete/" + cerrada, null);
         assertThat(bien(ANA, "/v1/ayuno/mio", null).get("activo").get("automatico").asBoolean()).isTrue();
     }
+
+    @Test
+    @DisplayName("13: horas imposibles se rechazan sin tocar nada")
+    void bordes() throws Exception {
+        bien(ANA, "/v1/ayuno/empezar", ayuno("2026-03-02T05:00:00Z"));
+        assertThat(error(ANA, "/v1/ayuno/comer/empezar", comer("2026-03-02T04:00:00Z", null)))
+                .as("antes de empezar el ayuno").isEqualTo(120);
+        assertThat(error(ANA, "/v1/ayuno/comer/empezar", comer("2026-03-02T14:00:00Z", null)))
+                .as("en el futuro").isEqualTo(120);
+        assertThat(error(ANA, "/v1/ayuno/comer/terminar", comer(null, "2026-03-01T23:00:00Z")))
+                .as("empezo hace mas de 12 h").isEqualTo(120);
+
+        Map<String, Object> snack = comer("2026-03-02T12:00:00Z", null);
+        snack.put("tipo", "snack");
+        JsonNode m = bien(ANA, "/v1/ayuno/comer/empezar", snack);
+        assertThat(m.get("comidas").get(0).get("tipo").asText()).isEqualTo("snack");
+        String abierta = m.get("comidas").get(0).get("id").asText();
+        assertThat(error(ANA, "/v1/ayuno/comida/editar/" + abierta,
+                tramo("2026-03-02T11:00:00Z", "2026-03-02T11:30:00Z"))).as("abierta no se edita").isEqualTo(102);
+        assertThat(error(ANA, "/v1/ayuno/comer/terminar", comer("2026-03-02T11:00:00Z", null)))
+                .as("termina antes de empezar").isEqualTo(120);
+        m = bien(ANA, "/v1/ayuno/comer/terminar", comer("2026-03-02T12:30:00Z", null));
+        String cerrada = m.get("comidas").get(0).get("id").asText();
+
+        assertThat(error(ANA, "/v1/ayuno/comer/empezar", comer("2026-03-02T12:10:00Z", null)))
+                .as("dentro de otra comida").isEqualTo(120);
+        assertThat(error(ANA, "/v1/ayuno/comer/empezar", comer("2026-03-02T09:00:00Z", null)))
+                .as("dentro de un ayuno guardado").isEqualTo(120);
+        assertThat(error(ANA, "/v1/ayuno/comida/editar/" + cerrada,
+                tramo("2026-03-02T05:20:00Z", "2026-03-02T05:40:00Z"))).as("el ayuno de antes quedaria corto")
+                .isEqualTo(120);
+
+        assertThat(error(ANA, "/v1/ayuno/comida/pasada", tramo("2026-03-01T08:00:00Z", "2026-03-01T15:00:00Z")))
+                .as("mas de 6 h").isEqualTo(120);
+        assertThat(error(ANA, "/v1/ayuno/comida/pasada", tramo("2026-02-20T08:00:00Z", "2026-02-20T09:00:00Z")))
+                .as("mas de 7 dias").isEqualTo(120);
+        assertThat(error(ANA, "/v1/ayuno/comida/pasada", tramo("2026-03-02T12:50:00Z", "2026-03-02T13:30:00Z")))
+                .as("termina en el futuro").isEqualTo(120);
+
+        bien(ANA, "/v1/ayuno/comida/crear", Map.of("tipo", "sin_calorias"));
+        m = bien(ANA, "/v1/ayuno/mio", null);
+        String cafe = m.get("comidas").get(0).get("id").asText();
+        m = bien(ANA, "/v1/ayuno/comida/editar/" + cafe, tramo("2026-03-02T12:45:00Z", "2026-03-02T12:45:00Z"));
+        assertThat(m.get("comidas").get(0).get("momento").asText()).isEqualTo("2026-03-02T12:45:00Z");
+        assertThat(m.get("activo").get("inicio").asText()).as("sin calorias no mueve el ayuno")
+                .isEqualTo("2026-03-02T12:30:00Z");
+    }
 }
