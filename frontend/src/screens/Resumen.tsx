@@ -94,16 +94,19 @@ export const Resumen: React.FC<Props> = ({ terminado, sinCalorias, mensaje, alSe
               </Aparecer>
             ))}
           </View>
+          <Texto style={{ textAlign: 'center' }}>
+            {t('resumen.protector', 'Cada medalla te da un protector de racha.')}
+          </Texto>
         </Panel>
       )}
-      {semana && semana.racha.semanas > 0 && !sesion.prueba && (
+      {semana?.rachaDias && semana.rachaDias.dias > 0 && !sesion.prueba && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Llama viva tam={40} />
           <Texto peso="fuerte" style={{ flex: 1 }}>
-            {t('resumen.racha', 'Llevas {d} de {m} días esta semana y {n} semanas de racha.', {
+            {t('resumen.racha_dias', 'Racha de {n} días. Esta semana: {d} de {m}.', {
               d: semana.semana.dias,
               m: semana.semana.meta,
-              n: semana.racha.semanas,
+              n: semana.rachaDias.dias,
             })}
           </Texto>
         </View>

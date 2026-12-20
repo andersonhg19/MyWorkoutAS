@@ -1,3 +1,5 @@
+import { createContext, useContext } from 'react'
+
 /* Dirección visual "Pista": negro como Apple Fitness, verde lima para la acción (el color del deporte) y cian
    para lo que descansa. Las fotos ponen la vida; la interfaz se queda limpia. */
 export const OSCURO = {
@@ -34,6 +36,8 @@ export const OSCURO = {
   /** Detrás de las fotos de ejercicios, que traen fondo blanco. */
   fondoFoto: '#FFFFFF',
   telon: 'rgba(0, 0, 0, 0.6)',
+  /** Lo que viste Chadacami: cambia con el color elegido. */
+  ropa: { tela: '#A6F43C', sombra: '#5E9A14', banda: '#2EC7E6' },
 }
 export type Colores = typeof OSCURO
 export const CLARO: Colores = {
@@ -63,6 +67,7 @@ export const CLARO: Colores = {
   veloFoto: 'rgba(255, 255, 255, 0.18)',
   fondoFoto: '#FFFFFF',
   telon: 'rgba(0, 0, 0, 0.6)',
+  ropa: OSCURO.ropa,
 }
 
 type Par = [string, string]
@@ -113,5 +118,69 @@ export const aTam = (t: Tam): number => (typeof t === 'number' ? t : TAM[t])
 
 export const ESPACIO = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 24 } as const
 
-/** Siempre el oscuro: es el estilo de la app. El claro queda listo para una opción futura. */
-export const useColores = (): Colores => OSCURO
+/** Los colores que cada persona elige en su perfil. */
+export const TEMAS = ['lima', 'azul', 'morado', 'rojo', 'rosado'] as const
+export type Tema = (typeof TEMAS)[number]
+
+const conAlfa = (hex: string, a: number) =>
+  `rgba(${[1, 3, 5].map((n) => parseInt(hex.slice(n, n + 2), 16)).join(', ')}, ${a})`
+
+/** De un color de acción salen el brillo y los resaltes; los fondos llevan apenas un toque del mismo tono. */
+const tema = (
+  accion: string,
+  sobreAccion: string,
+  degradado: Par,
+  degradado2: Par,
+  [fondo, superficie, hundido]: [string, string, string],
+  ropa: Colores['ropa'],
+): Colores => ({
+  ...OSCURO,
+  accion,
+  sobreAccion,
+  degradado,
+  degradado2,
+  fondo,
+  superficie,
+  hundido,
+  ropa,
+  brillo: conAlfa(accion, 0.35),
+  resalte: conAlfa(accion, 0.1),
+  resalteBorde: conAlfa(accion, 0.45),
+})
+
+export const COLORES: Record<Tema, Colores> = {
+  lima: OSCURO,
+  azul: tema('#63C6FF', '#03121E', ['#86DCFF', '#3D92FF'], ['#2EE6C8', '#3B82F6'], ['#05070A', '#141A21', '#202A35'], {
+    tela: '#4FB4FF',
+    sombra: '#1B62A8',
+    banda: '#FFFFFF',
+  }),
+  morado: tema(
+    '#BFA5FF',
+    '#140A2B',
+    ['#D3BFFF', '#9470FF'],
+    ['#FF8AC2', '#7C5CFF'],
+    ['#07050B', '#1A1622', '#2A2338'],
+    { tela: '#A988FF', sombra: '#5B3BB5', banda: '#FFD25C' },
+  ),
+  rojo: tema('#FF7B6E', '#240504', ['#FFA07E', '#FF5252'], ['#FFC94D', '#FF7A3D'], ['#0A0505', '#1F1616', '#322222'], {
+    tela: '#FF5A52',
+    sombra: '#A3211C',
+    banda: '#FFFFFF',
+  }),
+  rosado: tema(
+    '#FF9CCB',
+    '#2B0718',
+    ['#FFC0DD', '#FF6FB0'],
+    ['#BFA5FF', '#FF6FB0'],
+    ['#0A0508', '#1F161B', '#33222B'],
+    { tela: '#FF8AC2', sombra: '#B23A77', banda: '#BFA5FF' },
+  ),
+}
+
+export const esTema = (x: unknown): x is Tema => TEMAS.includes(x as Tema)
+export const coloresDe = (x: unknown): Colores => COLORES[esTema(x) ? x : 'lima']
+
+const Contexto = createContext<Colores>(OSCURO)
+export const ProveedorColores = Contexto.Provider
+export const useColores = (): Colores => useContext(Contexto)

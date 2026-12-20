@@ -2,6 +2,9 @@ import React from 'react'
 
 import { render } from '@testing-library/react-native'
 
+import { svgPuerta } from '@logica/chadacami'
+import { COLORES } from '@tema'
+
 import { Mascota, NOMBRE_MASCOTA, POSES, svgMascota } from '../Mascota'
 
 it('cada pose es un SVG animado, ligero y distinto de las demás', () => {
@@ -27,6 +30,14 @@ it('quieto no lleva animación pero conserva el dibujo', () => {
 it('el ritmo cambia la velocidad sin romper la pose', () => {
   expect(svgMascota('corre', 2)).not.toBe(svgMascota('corre', 1))
   expect(svgMascota('corre', 99)).toBe(svgMascota('corre', 2.5))
+})
+
+it('se viste del color elegido, y sale por la puerta solo si hay movimiento', () => {
+  const { rosado, azul } = COLORES
+  expect(svgMascota('hola', 1, false, rosado.ropa)).toContain(rosado.ropa.tela)
+  expect(svgMascota('hola', 1, false, azul.ropa)).not.toContain(rosado.ropa.tela)
+  expect(svgPuerta(azul.ropa, false)).toContain('<animate')
+  expect(svgPuerta(azul.ropa, true)).not.toContain('<animate')
 })
 
 it('se anuncia con su nombre y la acción, y habla en un globo', () => {

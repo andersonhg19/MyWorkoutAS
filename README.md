@@ -19,10 +19,11 @@ Esto no es consejo médico.
 
 - Maneja la cinta: velocidad, inclinación, pausa y STOP, con entrenos guiados por tramos y voz.
 - 20 planes de caminar y correr y 24 entrenos sueltos, que se ajustan a edad, peso, altura, ritmo, nivel, límites y salud declarada.
-- Racha semanal con comodines, pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
+- Racha por días con descansos: se tocan los días y sale el calendario; cada medalla da un protector que la salva. Pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
 - Varias personas en la misma tablet: "¿Quién entrena?".
 - Funciona sin conexión: el entreno se guarda en el dispositivo y sube después, sin duplicarse.
-- Ayuno con dos botones ("Voy a comer" y "Terminé de comer"), calendario del mes y racha.
+- Ayuno con un solo botón según el momento, hora exacta de inicio y fin, calendario del mes y racha.
+- Cinco colores para elegir en el perfil: verde lima, azul, morado, rojo y rosado.
 - Peso, medidas, fotos, ciclo, fuerza y medallas. En español y en inglés.
 - Tus datos son tuyos: descárgalos completos o borra la cuenta desde el perfil.
 - Importa entrenos de Zwift (`.zwo`), QZ (`.xml`) y el formato propio (`.json`).

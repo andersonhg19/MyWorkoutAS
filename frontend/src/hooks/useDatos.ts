@@ -20,6 +20,10 @@ export interface Datos<D> {
   poner: (d: D) => void
 }
 
+/* Varias piezas de una pantalla miran el mismo dato: se pide una vez y, si una lo cambia, se enteran todas. */
+const oyentes = new Map<string, Set<(dato: unknown) => void>>()
+const enCurso = new Map<string, { api: ApiCasa; pedido: Promise<void> }>()
+
 /** Muestra al instante lo último que se vio y lo cambia cuando responde el servidor. */
 /** `vale`: ms en que la copia sirve sin volver a pedirla; para lo que cuesta traer y casi no cambia. */
 export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>, vale = 0): Datos<D> => {
@@ -39,22 +43,39 @@ export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>,
   const poner = useCallback(
     (dato: D) => {
       if (vigente.current !== clave) return
-      setEstado({ clave, dato, deAntes: null, error: null })
+      oyentes.get(clave)?.forEach((avisar) => avisar(dato))
       void escribir(clave, { dato, cuando: new Date().toISOString() })
     },
     [clave],
   )
 
-  const recargar = useCallback(async () => {
-    if (!api) return
-    try {
-      poner(await pedirlo.current(api))
-    } catch (e) {
-      const error = mensajeDe(e)
-      if (vigente.current === clave)
-        setEstado((x) => ({ ...(x.clave === clave ? x : { clave, deAntes: null }), error }))
-    }
-  }, [api, clave, poner])
+  /* `unirse`: al abrir sirve la petición que otra pieza ya hizo; al recargar se pide de nuevo, por si algo cambió. */
+  const pedir = useCallback(
+    async (unirse: boolean) => {
+      if (!api) return
+      const ya = enCurso.get(clave)
+      const pedido = unirse && ya?.api === api ? ya.pedido : pedirlo.current(api).then(poner)
+      enCurso.set(clave, { api, pedido })
+      try {
+        await pedido
+      } catch (e) {
+        const error = mensajeDe(e)
+        if (vigente.current === clave)
+          setEstado((x) => ({ ...(x.clave === clave ? x : { clave, deAntes: null }), error }))
+      } finally {
+        if (enCurso.get(clave)?.pedido === pedido) enCurso.delete(clave)
+      }
+    },
+    [api, clave, poner],
+  )
+  const recargar = useCallback(() => pedir(false), [pedir])
+
+  useEffect(() => {
+    const grupo = oyentes.get(clave) ?? new Set()
+    const avisar = (dato: unknown) => setEstado({ clave, dato: dato as D, deAntes: null, error: null })
+    oyentes.set(clave, grupo.add(avisar))
+    return () => void grupo.delete(avisar)
+  }, [clave])
 
   useEffect(() => {
     const abrir = async () => {
@@ -67,10 +88,10 @@ export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>,
         )
       }
       const fresca = copia && version === alAbrir.current && Date.now() - Date.parse(copia.cuando) < vale
-      if (!fresca) await recargar()
+      if (!fresca) await pedir(true)
     }
     void abrir()
-  }, [clave, recargar, version, vale])
+  }, [clave, pedir, version, vale])
 
   const mio = estado.clave === clave
   const dato = mio ? estado.dato : undefined

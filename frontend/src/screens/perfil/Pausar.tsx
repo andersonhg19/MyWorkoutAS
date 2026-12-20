@@ -27,7 +27,7 @@ export const Pausar: React.FC<Volver> = ({ volver }) => {
       {dato?.pausa ? (
         <Panel>
           <Texto>
-            {t('pausa.activa', 'En pausa del {a} al {b}. Tu racha está a salvo y no gasta comodines.', {
+            {t('pausa.activa_p', 'En pausa del {a} al {b}. Tu racha está a salvo y no gasta protectores.', {
               a: aDia(dato.pausa.desde),
               b: aDia(dato.pausa.hasta),
             })}

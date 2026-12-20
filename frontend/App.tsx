@@ -29,7 +29,7 @@ import { Resumen } from '@pantallas/Resumen'
 import { PantallaRutina } from '@pantallas/Rutina'
 import type { Comun } from '@pantallas/comun'
 import type { Sensacion } from '@servicios/casa'
-import { useColores } from '@tema'
+import { ProveedorColores, coloresDe, useColores } from '@tema'
 import BarlowCondensed_700Bold from '@tema/fuentes/BarlowCondensed_700Bold.woff2'
 import Barlow_500Medium from '@tema/fuentes/Barlow_500Medium.woff2'
 import Barlow_700Bold from '@tema/fuentes/Barlow_700Bold.woff2'
@@ -221,6 +221,12 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
   )
 }
 
+/** El color que eligió la persona; sin cuenta, el último de este equipo. */
+const ConColor: React.FC<React.PropsWithChildren<{ deEquipo?: string }>> = ({ deEquipo, children }) => {
+  const { perfil } = useCuenta()
+  return <ProveedorColores value={coloresDe(perfil ? perfil.entreno.tema : deEquipo)}>{children}</ProveedorColores>
+}
+
 export default function App() {
   const [fuentes, errorFuentes] = useFonts({ Barlow_500Medium, Barlow_700Bold, BarlowCondensed_700Bold })
   const c = useColores()
@@ -238,11 +244,13 @@ export default function App() {
       {(fuentes || errorFuentes) && (
         <ProveedorIdioma idioma={ajustes.idioma}>
           <ProveedorCuenta>
-            <MascotaCallada value={ajustes.mascota === false}>
-              <ProveedorDeshacer>
-                <Casa ajustes={ajustes} alAjustar={ajustar} />
-              </ProveedorDeshacer>
-            </MascotaCallada>
+            <ConColor deEquipo={ajustes.tema}>
+              <MascotaCallada value={ajustes.mascota === false}>
+                <ProveedorDeshacer>
+                  <Casa ajustes={ajustes} alAjustar={ajustar} />
+                </ProveedorDeshacer>
+              </MascotaCallada>
+            </ConColor>
           </ProveedorCuenta>
         </ProveedorIdioma>
       )}

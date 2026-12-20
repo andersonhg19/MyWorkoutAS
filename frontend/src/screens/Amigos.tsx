@@ -113,7 +113,7 @@ const FilaDeTabla: React.FC<{ f: FilaTabla }> = ({ f }) => {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Llama viva={f.racha > 0} tam={14} />
             <Texto tam={14} color={f.racha > 0 ? c.accion : c.tinta2}>
-              {t('amigos.racha', 'Racha: {n} sem.', { n: f.racha })}
+              {t('amigos.racha_dias', 'Racha: {n} días', { n: f.racha })}
             </Texto>
           </View>
         )}

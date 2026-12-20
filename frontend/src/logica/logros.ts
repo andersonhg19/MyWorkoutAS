@@ -59,11 +59,11 @@ export const FAMILIAS: Familia[] = [
   {
     id: 'racha',
     titulo: 'Racha',
-    rotulo: '{n} semanas seguidas',
-    unidad: 'sem',
+    rotulo: '{n} días de racha',
+    unidad: 'días',
     forma: 'escudo',
     colores: ['#FFD25C', '#FF8A00'],
-    escalones: [1, 4, 8, 12, 26, 52],
+    escalones: [3, 7, 14, 30, 60, 100, 200, 365],
   },
   {
     id: 'semanas',
@@ -110,7 +110,7 @@ export const valoresDe = (d: Datos): Record<string, number> => {
     entrenos: d.sesiones.length,
     km: Math.floor(d.sesiones.reduce((s, x) => s + x.distanciaM, 0) / 1000),
     kcal: Math.round(d.sesiones.reduce((s, x) => s + x.kcal, 0)),
-    racha: d.semana?.racha.mejor ?? 0,
+    racha: d.semana?.rachaDias?.mejor ?? 0,
     semanas: d.semana?.racha.cumplidas ?? 0,
     ayunos: (d.ayunos ?? []).filter((a) => a.fin && horas(a) >= a.metaHoras).length,
     peso: Math.max(0, Math.floor(bajado)),
@@ -134,6 +134,10 @@ export const logrosDe = (d: Datos): Logro[] => {
 export const medallasDe = (l: readonly Logro[]): number =>
   l.reduce((s, x) => s + x.familia.escalones.filter((e) => x.valor >= e).length, 0)
 
+/** Las que ya ganó, como las guarda el servidor: familia y escalón. Cada una vale un protector de racha. */
+export const idsDeMedallas = (d: Datos): string[] =>
+  logrosDe(d).flatMap((l) => l.familia.escalones.filter((e) => l.valor >= e).map((e) => `${l.familia.id}-${e}`))
+
 /** "1 k" para los miles, para que quepa dentro de la medalla. */
 export const corto = (n: number): string =>
   n >= 1000 ? `${n / 1000 >= 10 ? Math.round(n / 1000) : Math.round(n / 100) / 10} k` : String(n)
@@ -143,9 +147,3 @@ export const medallasNuevas = (antes: Datos, ahora: Datos): Logro[] => {
   const previo = new Map(logrosDe(antes).map((l) => [l.familia.id, l.logrado ?? 0]))
   return logrosDe(ahora).filter((l) => (l.logrado ?? 0) > (previo.get(l.familia.id) ?? 0))
 }
-
-/** La que está más cerca: un empujón, no una lista. */
-export const proxima = (d: Datos): Logro | undefined =>
-  logrosDe(d)
-    .filter((l) => l.siguiente !== null && l.parte > 0)
-    .sort((a, b) => b.parte - a.parte)[0]

@@ -15,6 +15,7 @@ import { Datos } from './Datos'
 import type { Comun } from './comun'
 import { Administrar } from './perfil/Administrar'
 import { CintaYPulso } from './perfil/CintaYPulso'
+import { PantallaColores, useNombreDeTema } from './perfil/Colores'
 import { Historial } from './perfil/Historial'
 import { PantallaIcono } from './perfil/Icono'
 import { PantallaLogros, TarjetaLogros } from './perfil/Logros'
@@ -29,9 +30,11 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
   const { activa, perfil, salir, elegir } = useCuenta()
   const t = useT()
   const { dato: semana } = useDatos('semana', (api) => (perfil ? api.miSemana() : Promise.resolve(undefined)))
+  const nombreDeTema = useNombreDeTema()
   const volver = { texto: t('menu.perfil', 'Perfil'), ir: () => ir('perfil') }
 
   if (sub === 'cinta') return <CintaYPulso {...p} volver={volver} />
+  if (sub === 'colores') return <PantallaColores {...p} volver={volver} />
   if (sub === 'icono') return <PantallaIcono volver={volver} />
   if (activa) {
     if (sub === 'datos') return <Datos alTerminar={() => ir(perfil ? 'perfil' : 'hoy')} />
@@ -53,6 +56,14 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
       alTocar={() => alAjustar({ idioma: ajustes.idioma === 'en' ? 'es' : 'en' })}
     />
   )
+  const colores = (
+    <Fila
+      icono="color"
+      texto={t('colores.titulo', 'Mis colores')}
+      detalle={nombreDeTema(perfil ? perfil.entreno.tema : ajustes.tema)}
+      alTocar={() => ir('perfil/colores')}
+    />
+  )
   const icono = (
     <Fila icono="telefono" texto={t('perfil.icono', 'Ícono en tu pantalla')} alTocar={() => ir('perfil/icono')} />
   )
@@ -63,6 +74,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
           <Texto>{t('perfil.sin', 'Entrenas sin cuenta: tus recorridos se quedan en este dispositivo.')}</Texto>
           <Boton texto={t('entrar.entrar', 'Entrar')} clase="principal" alTocar={() => ir('entrar')} />
           <Fila icono="cinta" texto={t('perfil.cinta', 'Cinta y límites')} alTocar={() => ir('perfil/cinta')} />
+          {colores}
           {icono}
           {idioma}
         </Panel>
@@ -75,7 +87,10 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
         <Panel destacado>
           <View style={{ flexDirection: 'row', gap: 16 }}>
             <Dato rotulo={t('perfil.semanas', 'Semanas cumplidas')} valor={String(semana.racha.cumplidas)} />
-            <Dato rotulo={t('perfil.mejor', 'Mejor racha')} valor={String(semana.racha.mejor)} />
+            <Dato
+              rotulo={t('perfil.mejor', 'Mejor racha')}
+              valor={t('perfil.dias', '{n} días', { n: semana.rachaDias?.mejor ?? 0 })}
+            />
           </View>
         </Panel>
       )}
@@ -119,6 +134,7 @@ export const Perfil: React.FC<Comun & { sub?: string; id?: string }> = (p) => {
           detalle={`${ajustes.velMax} km/h, ${ajustes.inclMax} %`}
           alTocar={() => ir('perfil/cinta')}
         />
+        {colores}
         {icono}
         {idioma}
         <Fila

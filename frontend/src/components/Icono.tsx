@@ -40,6 +40,10 @@ const TRAZOS = {
   personas: 'M4 8h13l-3-3M20 16H7l3 3',
   ajustes: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
   compartir: 'M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1',
+  escudo:
+    'M12 3l7.500 2.500v6c0 4.800-3.200 8-7.500 9.500-4.300-1.500-7.500-4.700-7.500-9.500v-6zM8.500 12l2.500 2.500 4.500-5',
+  color:
+    'M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3.200C20.700 7 16.800 3 12 3zM7.500 12v.2M10 8v.2M14.500 8v.2',
   luna: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z',
 } as const
 
@@ -53,7 +57,15 @@ export const Icono: React.FC<{ nombre: NombreIcono; color: string; tam?: number 
     strokeLinejoin: 'round',
   } as const
   return (
-    <Svg width={tam} height={tam} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg
+      width={tam}
+      height={tam}
+      viewBox="0 0 24 24"
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      /* Sobre un degradado el ícono quedaba debajo: así se pinta en su orden. */
+      style={{ position: 'relative', zIndex: 0 }}
+    >
       {nombre in TRAZOS && <Path d={TRAZOS[nombre as keyof typeof TRAZOS]} {...trazo} />}
       {nombre === 'hoy' && (
         <Path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.6 1.2 2.5 2 2.5-1-3 0-6 1-8z" {...trazo} />

@@ -44,7 +44,7 @@ export const PesoDeHoy: React.FC<{ ir: (r: string) => void; unidades?: Unidades 
       <Fila
         icono="cuerpo"
         texto={t('peso.pregunta', '¿Te pesaste hoy?')}
-        detalle={t('peso.hace', 'El último, hace {n} días', { n: dias })}
+        detalle={t('peso.hace_corto', 'Hace {n} días', { n: dias })}
         alTocar={() => setAbierta(!abierta)}
       />
       {abierta && (

@@ -41,6 +41,8 @@ export interface Perfil {
     metaPesoKg?: number
     /** Metas de cada día y de la semana que pone la persona en "Mis metas". */
     metas?: Metas
+    /** El color que eligió para la app. */
+    tema?: string
   }
   plan?: MiPlan | null
   casa?: Casa | null
@@ -61,6 +63,17 @@ export interface Pausa {
   hasta: string
   motivo?: string | null
 }
+export interface RachaDias {
+  /** Días entrenados sin fallar una semana. */
+  dias: number
+  mejor: number
+  protectores: number
+  hoyHecho: boolean
+  hoyProtegido: boolean
+  /** AAAA-MM-DD → minutos. */
+  actividad: Record<string, number>
+  protegidos: string[]
+}
 export interface MiSemana {
   hoy: string
   semana: Semana
@@ -75,6 +88,7 @@ export interface MiSemana {
   }
   pausa: Pausa | null
   ultimas: Semana[]
+  rachaDias?: RachaDias
 }
 export interface FilaTabla {
   nombre: string
@@ -249,6 +263,10 @@ export const crearCasa = (pedir: Pedir) => {
     codigoNuevo: () => e<Casa>('/casa/codigo'),
     salirDeCasa: () => e<boolean>('/casa/salir'),
     miSemana: () => e<MiSemana>('/semana/mia'),
+    usarProtector: () => e<MiSemana>('/semana/protector'),
+    devolverProtector: () => e<MiSemana>('/semana/protector/quitar'),
+    /** Cada medalla nueva da un protector. Responde cuántas eran nuevas. */
+    anotarMedallas: (medallas: string[]) => e<number>('/semana/medallas', { medallas }),
     semanaCasa: () => e<SemanaCasa | null>('/semana/casa'),
     pausar: (p: Pausa) => e<Pausa>('/pausa/save', p),
     terminarPausa: () => e<boolean>('/pausa/terminar'),

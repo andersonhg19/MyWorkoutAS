@@ -65,6 +65,15 @@ const SEMANA = {
   racha: { semanas: 8, mejor: 14, cumplidas: 21, comodines: 1, enRegreso: false, ultimoPaso: 'SUMA' },
   pausa: null,
   ultimas: [],
+  rachaDias: {
+    dias: 12,
+    mejor: 20,
+    protectores: 1,
+    hoyHecho: false,
+    hoyProtegido: false,
+    actividad: { '2026-03-02': 20, '2026-03-03': 25, '2026-03-04': 4 },
+    protegidos: ['2026-03-01'],
+  },
 }
 const CASA = {
   nombre: 'La casa',
@@ -77,6 +86,11 @@ const CASA = {
     { nombre: 'Beto', yo: false, estado: 'EN_PAUSA', lugar: null, puntos: null, dias: 0, meta: 3 },
   ],
 }
+
+const conProtectores = (protectores: number, hoyProtegido = false) => ({
+  ...SEMANA,
+  rachaDias: { ...SEMANA.rachaDias, protectores, hoyProtegido },
+})
 
 beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['setImmediate'] })
@@ -112,6 +126,9 @@ beforeEach(() => {
     '/perfil/plan': (c: Record<string, unknown>) => (perfil = { ...perfil, plan: Object.keys(c).length ? c : null }),
     '/semana/mia': SEMANA,
     '/semana/casa': null,
+    '/semana/medallas': 0,
+    '/semana/protector': () => (servidor['/semana/mia'] = conProtectores(0, true)),
+    '/semana/protector/quitar': () => (servidor['/semana/mia'] = conProtectores(1)),
     '/casa/save': () => ((servidor['/semana/casa'] = CASA), CASA),
     '/casa/codigo': { ...CASA, codigo: 'NUEVO234' },
     '/casa/salir': () => ((servidor['/semana/casa'] = null), true),
@@ -346,8 +363,8 @@ it('con la clave mala lo dice; con la buena entra y pide los datos', async () =>
 it('llena sus datos, recibe un plan, entrena la sesión y queda en el servidor y en el plan', async () => {
   await conPerfil()
   expect(de('/perfil/save')[0].cuerpo).toMatchObject({ nacimiento: 1990, pesoKg: 70.5, alturaCm: 170 })
-  expect(screen.getByText('Llevas 2 de 3 días')).toBeTruthy()
-  expect(screen.getByText('Racha: 8 semanas')).toBeTruthy()
+  expect(screen.getByText('2 de 3 días esta semana')).toBeTruthy()
+  expect(screen.getByText('días de racha')).toBeTruthy()
   await tocar('Seguir este plan')
   expect(de('/perfil/plan')[0].cuerpo).toMatchObject({ id: 'primeros-pasos', nivel: 'principiante', semana: 1 })
 
@@ -502,7 +519,7 @@ it('amigos: crea el grupo, ve la tabla, invita, cambia el código y sale', async
   expect(screen.getByText('Juntos: 5 de 5 días. Logrado.')).toBeTruthy()
   expect(screen.getByText('En pausa')).toBeTruthy()
   expect(screen.getByText(/Racha en equipo: 2 semanas/)).toBeTruthy()
-  expect(screen.getByText(/Racha: 4 sem/)).toBeTruthy()
+  expect(screen.getByText(/Racha: 4 días/)).toBeTruthy()
   await tocar('¿Cómo se cuentan los puntos?')
   expect(screen.getByText(/contra su propia meta/)).toBeTruthy()
   await tocar('Invitar')
@@ -804,7 +821,7 @@ it('un token caducado se renueva solo, sin pedir la clave', async () => {
   await pestana('Planes')
   await pestana('Hoy')
   await avanzar()
-  expect(screen.getByText('Llevas 2 de 3 días')).toBeTruthy()
+  expect(screen.getByText('2 de 3 días esta semana')).toBeTruthy()
   expect(veces).toBe(2)
 })
 
@@ -972,8 +989,9 @@ it('mis metas: sin metas no hay anillos; al ponerlas, Hoy muestra lo hecho contr
     totalElements: 1,
   }
   await conPerfil()
-  expect(screen.getByText(/Hoy llevas 25 min activos y 2.4 km/)).toBeTruthy()
-  await tocar('Poner mis metas')
+  expect(screen.queryByText('Tu día')).toBeNull()
+  await pestana('Perfil')
+  await tocar(/^Mis metas/)
   await tocar('Poner meta: Minutos activos')
   await tocar('Poner meta: Pasos en la cinta')
   await tocar('Subir pasos en la cinta')
@@ -1174,30 +1192,55 @@ it('preparación física: su propia sección, sin mezclarse con fuerza, y la bat
   expect(screen.getByText('Próxima batería en 28 días.')).toBeTruthy()
 })
 
-it('ayuno: aviso de salud, empieza 16:8 a mano desde hace 2 h, corre el inicio, ve la fase y lo descarta', async () => {
-  process.env.EXPO_PUBLIC_CONSEJOS = 'si'
-  await conPerfil()
+/** El reloj del teléfono: elige la hora exacta, HH:MM. */
+const ponerHora = async (rotulo: string, hhmm: string) => {
+  fireEvent(screen.getByLabelText(rotulo), 'change', { target: { value: hhmm } })
+  await avanzar()
+}
+const enAyuno = async () => {
   await pestana('Cuerpo')
   await tocar('Ayuno intermitente')
+}
+
+it('ayuno: aviso de salud, elige 16:8, empieza a una hora exacta, la corrige, cumple y lo descarta', async () => {
+  process.env.EXPO_PUBLIC_CONSEJOS = 'si'
+  jest.setSystemTime(new Date('2026-03-04T10:00:00'))
+  await conPerfil()
+  await enAyuno()
   expect(screen.getByText(/no es para todos/)).toBeTruthy()
   await tocar('Entiendo, continuar')
-  await tocar(/^Empezar un ayuno a mano/)
-  await tocar('Protocolo: 16:8')
-  expect(screen.queryByText('Protocolo: 20:4')).toBeNull()
+  await tocar(/^Mi meta/)
+  expect(screen.queryByRole('button', { name: 'Protocolo: 20:4' })).toBeNull()
   await tocar('Ver protocolos avanzados')
   await tocar('Protocolo: 20:4')
   expect(screen.getByText(/protocolo avanzado/)).toBeTruthy()
   await tocar('Protocolo: 16:8')
-  await tocar('Mi última comida fue: Hace 2 h')
-  await tocar('Empezar ayuno de 16 h')
+  await tocar('Fue a otra hora')
+  await ponerHora('¿A qué hora fue?', '23:59')
+  expect(screen.getByText('Esa hora todavía no llega.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Empezar ayuno', disabled: true })).toBeTruthy()
+  await ponerHora('¿A qué hora fue?', '07:52')
+  await tocar('Empezar ayuno')
   expect(de('/ayuno/empezar')[0].cuerpo).toMatchObject({ protocolo: '16:8', metaHoras: 16 })
-  expect(screen.getByText('2 h 00 min')).toBeTruthy()
-  await tocar(/^Corregir/)
-  await tocar('15 min antes')
-  expect(de('/ayuno/inicio')).toHaveLength(1)
-  await avanzar(17 * 3_600_000)
-  expect(screen.getByText(/Meta de 16 h cumplida/)).toBeTruthy()
+  expect(de('/ayuno/empezar')[0].cuerpo.inicio).toBe(new Date('2026-03-04T07:52:00').toISOString())
+  /* Se ve cuándo empezó y cuándo termina. */
+  expect(screen.getByText(/^2 h 08 min/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^Empezó a las 7:52/ })).toBeTruthy()
+  expect(screen.getByText('Termina')).toBeTruthy()
+  expect(screen.getByLabelText(/toma agua/)).toBeTruthy()
+
+  await tocar(/^Empezó a las 7:52/)
+  await tocar('¿A qué hora empezó?: Ayer')
+  await ponerHora('¿A qué hora empezó?', '20:10')
+  await tocar('¿A qué hora empezó?: 5 min después')
+  await tocar('Guardar')
+  expect(de('/ayuno/inicio')[0].cuerpo).toEqual({ hora: new Date('2026-03-03T20:15:00').toISOString() })
+  await avanzar(3 * 3_600_000)
+  expect(screen.getByText('¡Meta cumplida!')).toBeTruthy()
+  expect(screen.getByLabelText(/celebra/)).toBeTruthy()
+  await tocar(/^En tu cuerpo/)
   expect(screen.getByText(/después de tu primera comida/)).toBeTruthy()
+  await tocar(/^Empezó a las/)
   await tocar('Lo empecé por error')
   await tocar('Sí, descartar')
   expect(de('/ayuno/descartar')).toHaveLength(1)
@@ -1205,57 +1248,65 @@ it('ayuno: aviso de salud, empieza 16:8 a mano desde hace 2 h, corre el inicio, 
   expect(screen.getByText('Ayuno intermitente')).toBeTruthy()
 })
 
-it('ayuno: Voy a comer corta el ayuno, Terminé empieza otro, deshacer lo devuelve; Hoy cambia de botón', async () => {
+it('ayuno: un botón según el momento; comer, terminar, deshacer, y Hoy cambia con él', async () => {
+  jest.setSystemTime(new Date('2026-03-04T12:00:00'))
   ayunoAbierto = {
     id: 'a1',
     protocolo: '16:8',
     metaHoras: 16,
-    inicio: new Date(Date.now() - 15 * 3_600_000).toISOString(),
+    inicio: new Date(Date.now() - 15.5 * 3_600_000).toISOString(),
     fin: null,
   }
   await conPerfil()
   await pestana('Hoy')
-  expect(screen.getByText(/^Ayunando: 15 h/)).toBeTruthy()
+  expect(screen.getByText('Ayunando')).toBeTruthy()
+  expect(screen.getByText('15 h 30 min')).toBeTruthy()
+  expect(screen.getByText(/8:30.*→.*12:30/)).toBeTruthy()
+  expect(screen.getByLabelText(/te anima/)).toBeTruthy()
   await tocar('Voy a comer')
   expect(de('/ayuno/comer/empezar')).toHaveLength(1)
-  expect(screen.getByText(/^Comiendo desde las/)).toBeTruthy()
+  expect(screen.getByText('Comiendo')).toBeTruthy()
+  expect(screen.getByLabelText(/come una manzana/)).toBeTruthy()
 
   await tocar('Ayuno intermitente')
-  expect(screen.getByText(/^Empezaste a comer a las/)).toBeTruthy()
-  expect(screen.getByText(/la cierro sola como terminada/)).toBeTruthy()
-  /* Me equivoqué: el ayuno vuelve como estaba. */
-  await tocar('Me equivoqué, no comí')
+  expect(screen.getByText('Se cierra sola')).toBeTruthy()
+  await tocar('No comí, fue un error')
   expect(de('/ayuno/comer/deshacer')).toHaveLength(1)
-  expect(screen.getByText(/todo quedó como antes/)).toBeTruthy()
-  expect(screen.getByText('15 h 00 min')).toBeTruthy()
+  expect(screen.getByText('Todo quedó como antes.')).toBeTruthy()
+  expect(screen.getByText('15 h 30 min')).toBeTruthy()
 
   await tocar('Voy a comer')
   await avanzar(40 * 60_000)
   expect(screen.getByText('40 min')).toBeTruthy()
-  await tocar('¿Qué fue?: Snack')
   await tocar('Terminé de comer')
-  expect(de('/ayuno/comer/terminar')[0].cuerpo).toMatchObject({ tipo: 'snack' })
+  expect(de('/ayuno/comer/terminar')).toHaveLength(1)
   expect(screen.getByText(/tu ayuno ya cuenta/)).toBeTruthy()
-  expect(screen.getByText(/Si vuelves a comer antes de las/)).toBeTruthy()
+  await tocar(/^Comidas de hoy/)
   expect(screen.getByText(/· 40 min$/)).toBeTruthy()
-
-  /* Terminé sin haber marcado Voy a comer, con «empecé hace 30 min». */
-  await tocar(/^Ya comí y no lo marqué/)
-  await tocar('Empecé a comer: Hace 30 min')
-  await tocar('Terminé de comer')
-  const sinVoy = de('/ayuno/comer/terminar')[1].cuerpo as { empezo: string | null; momento: string | null }
-  expect(sinVoy.empezo).toBeTruthy()
-  expect(sinVoy.momento).toBeNull()
-
   await tocar('Tomé algo sin calorías')
   expect(de('/ayuno/comida/crear')[0].cuerpo).toMatchObject({ tipo: 'sin_calorias' })
+  await tocar(/^En tu cuerpo/)
+  expect(screen.getByText(/Si vuelves a comer antes de las/)).toBeTruthy()
 })
 
-it('ayuno: pestañas de historial y horario, comida y ayuno olvidados', async () => {
+it('ayuno: en la ventana de comida Chadacami come, y de noche duerme', async () => {
+  jest.setSystemTime(new Date('2026-03-04T13:00:00'))
+  const hace = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+  ayunosHechos = [{ id: 'h1', protocolo: '16:8', metaHoras: 16, inicio: hace(17), fin: hace(1) }]
   await conPerfil()
-  await pestana('Cuerpo')
-  await tocar('Ayuno intermitente')
-  await tocar('Historial')
+  await enAyuno()
+  expect(screen.getByText('Puedes comer')).toBeTruthy()
+  expect(screen.getByLabelText(/come una manzana/)).toBeTruthy()
+  await tocar('Empezar ayuno')
+  expect(de('/ayuno/empezar')[0].cuerpo).toMatchObject({ protocolo: '16:8', inicio: null })
+  await avanzar(10 * 3_600_000)
+  expect(screen.getByLabelText(/descansa/)).toBeTruthy()
+})
+
+it('ayuno: lo olvidado y el horario van en acordeones', async () => {
+  await conPerfil()
+  await enAyuno()
+  await tocar(/^Olvidé anotar algo/)
   await tocar(/^Anotar una comida que no marqué/)
   await tocar('Día: Ayer')
   await tocar(/^Anotar comida de 30 min/)
@@ -1264,26 +1315,72 @@ it('ayuno: pestañas de historial y horario, comida y ayuno olvidados', async ()
   await tocar('Terminó: Anteayer')
   await tocar(/^Anotar ayuno de/)
   expect(de('/ayuno/olvidado')[0].cuerpo).toMatchObject({ protocolo: '14:10', metaHoras: 14 })
-  await tocar('Horario')
-  expect(screen.getByText(/^Cómo funciona/)).toBeTruthy()
-  await tocar(/^Mi horario/)
-  await tocar('30 min después')
+  await tocar(/^Mi meta/)
+  await ponerHora('Hora de empezar', '20:37')
   await tocar('Guardar horario')
-  expect(de('/ayuno/horario/guardar')[0].cuerpo).toEqual({ protocolo: '14:10', metaHoras: 14, inicioLocal: '20:30' })
+  expect(de('/ayuno/horario/guardar')[0].cuerpo).toEqual({ protocolo: '14:10', metaHoras: 14, inicioLocal: '20:37' })
 })
 
-it('sin consejos (uso en casa): el ayuno empieza directo, sin aviso de salud ni notas', async () => {
+it('sin consejos (uso en casa): el ayuno abre directo, sin aviso de salud ni notas', async () => {
   await conPerfil()
-  await pestana('Cuerpo')
-  expect(screen.queryByText(/IMC de/)).toBeNull()
-  await tocar('Ayuno intermitente')
+  await enAyuno()
   expect(screen.queryByText(/no es para todos/)).toBeNull()
-  expect(screen.queryByText(/Agua, café o té/)).toBeNull()
-  await tocar(/^Empezar un ayuno a mano/)
+  await tocar(/^Mi meta/)
   await tocar('Ver protocolos avanzados')
   await tocar('Protocolo: 20:4')
   expect(screen.queryByText(/protocolo avanzado/)).toBeNull()
-  expect(screen.getByRole('button', { name: 'Empezar ayuno de 20 h' })).toBeTruthy()
+  expect(screen.getByText('20 h')).toBeTruthy()
+})
+
+it('racha por días: tocarla abre el calendario; el protector se usa y se devuelve', async () => {
+  jest.setSystemTime(new Date('2026-03-04T12:00:00'))
+  await conPerfil()
+  await tocar(/^Racha: 12 días/)
+  expect(screen.getByText('12 días de racha')).toBeTruthy()
+  expect(screen.getByText('La mejor: 20 días')).toBeTruthy()
+  expect(screen.getByLabelText(/^3 .*mar.*: 25 min$/)).toBeTruthy()
+  expect(screen.getByLabelText(/^1 .*mar.*: protegido$/)).toBeTruthy()
+  await tocar('Mes anterior')
+  await tocar('Cerrar')
+  expect(screen.queryByText('12 días de racha')).toBeNull()
+
+  await tocar('Usar protector de racha. Tienes 1')
+  await tocar('Sí, protegerlo')
+  expect(de('/semana/protector')).toHaveLength(1)
+  expect(screen.getByText('Hoy está protegido')).toBeTruthy()
+  /* El contador de abajo se entera sin recargar. */
+  expect(screen.getByLabelText('Protectores de racha: 0')).toBeTruthy()
+  await tocar('Devolver')
+  expect(screen.getByLabelText('Protectores de racha: 1')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Usar protector de racha. Tienes 1' })).toBeTruthy()
+})
+
+it('sin protectores, Chadacami se va triste por la puerta y te lleva a las medallas', async () => {
+  servidor['/semana/mia'] = conProtectores(0)
+  await conPerfil()
+  await tocar('Usar protector de racha. Tienes 0')
+  expect(screen.getByText('No te quedan protectores')).toBeTruthy()
+  expect(screen.getByLabelText(/se va por la puerta/)).toBeTruthy()
+  expect(de('/semana/protector')).toHaveLength(0)
+  await tocar('Ver mis medallas')
+  expect(screen.getByText('Logros')).toBeTruthy()
+})
+
+it('si hoy ya entrenó no se ofrece protector', async () => {
+  servidor['/semana/mia'] = { ...SEMANA, rachaDias: { ...SEMANA.rachaDias, hoyHecho: true } }
+  await conPerfil()
+  expect(screen.queryByRole('button', { name: /^Usar protector/ })).toBeNull()
+})
+
+it('mis colores: se elige mirando y queda en el perfil', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar(/^Mis colores/)
+  await tocar('Rosado')
+  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { tema: 'rosado' } })
+  expect(screen.getByRole('button', { name: 'Rosado', selected: true })).toBeTruthy()
+  await tocar('Volver a Perfil')
+  expect(screen.getByText('Rosado')).toBeTruthy()
 })
 
 it('hoy: lo demás va en una fila; libre se abre y se cierra, y perfil lleva a la guía del ícono', async () => {
@@ -1349,9 +1446,8 @@ it('ayuno: el mes se llena, cambia de mes, muestra el peso y borrar una fila se 
   ]
   servidor['/ayuno/delete/h2'] = () => ((ayunosHechos = ayunosHechos.filter((x) => x.id !== 'h2')), true)
   await conPerfil()
-  await pestana('Cuerpo')
-  await tocar('Ayuno intermitente')
-  await tocar('Historial')
+  await enAyuno()
+  await tocar(/^Historial/)
   expect(screen.getByText('Tu mes')).toBeTruthy()
   expect(screen.getByLabelText(/15 h 00 min, meta cumplida$/)).toBeTruthy()
   expect(screen.getByText('Tu peso en estos 30 días')).toBeTruthy()

@@ -2,7 +2,8 @@ import React from 'react'
 
 import { View } from 'react-native'
 
-import { useColores } from '@tema'
+import { useT } from '@contextos/Idioma'
+import { PALETAS, useColores } from '@tema'
 
 import { Aparecer } from './Aparecer'
 import { Degradado } from './Degradado'
@@ -11,47 +12,68 @@ import { Texto } from './Texto'
 
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 
-/** Los 7 días como en Duolingo: lleno si entrenó, con borde el de hoy, apagado lo que falta. */
-export const SemanaPuntos: React.FC<{ minutos: number[]; hoy: number }> = ({ minutos, hoy }) => {
+interface Props {
+  minutos: number[]
+  hoy: number
+  /** Posiciones (0 = lunes) cubiertas con un protector. */
+  protegidos?: number[]
+  /** Minutos desde los que el día cuenta. */
+  minimo?: number
+}
+
+/** Los 7 días: lleno si entrenó, con escudo si lo protegió, con borde el de hoy, apagado lo que falta. */
+export const SemanaPuntos: React.FC<Props> = ({ minutos, hoy, protegidos = [], minimo = 1 }) => {
   const c = useColores()
+  const t = useT()
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       {DIAS.map((d, n) => {
-        const hecho = (minutos[n] ?? 0) > 0
-        const esHoy = n === hoy
+        const min = minutos[n] ?? 0
+        const hecho = min >= minimo
+        const protegido = !hecho && protegidos.includes(n)
         return (
           <View
             key={d}
             style={{ alignItems: 'center', gap: 4 }}
-            accessibilityLabel={`${d}: ${hecho ? `${minutos[n]} min` : 'sin entreno'}`}
+            accessibilityLabel={`${d}: ${
+              min > 0
+                ? `${min} min`
+                : protegido
+                  ? t('racha.protegido', 'protegido')
+                  : t('racha.sin_entreno', 'sin entreno')
+            }`}
           >
             <Aparecer
               tras={n * 60}
               desde={hecho ? 10 : 0}
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
-                backgroundColor: hecho ? 'transparent' : c.hundido,
-                borderWidth: esHoy ? 2 : 0,
-                borderColor: c.tinta,
+                backgroundColor: hecho || protegido ? 'transparent' : c.hundido,
+                borderWidth: n === hoy && !hecho ? 2 : 0,
+                borderColor: c.accion,
               }}
             >
-              {hecho && <Degradado colores={c.degradado} radio={19} />}
-              {hecho ? (
-                <Icono nombre="check" color={c.sobreAccion} tam={20} />
+              {(hecho || protegido) && <Degradado colores={hecho ? c.degradado : PALETAS.ayuno} radio={18} />}
+              {hecho || protegido ? (
+                <Icono
+                  nombre={hecho ? 'check' : 'escudo'}
+                  color={hecho ? c.sobreAccion : c.sobreFoto}
+                  tam={hecho ? 20 : 18}
+                />
               ) : (
                 <Texto tam="nota" peso="fuerte" color={c.tinta2}>
                   {d}
                 </Texto>
               )}
             </Aparecer>
-            {hecho && (
-              <Texto tam="mini" color={c.tinta}>
-                {`${minutos[n]}′`}
+            {min > 0 && (
+              <Texto tam="mini" color={c.tinta2}>
+                {`${min}′`}
               </Texto>
             )}
           </View>

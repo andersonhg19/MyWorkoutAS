@@ -6,36 +6,30 @@ import { duracionRutina, sugerida } from '@rutinas'
 
 import { Cinta, hayBluetooth } from '@cinta'
 import { Acordeon } from '@componentes/Acordeon'
-import { Anillo } from '@componentes/Anillo'
 import { AnillosDelDia } from '@componentes/AnillosDelDia'
 import { grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
-import { Cargando } from '@componentes/Cargando'
 import { Chips } from '@componentes/Chips'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Icono } from '@componentes/Icono'
-import { Llama } from '@componentes/Llama'
-import { Mascota } from '@componentes/Mascota'
-import { Aviso, Barra, Fila, Pagina, Panel } from '@componentes/Panel'
+import { Aviso, Fila, Pagina, Panel } from '@componentes/Panel'
 import { Portada } from '@componentes/Portada'
-import { SemanaPuntos } from '@componentes/SemanaPuntos'
 import { Stop } from '@componentes/Stop'
 import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
-import { T, useT } from '@contextos/Idioma'
+import { useT } from '@contextos/Idioma'
 import { useAncha } from '@hooks/useAncha'
 import { useDatos } from '@hooks/useDatos'
 import { puedeEmpezar } from '@hooks/usePuedeEmpezar'
 import { escribir, leer } from '@logica/almacen'
 import { LIMITES_VISTA, sueltasDe } from '@logica/entrenos'
-import { aDiaLargo, aFecha, aHora } from '@logica/formato'
+import { aDiaLargo, aFecha } from '@logica/formato'
 import { Meta, OPCIONES_META, TipoMeta, textoMeta } from '@logica/meta'
 import { propuestaDe } from '@logica/propuesta'
-import type { MiSemana } from '@servicios/casa'
 import { aplanar, duracionDe } from '@sesion'
-import { PALETAS, RADIO, useColores } from '@tema'
+import { useColores } from '@tema'
 
 import { planDe } from '../planes'
 import { AyunoRapido } from './Ayuno'
@@ -43,116 +37,15 @@ import { CicloEnHoy } from './Ciclo'
 import { PesoDeHoy } from './PesoDeHoy'
 import { rutaSesion } from './SesionPlan'
 import type { Comun } from './comun'
-import { ProximaMedalla } from './perfil/Logros'
+import { BloqueRacha, UsarProtector } from './hoy/Racha'
 
-const fraseDeRacha = (s: MiSemana, t: T): string => {
-  if (s.pausa) return t('racha.pausa', 'Tu racha está en pausa.')
-  if (s.semana.cumplida) return t('racha.cumplida', 'Semana cumplida. Lo demás es por gusto.')
-  if (s.racha.enRegreso) return t('racha.regreso', 'Cumple esta semana y tu racha sigue.')
-  if (s.racha.ultimoPaso === 'COMODIN') return t('racha.comodin', 'La semana pasada usó un comodín. Tu racha sigue.')
-  if (s.semana.dias === 0) return t('racha.abierta', 'La semana está abierta.')
-  return t('racha.valles', 'Los valles también cuentan.')
-}
-
-/** La semana y, debajo, los anillos del día: comparten la misma consulta. */
-const LaSemana: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
-  const c = useColores()
-  const t = useT()
-  const { activa, perfil } = useCuenta()
-  const { dato: s, deAntes, cargando, error, recargar } = useDatos('semana', (api) => api.miSemana())
-  if (!s) {
-    return (
-      <Panel>
-        {cargando && <Cargando />}
-        <Aviso
-          tipo="error"
-          texto={error}
-          accion={{ texto: t('comun.reintentar', 'Reintentar'), alTocar: () => void recargar() }}
-        />
-      </Panel>
-    )
-  }
-  const hoy = (new Date(`${s.hoy}T12:00:00`).getDay() + 6) % 7
-  const racha = s.racha.semanas
-  return (
-    <>
-      <View
-        style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 16, gap: 12, backgroundColor: c.superficie }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Texto tam={15} color={c.tinta2}>
-              {t('hoy.hola', 'Hola, {nombre}', { nombre: activa?.nombre ?? '' })}
-            </Texto>
-            <Texto tam="titulo" peso="cifra" nivel={2} style={{ textTransform: 'uppercase' }}>
-              {t('hoy.llevas', 'Llevas {dias} de {meta} días', { dias: s.semana.dias, meta: s.semana.meta })}
-            </Texto>
-          </View>
-          <View style={{ alignItems: 'center' }}>
-            <Llama viva={racha > 0} tam={38} />
-            <Texto tam={13} peso="fuerte">
-              {racha === 1 ? t('hoy.racha1', 'Racha: 1 semana') : t('hoy.racha', 'Racha: {n} semanas', { n: racha })}
-            </Texto>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-          <Anillo
-            parte={s.semana.dias / Math.max(1, s.semana.meta)}
-            tam={72}
-            colores={PALETAS.anillos[0]}
-            descripcion={t('hoy.anillo_dias', 'Días: {d} de {m}', { d: s.semana.dias, m: s.semana.meta })}
-          >
-            <Texto tam={20} peso="cifra">{`${s.semana.dias}/${s.semana.meta}`}</Texto>
-            <Texto tam="mini">{t('hoy.dias_corto', 'días')}</Texto>
-          </Anillo>
-          <Anillo
-            parte={s.semana.minutos / Math.max(1, s.semana.metaMinutos)}
-            tam={72}
-            colores={PALETAS.anillos[1]}
-            descripcion={t('hoy.anillo_min', 'Minutos: {d} de {m}', { d: s.semana.minutos, m: s.semana.metaMinutos })}
-          >
-            <Texto tam={20} peso="cifra">
-              {String(s.semana.minutos)}
-            </Texto>
-            <Texto tam="mini">{`/ ${s.semana.metaMinutos} min`}</Texto>
-          </Anillo>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Texto tam={15} peso="fuerte">
-              {fraseDeRacha(s, t)}
-            </Texto>
-            <Texto tam={13} color={c.tinta2}>
-              {s.racha.comodines === 1
-                ? t('hoy.comodin1', '1 comodín')
-                : t('hoy.comodines', '{n} comodines', { n: s.racha.comodines })}
-            </Texto>
-          </View>
-        </View>
-        <View style={{ backgroundColor: c.hundido, borderRadius: RADIO.control, padding: 12 }}>
-          <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} />
-        </View>
-        {deAntes && (
-          <Texto tam={13} color={c.tinta}>
-            {t('comun.actualizado', 'Actualizado a las {hora}', { hora: aHora(deAntes) })}
-          </Texto>
-        )}
-      </View>
-      <AnillosDelDia metas={perfil?.entreno.metas} hoy={s.hoy} alPonerMetas={() => ir('perfil/metas')} />
-    </>
-  )
-}
-
-const Juntos: React.FC = () => {
-  const t = useT()
-  const { dato } = useDatos('casa', (api) => api.semanaCasa())
-  if (!dato?.reto) return null
-  const { meta, avance, logrado } = dato.reto
-  const texto = t('hoy.juntos', 'Juntos: {a} de {m} días', { a: avance, m: meta })
-  return (
-    <Panel>
-      <Texto peso="fuerte">{logrado ? `${texto}. ${t('hoy.logrado', 'Logrado.')}` : texto}</Texto>
-      <Barra parte={avance / meta} descripcion={texto} />
-    </Panel>
-  )
+/** Los anillos del día salen solo si la persona se puso metas; sin ellas, Hoy queda más limpio. */
+const MiDia: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
+  const { perfil } = useCuenta()
+  const { dato: s } = useDatos('semana', (api) => api.miSemana())
+  const metas = perfil?.entreno.metas
+  if (!s || !metas || !(metas.minutosDia || metas.kcalDia || metas.pasosDia || metas.kmDia)) return null
+  return <AnillosDelDia metas={metas} hoy={s.hoy} alPonerMetas={() => ir('perfil/metas')} />
 }
 
 /** Cuánto sube o baja cada toque de − y +. */
@@ -324,35 +217,47 @@ const useAndando = (cinta: Cinta | null): boolean => {
   return andando
 }
 
-const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
-  const c = useColores()
+/** Alguien la arrancó desde la máquina: el STOP es lo primero que se ve. */
+const BandaAndando: React.FC<Comun> = ({ entrenando: e }) => {
   const t = useT()
   const andando = useAndando(e.cinta)
   const { cinta } = e
-  if (cinta && andando) {
-    /* Alguien la arrancó desde la máquina: el STOP también está aquí. */
-    return (
-      <Panel titulo={t('cinta.andando', 'La banda está andando')}>
-        <Stop alto={88} deteniendo={false} quieta={false} alParar={() => void cinta.parar().catch(() => undefined)} />
-        <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => void e.empezar(null)} />
-      </Panel>
-    )
-  }
+  if (!cinta || !andando) return null
+  return (
+    <Panel titulo={t('cinta.andando', 'La banda está andando')}>
+      <Stop alto={88} deteniendo={false} quieta={false} alParar={() => void cinta.parar().catch(() => undefined)} />
+      <Boton texto={t('cinta.libre', 'Entreno libre')} alTocar={() => void e.empezar(null)} />
+    </Panel>
+  )
+}
+
+/** Lo de conectar va al final y cerrado: «Empezar» ya conecta sola. */
+const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
+  const c = useColores()
+  const t = useT()
   if (e.cinta) {
     return (
-      <Panel>
-        <Mascota pose="corre" tam={72} dice={t('cinta.conectada', '{nombre} conectada', { nombre: e.cinta.nombre })} />
+      <Acordeon
+        titulo={t('cinta.titulo', 'Caminadora')}
+        resumen={t('cinta.conectada', '{nombre} conectada', { nombre: e.cinta.nombre })}
+      >
         {!e.cinta.controlable && (
           <Aviso texto={t('cinta.lectura', 'Esta cinta solo deja leer. Maneja la velocidad desde la máquina.')} />
         )}
         <DesdeElReloj conCinta />
-        <Boton texto={t('cinta.desconectar', 'Desconectar')} clase="plano" alTocar={e.desconectar} />
-      </Panel>
+        <Boton texto={t('cinta.desconectar', 'Desconectar')} alTocar={e.desconectar} />
+      </Acordeon>
     )
   }
   return (
-    <Panel>
-      <Mascota pose="hola" tam={72} dice={t('mascota.empezar', 'Enciende la cinta y toca Empezar: yo la conecto.')} />
+    <Acordeon
+      titulo={t('cinta.opciones', 'Opciones de conexión')}
+      resumen={
+        hayBluetooth()
+          ? t('cinta.sola', 'Se conecta sola al empezar')
+          : t('cinta.otro_navegador', 'Abre la app en Chrome (Android) o Bluefy (iPhone)')
+      }
+    >
       {!hayBluetooth() && (
         <Aviso
           texto={t(
@@ -361,33 +266,31 @@ const LaCinta: React.FC<Comun> = ({ entrenando: e }) => {
           )}
         />
       )}
-      <Acordeon plano titulo={t('cinta.opciones', 'Opciones de conexión')}>
-        {hayBluetooth() && (
-          <Boton
-            texto={e.conectando ? t('cinta.conectando', 'Conectando…') : t('cinta.conectar', 'Conectar cinta')}
-            inactivo={e.conectando}
-            alTocar={() => void e.conectar(false)}
-          />
-        )}
-        {hayBluetooth() && (
-          <Boton
-            texto={t('cinta.todos', '¿No aparece? Ver todos los equipos')}
-            clase="plano"
-            inactivo={e.conectando}
-            alTocar={() => void e.conectar(false, true)}
-          />
-        )}
-        <Texto tam={14} color={c.tinta2}>
-          {t('cinta.antes', 'Enciende la cinta, pon la llave de seguridad y cierra FitShow y StrideFree.')}
-        </Texto>
+      {hayBluetooth() && (
         <Boton
-          texto={t('cinta.probar', 'Probar sin cinta')}
+          texto={e.conectando ? t('cinta.conectando', 'Conectando…') : t('cinta.conectar', 'Conectar cinta')}
+          inactivo={e.conectando}
+          alTocar={() => void e.conectar(false)}
+        />
+      )}
+      {hayBluetooth() && (
+        <Boton
+          texto={t('cinta.todos', '¿No aparece? Ver todos los equipos')}
           clase="plano"
           inactivo={e.conectando}
-          alTocar={() => void e.conectar(true)}
+          alTocar={() => void e.conectar(false, true)}
         />
-      </Acordeon>
-    </Panel>
+      )}
+      <Texto tam={14} color={c.tinta2}>
+        {t('cinta.antes', 'Enciende la cinta, pon la llave de seguridad y cierra FitShow y StrideFree.')}
+      </Texto>
+      <Boton
+        texto={t('cinta.probar', 'Probar sin cinta')}
+        clase="plano"
+        inactivo={e.conectando}
+        alTocar={() => void e.conectar(true)}
+      />
+    </Acordeon>
   )
 }
 
@@ -428,6 +331,7 @@ const Propuesta: React.FC<Comun> = (p) => {
       <Panel titulo={t('hoy.descanso', 'Hoy descansas')}>
         <Texto>{t('hoy.descanso_texto', 'Descansar es parte del plan. No gasta nada.')}</Texto>
         <Fila texto={t('hoy.movilidad', 'Si te provoca: 10 min de movilidad')} alTocar={() => ir('rutina/R-MOV')} />
+        <UsarProtector ir={ir} />
         <Boton texto={t('hoy.mejor_si', 'Mejor sí entreno')} clase="plano" alTocar={() => setDescanso(false)} />
       </Panel>
     )
@@ -441,13 +345,23 @@ const Propuesta: React.FC<Comun> = (p) => {
           })}
         </Texto>
         <Boton texto={t('hoy.revisar', 'Revisar mis respuestas')} alTocar={() => ir('perfil/datos')} />
+        <UsarProtector ir={ir} />
       </Panel>
     )
   }
   const otros = (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-      <Boton texto={t('hoy.otro', 'Elegir otro')} clase="plano" alTocar={() => ir('planes')} />
-      <Boton texto={t('hoy.descanso_boton', 'Hoy descanso')} clase="plano" alTocar={() => setDescanso(true)} />
+    <View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <Boton texto={t('hoy.otro', 'Elegir otro')} clase="plano" tam={16} alto={48} alTocar={() => ir('planes')} />
+        <Boton
+          texto={t('hoy.descanso_boton', 'Hoy descanso')}
+          clase="plano"
+          tam={16}
+          alto={48}
+          alTocar={() => setDescanso(true)}
+        />
+      </View>
+      <UsarProtector ir={ir} />
     </View>
   )
   if (x.tipo === 'sesion') {
@@ -543,6 +457,15 @@ export const Hoy: React.FC<Comun> = (p) => {
   ) : (
     <OtraCosa {...p} alLibre={() => setLibre(true)} />
   )
+  const ayuno = activa && <AyunoRapido ir={p.ir} />
+  const contador = activa && perfil && (
+    <>
+      <BloqueRacha />
+      <MiDia ir={p.ir} />
+      <CicloEnHoy ir={p.ir} />
+      <PesoDeHoy ir={p.ir} unidades={p.ajustes.unidades} />
+    </>
+  )
   return (
     <Pagina titulo={perfil ? t('menu.hoy', 'Hoy') : 'MyWorkoutAS'} ancho={ancha ? 1160 : 720}>
       <Aviso
@@ -557,42 +480,37 @@ export const Hoy: React.FC<Comun> = (p) => {
       <Aviso
         tipo="info"
         texto={
-          pendientes > 0
-            ? t('hoy.pendientes', 'Entrenos por subir: {n}. Suben solos al volver la conexión.', { n: pendientes })
-            : null
+          pendientes > 0 && activa && perfil === null
+            ? t('hoy.pendientes_perfil', 'Tu entreno está a salvo aquí. Completa tu perfil y se guarda.')
+            : pendientes > 0
+              ? t('hoy.pendientes', 'Entrenos por subir: {n}. Suben solos al volver la conexión.', { n: pendientes })
+              : null
         }
       />
       <Aviso tipo="error" texto={p.entrenando.error} />
+      <BandaAndando {...p} />
+      {/* Siempre en este orden: el ayuno, lo de hoy, el contador, lo demás y, al final, la conexión. */}
       {ancha ? (
         <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
           <View style={{ flex: 1, gap: 16 }}>
+            {ayuno}
             {nuevo}
             <Propuesta {...p} />
-            <LaCinta {...p} />
           </View>
           <View style={{ flex: 1, gap: 16 }}>
-            {activa && perfil && <LaSemana ir={p.ir} />}
-            {activa && perfil && <CicloEnHoy ir={p.ir} />}
-            {activa && perfil && <PesoDeHoy ir={p.ir} unidades={p.ajustes.unidades} />}
-            {activa && perfil && <ProximaMedalla alTocar={() => p.ir('perfil/logros')} />}
-            {activa && <AyunoRapido ir={p.ir} />}
-            {activa && perfil && <Juntos />}
+            {contador}
             {otra}
+            <LaCinta {...p} />
           </View>
         </View>
       ) : (
         <>
-          {/* En el teléfono, lo de hoy primero: qué toca y Empezar; la semana y lo demás, debajo. */}
+          {ayuno}
           {nuevo}
           <Propuesta {...p} />
-          <LaCinta {...p} />
-          {activa && <AyunoRapido ir={p.ir} />}
-          {activa && perfil && <LaSemana ir={p.ir} />}
-          {activa && perfil && <CicloEnHoy ir={p.ir} />}
-          {activa && perfil && <PesoDeHoy ir={p.ir} unidades={p.ajustes.unidades} />}
-          {activa && perfil && <ProximaMedalla alTocar={() => p.ir('perfil/logros')} />}
-          {activa && perfil && <Juntos />}
+          {contador}
           {otra}
+          <LaCinta {...p} />
         </>
       )}
     </Pagina>

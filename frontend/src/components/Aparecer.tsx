@@ -11,6 +11,8 @@ interface Props {
   desde?: number
   dura?: number
   style?: StyleProp<ViewStyle>
+  /** Bloque de una página: si queda vacío, no deja hueco. */
+  bloque?: boolean
 }
 
 /** Entra con un desvanecido y un pequeño ascenso: la transición de las apps nativas, sin librerías. */
@@ -19,6 +21,7 @@ export const Aparecer: React.FC<React.PropsWithChildren<Props>> = ({
   desde = 14,
   dura = 320,
   style,
+  bloque,
   children,
 }) => {
   const menos = useMenosMovimiento()
@@ -34,9 +37,16 @@ export const Aparecer: React.FC<React.PropsWithChildren<Props>> = ({
     a.start()
     return () => a.stop()
   }, [v, tras, dura])
-  if (menos) return <Animated.View style={style}>{children}</Animated.View>
+  const marca = bloque ? { dataSet: { bloque: '' } } : null
+  if (menos)
+    return (
+      <Animated.View {...marca} style={style}>
+        {children}
+      </Animated.View>
+    )
   return (
     <Animated.View
+      {...marca}
       style={[
         style,
         {

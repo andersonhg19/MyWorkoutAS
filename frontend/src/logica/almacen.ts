@@ -14,6 +14,8 @@ export interface Ajustes {
   voz: boolean
   /** false = la mascota calla: sin figura, solo sus mensajes cuando hacen falta. */
   mascota?: boolean
+  /** El último color elegido en este equipo: para cuando nadie ha entrado. */
+  tema?: string
   protocolo: Preferencia
   idioma: string
   /** Cómo ve la persona peso y medidas; siempre se guarda en kg y cm. */

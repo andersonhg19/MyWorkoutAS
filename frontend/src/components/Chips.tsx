@@ -9,13 +9,21 @@ import { Texto } from './Texto'
 
 interface Props<V> {
   rotulo?: string
+  /** Para anunciar cada opción cuando el rótulo se ve en otra parte. */
+  etiqueta?: string
   opciones: readonly (readonly [V, string])[]
   valor: V
   alElegir: (v: V) => void
 }
 
 /** Filtros en una sola fila que se desliza: el elegido va en degradado. Ocupa poco y no salta de línea. */
-export const Chips = <V extends string | number>({ rotulo, opciones, valor, alElegir }: Props<V>) => {
+export const Chips = <V extends string | number>({
+  rotulo,
+  etiqueta = rotulo,
+  opciones,
+  valor,
+  alElegir,
+}: Props<V>) => {
   const c = useColores()
   return (
     <View style={{ gap: 8 }}>
@@ -31,7 +39,7 @@ export const Chips = <V extends string | number>({ rotulo, opciones, valor, alEl
             <Pressable
               key={String(v)}
               accessibilityRole="button"
-              accessibilityLabel={rotulo ? `${rotulo}: ${texto}` : texto}
+              accessibilityLabel={etiqueta ? `${etiqueta}: ${texto}` : texto}
               accessibilityState={{ selected: si }}
               onPress={() => alElegir(v)}
               style={({ pressed }) => ({

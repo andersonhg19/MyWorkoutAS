@@ -110,9 +110,10 @@ export const Pagina: React.FC<React.PropsWithChildren<PropsPagina>> = ({
         </View>
       </View>
       {/* Cada bloque entra un poco después del anterior: la pantalla se arma en cascada, como en las apps nativas. */}
+      {/* Un bloque que no muestra nada (un aviso sin texto) no ocupa lugar: lo quita la regla de index.html. */}
       {React.Children.map(children, (hijo, i) =>
         hijo ? (
-          <Aparecer tras={Math.min(i, 6) * 45} desde={12} dura={280}>
+          <Aparecer tras={Math.min(i, 6) * 45} desde={12} dura={280} bloque style={{ gap: 16 }}>
             {hijo}
           </Aparecer>
         ) : (

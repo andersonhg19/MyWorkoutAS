@@ -7,6 +7,7 @@ import { Anillos, UnAnillo } from '@componentes/Anillos'
 import { Boton } from '@componentes/Boton'
 import { Control } from '@componentes/Control'
 import { Dato } from '@componentes/Dato'
+import { Degradado } from '@componentes/Degradado'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra } from '@componentes/Panel'
 import { Silueta, escalonesDe } from '@componentes/Silueta'
@@ -70,7 +71,9 @@ export const Consola: React.FC<Props> = (p) => {
   }, [pedido])
 
   const ancha = useAncha()
-  const baja = !ancha && height < 780
+  const baja = !ancha && height < 800
+  /* En un teléfono bajito cede el anillo, nunca los números. */
+  const anillo = Math.max(110, Math.min(220, width - 64, height - (baja ? 540 : 650)))
   const andando = e.fase === 'andando'
   const quieta = l.velocidad === 0 && e.fase !== 'cuenta' && !e.deteniendo
   const total = duracionDe(tramos)
@@ -228,7 +231,7 @@ export const Consola: React.FC<Props> = (p) => {
     { rotulo: t('meta.kcal', 'Calorías'), valor: String(Math.round(e.kcal)), unidad: 'kcal' },
     e.pulso
       ? { rotulo: t('consola.pulso', 'Pulso'), valor: String(e.pulso), unidad: 'ppm' }
-      : { rotulo: t('consola.ritmo', 'Ritmo por km'), valor: aRitmo(l.velocidad) },
+      : { rotulo: t('consola.ritmo_corto', 'Ritmo'), valor: aRitmo(l.velocidad) },
   ]
   const deLaMeta = p.meta && (
     <View style={{ gap: 6 }}>
@@ -277,20 +280,26 @@ export const Consola: React.FC<Props> = (p) => {
         </>
       ) : (
         <>
-          <Anillos anillos={anillos} tam={Math.min(width - 64, baja ? 150 : 220)}>
+          <Anillos anillos={anillos} tam={anillo}>
             <Dato
               rotulo={t('resumen.tiempo', 'Tiempo')}
               valor={aReloj(e.segundos)}
-              tam={baja ? 34 : 52}
+              tam={Math.round(anillo * 0.24)}
               tamRotulo={14}
               centro
             />
           </Anillos>
-          {[fichas.slice(0, 2), fichas.slice(2)].map((par) => (
-            <View key={par[0].rotulo} style={{ flexDirection: 'row', gap: 10 }}>
-              {par.map((f) => (
-                <Dato key={f.rotulo} {...f} tam={baja ? 28 : 34} tamRotulo={14} ficha />
-              ))}
+          {(baja ? [fichas] : [fichas.slice(0, 2), fichas.slice(2)]).map((par) => (
+            <View key={par[0].rotulo} style={{ flexDirection: 'row', gap: baja ? 4 : 10 }}>
+              {par.map((f) =>
+                baja ? (
+                  <View key={f.rotulo} style={{ flex: 1 }}>
+                    <Dato rotulo={f.rotulo} valor={f.valor} tam={24} tamRotulo="mini" centro />
+                  </View>
+                ) : (
+                  <Dato key={f.rotulo} {...f} tam={height < 880 ? 28 : 34} tamRotulo={14} ficha />
+                ),
+              )}
             </View>
           ))}
           {tramo && !baja && (
@@ -298,7 +307,7 @@ export const Consola: React.FC<Props> = (p) => {
               {t('consola.cambia_en', '{x}, cambia en {c}', { x: NOMBRES[tramo.intencion], c: cambio })}
             </Texto>
           )}
-          {!baja && l.velocidad > 0 && (
+          {height >= 920 && l.velocidad > 0 && (
             <View style={{ alignItems: 'center' }} pointerEvents="none">
               <Mascota
                 pose={celebra ? 'celebra' : 'corre'}
@@ -309,7 +318,8 @@ export const Consola: React.FC<Props> = (p) => {
           )}
         </>
       )}
-      {deLaMeta}
+      {/* En el teléfono la meta ya va en el anillo. */}
+      {(ancha || height >= 920) && deLaMeta}
       {tramos.length > 0 && !baja && (
         <View style={{ gap: 6 }}>
           <Silueta
@@ -460,6 +470,10 @@ export const Consola: React.FC<Props> = (p) => {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.fondo, flexDirection: ancha ? 'row' : 'column' }}>
+      {/* El toque de color de lo que se hace ahora: caminar, subir, trotar o recuperar. */}
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 6 }}>
+        <Degradado colores={PALETAS.arte[l.inclinacion >= 4 ? 'cuesta' : l.velocidad >= 7 ? 'correr' : 'caminar']} />
+      </View>
       {datos}
       {controles}
       {e.sinConfirmarParada && (

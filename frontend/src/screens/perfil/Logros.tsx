@@ -12,12 +12,12 @@ import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import { escribir, leer } from '@logica/almacen'
-import { Datos, Logro, corto, logrosDe, medallasDe, medallasNuevas, proxima } from '@logica/logros'
+import { Datos, Logro, corto, idsDeMedallas, logrosDe, medallasDe, medallasNuevas } from '@logica/logros'
 import type { ApiCasa } from '@servicios/casa'
 import { RADIO, useColores } from '@tema'
 
 /** Todo lo necesario para calcularlos. El historial se trae entero (pocas páginas para dos personas). */
-export const traerLogros = async (api: ApiCasa): Promise<Datos> => {
+export const traerLogros = async (api: ApiCasa): Promise<Datos & { protectoresNuevos?: number }> => {
   const [semana, ayunos, medidas, primera] = await Promise.all([
     api.miSemana(),
     api.ayunos().catch(() => null),
@@ -27,12 +27,15 @@ export const traerLogros = async (api: ApiCasa): Promise<Datos> => {
   const resto = await Promise.all(
     Array.from({ length: Math.min(primera.totalPages, 25) - 1 }, (_, i) => api.historial(i + 1)),
   )
-  return {
+  const dato = {
     semana,
     ayunos: ayunos?.historial ?? [],
     medidas,
     sesiones: [primera, ...resto].flatMap((p) => p.content),
   }
+  /* Cada medalla da un protector de racha: se lo contamos al servidor, que no repite las que ya sabe. */
+  const protectoresNuevos = await api.anotarMedallas(idsDeMedallas(dato)).catch(() => 0)
+  return { ...dato, protectoresNuevos }
 }
 
 export const MedallaDe: React.FC<{ l: Logro; tam?: number }> = ({ l, tam }) => {
@@ -89,38 +92,7 @@ export const TarjetaLogros: React.FC<{ alTocar: () => void }> = ({ alTocar }) =>
 }
 
 /** Traer los logros recorre todo el historial: en Hoy basta con la copia de las últimas horas. */
-const VALE_MS = 6 * 3_600_000
-
-/** En Hoy: solo la medalla que está más cerca, con cuánto falta. */
-export const ProximaMedalla: React.FC<{ alTocar: () => void }> = ({ alTocar }) => {
-  const t = useT()
-  const c = useColores()
-  const { dato } = useDatos('logros', traerLogros, VALE_MS)
-  const l = dato && proxima(dato)
-  if (!l || l.siguiente === null) return null
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('logros.proxima_de', 'Próxima medalla: {x}', { x: l.familia.titulo })}
-      onPress={alTocar}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-    >
-      <Panel style={{ flexDirection: 'row', alignItems: 'center', padding: 16 }}>
-        <MedallaDe l={{ ...l, logrado: null }} tam={72} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Texto tam="nota" color={c.tinta2}>
-            {t('logros.proxima', 'Próxima medalla')}
-          </Texto>
-          <Texto peso="fuerte">{l.familia.titulo}</Texto>
-          <Barra parte={l.parte} descripcion={l.familia.titulo} />
-          <Texto tam="mini" color={c.tinta2}>
-            {t('logros.llevas', '{v} de {m}', { v: corto(l.valor), m: corto(l.siguiente) })}
-          </Texto>
-        </View>
-      </Panel>
-    </Pressable>
-  )
-}
+export const VALE_MS = 6 * 3_600_000
 
 /** Al terminar un entreno que ya subió: las medallas que antes no estaban. Sin copia de antes no se celebra nada. */
 export const useMedallasNuevas = (listo: boolean): Logro[] => {

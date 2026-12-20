@@ -1,6 +1,6 @@
-import type { SesionServidor } from '@servicios/casa'
+import type { MiSemana, SesionServidor } from '@servicios/casa'
 
-import { corto, logrosDe, medallasDe, medallasNuevas, proxima, valoresDe } from '../logros'
+import { corto, idsDeMedallas, logrosDe, medallasDe, medallasNuevas, valoresDe } from '../logros'
 
 const s = (km: number, kcal: number) => ({ distanciaM: km * 1000, kcal }) as SesionServidor
 
@@ -30,13 +30,16 @@ describe('logros', () => {
     expect(todo[0]).toMatchObject({ logrado: 200, siguiente: null, parte: 1 })
   })
 
-  it('sabe cuáles son nuevas y cuál está más cerca', () => {
+  it('sabe cuáles son nuevas', () => {
     const con = (n: number) => ({ sesiones: Array.from({ length: n }, () => s(1, 10)) })
     expect(medallasNuevas(con(9), con(9))).toEqual([])
     expect(medallasNuevas(con(9), con(10)).map((l) => [l.familia.id, l.logrado])).toContainEqual(['entrenos', 10])
-    expect(proxima({ sesiones: [] })).toBeUndefined()
-    const p = proxima(con(9))!
-    expect(p.parte).toBe(Math.max(...logrosDe(con(9)).map((l) => (l.siguiente === null ? 0 : l.parte))))
+  })
+
+  it('la racha va por días y cada medalla tiene su nombre para el servidor', () => {
+    const semana = { rachaDias: { mejor: 8 }, racha: { cumplidas: 4 } } as MiSemana
+    expect(valoresDe({ sesiones: [], semana })).toMatchObject({ racha: 8, semanas: 4 })
+    expect(idsDeMedallas({ sesiones: [s(1, 10)], semana })).toEqual(['entrenos-1', 'racha-3', 'racha-7', 'semanas-4'])
   })
 
   it('acorta los miles', () => {
