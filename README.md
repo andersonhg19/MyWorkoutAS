@@ -22,6 +22,9 @@ Esto no es consejo médico.
 - Racha semanal con comodines, pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
 - Varias personas en la misma tablet: "¿Quién entrena?".
 - Funciona sin conexión: el entreno se guarda en el dispositivo y sube después, sin duplicarse.
+- Ayuno con dos botones ("Voy a comer" y "Terminé de comer"), calendario del mes y racha.
+- Peso, medidas, fotos, ciclo, fuerza y medallas. En español y en inglés.
+- Tus datos son tuyos: descárgalos completos o borra la cuenta desde el perfil.
 - Importa entrenos de Zwift (`.zwo`), QZ (`.xml`) y el formato propio (`.json`).
 - Avisos al teléfono con [ntfy](https://ntfy.sh) y arranque del Apple Watch mediante un Atajo ([estado](documentación/reloj-automatico.md)).
 
