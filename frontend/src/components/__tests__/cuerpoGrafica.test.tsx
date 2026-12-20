@@ -19,7 +19,7 @@ it('la escala deja aire y cabe la meta', () => {
       0,
       3,
     ),
-  ).toMatch(/^M44.0 .*L584.0/)
+  ).toMatch(/^M60.0 .*L584.0/)
 })
 
 it('dibuja la gráfica con un punto, con meta, y la figura con marcas', () => {

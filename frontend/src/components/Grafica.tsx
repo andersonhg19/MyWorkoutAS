@@ -4,7 +4,7 @@ import { View } from 'react-native'
 
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgTexto } from 'react-native-svg'
 
-import { useColores } from '@tema'
+import { FUENTE, useColores } from '@tema'
 
 export interface Punto {
   fecha: string
@@ -13,7 +13,7 @@ export interface Punto {
 
 const ANCHO = 600
 const ALTO = 220
-const M = { izq: 44, der: 16, arr: 16, aba: 28 }
+const M = { izq: 60, der: 16, arr: 24, aba: 28 }
 
 const dia = (f: string) => new Date(`${f}T12:00:00`).getTime()
 
@@ -76,7 +76,14 @@ export const Grafica: React.FC<Props> = ({ puntos, unidad, meta, descripcion }) 
         {marcas.map((v) => (
           <React.Fragment key={v}>
             <Line x1={M.izq} x2={ANCHO - M.der} y1={y(v)} y2={y(v)} stroke={c.linea} strokeWidth={1} opacity={0.5} />
-            <SvgTexto x={M.izq - 8} y={y(v) + 5} fill={c.tinta2} fontSize={14} textAnchor="end">
+            <SvgTexto
+              x={M.izq - 8}
+              y={y(v) + 8}
+              fill={c.tinta2}
+              fontFamily={FUENTE.texto}
+              fontSize={25}
+              textAnchor="end"
+            >
               {Math.round(v)}
             </SvgTexto>
           </React.Fragment>
@@ -92,7 +99,14 @@ export const Grafica: React.FC<Props> = ({ puntos, unidad, meta, descripcion }) 
               strokeWidth={2}
               strokeDasharray="8 6"
             />
-            <SvgTexto x={ANCHO - M.der} y={y(meta) - 6} fill={c.recuperar} fontSize={14} textAnchor="end">
+            <SvgTexto
+              x={ANCHO - M.der}
+              y={y(meta) - 6}
+              fill={c.recuperar}
+              fontFamily={FUENTE.texto}
+              fontSize={25}
+              textAnchor="end"
+            >
               {`Meta ${meta} ${unidad}`}
             </SvgTexto>
           </>

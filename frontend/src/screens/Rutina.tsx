@@ -86,12 +86,11 @@ export const usePasar = (corriendo: boolean, alPasar: (dt: number) => void) => {
 
 export const EnCurso: React.FC<{
   rutina: Rutina
-  voz: boolean
   pesoKg: number
   alSalir: () => void
   /** Para programas: se llama con lo que la persona dijo, después de guardar. */
   alConfirmar?: (hecha: Hecha) => void
-}> = ({ rutina: r, voz, pesoKg, alSalir, alConfirmar }) => {
+}> = ({ rutina: r, pesoKg, alSalir, alConfirmar }) => {
   const { activa, subir } = useCuenta()
   const t = useT()
   const c = useColores()
@@ -120,7 +119,7 @@ export const EnCurso: React.FC<{
     const segundos = Math.max(0, Math.round(hasta - saltado.current))
     const kcal = kcalRutina(r, pesoKg, segundos)
     setFin({ segundos, kcal })
-    if (voz) decir(t('rutinas.fin_voz', '¡Terminaste! ¿La hiciste?'))
+    decir(t('rutinas.fin_voz', '¡Terminaste! ¿La hiciste?'))
   }
 
   const confirmar = async (hecha: Hecha) => {
@@ -150,18 +149,16 @@ export const EnCurso: React.FC<{
     if (!ahora || !paso || !corriendo) return
     if (anuncio.current !== ahora.n) {
       anuncio.current = ahora.n
-      if (voz) {
-        decir(
-          paso.tipo === 'pausa' ? `${paso.nombre}. Sigue: ${siguiente?.nombre ?? ''}` : `${paso.nombre}. ${paso.como}`,
-        )
-      }
+      decir(
+        paso.tipo === 'pausa' ? `${paso.nombre}. Sigue: ${siguiente?.nombre ?? ''}` : `${paso.nombre}. ${paso.como}`,
+      )
     }
     const resta = Math.ceil(ahora.resta)
     if (resta <= 3 && resta >= 1 && pitido.current !== ahora.n * 10 + resta) {
       pitido.current = ahora.n * 10 + resta
       pitar(resta === 1)
     }
-  }, [ahora, paso, siguiente, corriendo, voz])
+  }, [ahora, paso, siguiente, corriendo])
 
   useEffect(() => {
     if (s >= total && !fin) terminar(total)
@@ -296,7 +293,7 @@ export const EnCurso: React.FC<{
               <Texto tam="mini" color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
                 {t('rutinas.siguiente', 'Siguiente')}
               </Texto>
-              <Texto peso="fuerte">{t('rutinas.sigue', 'Sigue: {n}', { n: siguiente.nombre })}</Texto>
+              <Texto peso="fuerte">{siguiente.nombre}</Texto>
             </View>
             <Texto tam="destacado" peso="cifra" color={c.tinta2}>
               {aReloj(siguiente.seg)}
@@ -364,5 +361,5 @@ export const PantallaRutina: React.FC<Comun & { id?: string }> = ({ id, ir, ajus
       </Pagina>
     )
   }
-  return <EnCurso rutina={r} voz={ajustes.voz} pesoKg={ajustes.pesoKg} alSalir={() => ir('planes')} />
+  return <EnCurso rutina={r} pesoKg={ajustes.pesoKg} alSalir={() => ir('planes')} />
 }

@@ -47,6 +47,7 @@ export const Portada: React.FC<Props> = (p) => {
             position: 'absolute',
             top: 16,
             left: 16,
+            maxWidth: '88%',
             backgroundColor: c.pastillaFoto,
             borderRadius: RADIO.pastilla,
             paddingHorizontal: 12,

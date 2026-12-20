@@ -71,7 +71,13 @@ const SEMANA = {
     protectores: 1,
     hoyHecho: false,
     hoyProtegido: false,
-    actividad: { '2026-03-02': 20, '2026-03-03': 25, '2026-03-04': 4 },
+    metas: { minutos: 20, kcal: 100, pasos: 2000, km: null },
+    metasDePartida: true,
+    actividad: {
+      '2026-03-02': { minutos: 20, kcal: 110, pasos: 2300, km: 1.6, parte: 100 },
+      '2026-03-03': { minutos: 25, kcal: 120, pasos: 2500, km: 1.9, parte: 100 },
+      '2026-03-04': { minutos: 10, kcal: 50, pasos: 2000, km: 0.6, parte: 66 },
+    },
     protegidos: ['2026-03-01'],
   },
 }
@@ -369,7 +375,7 @@ it('llena sus datos, recibe un plan, entrena la sesión y queda en el servidor y
   expect(de('/perfil/plan')[0].cuerpo).toMatchObject({ id: 'primeros-pasos', nivel: 'principiante', semana: 1 })
 
   await tocar('Empezar')
-  expect(screen.getByText('Bluetooth apagado')).toBeTruthy()
+  expect(screen.getByText(/^No se pudo conectar/)).toBeTruthy()
   cintaCerca = true
   await tocar('Empezar')
   await avanzar(1000)
@@ -390,7 +396,7 @@ it('llena sus datos, recibe un plan, entrena la sesión y queda en el servidor y
   expect(de(`/sesion/sensacion/${String(subida.id)}`)[0].cuerpo).toEqual({ sensacion: 'dolor' })
   expect(de('/perfil/plan')[2].cuerpo).toMatchObject({ hechas: [{ sesion: 1, dolor: 5 }] })
   await tocar('Listo')
-  expect(screen.getByText(/semana 1, sesión 2/)).toBeTruthy()
+  expect(screen.getByText(/semana 1, sesión 2/i)).toBeTruthy()
 })
 
 it('filtra los planes por objetivo, nivel y tipo, y dice cuánto corre', async () => {
@@ -636,9 +642,9 @@ it('perfil: pausa, recordatorio, límites, idioma y cambio de persona', async ()
 
   await tocar('Recordatorio')
   await tocar('Días: M')
-  await tocar('Subir hora')
+  await tocar('Hora: 5 min después')
   await tocar('Guardar')
-  expect(de('/recordatorio/save')[0].cuerpo).toMatchObject({ dias: [1, 2, 3, 5], hora: '20:30' })
+  expect(de('/recordatorio/save')[0].cuerpo).toMatchObject({ dias: [1, 2, 3, 5], hora: '19:35' })
   await tocar(/Volver a Perfil/)
 
   await tocar(/^Cinta y límites/)
@@ -970,42 +976,59 @@ it('mi ciclo no aparece para quien marcó masculino', async () => {
   expect(screen.queryByText('Mi ciclo')).toBeNull()
 })
 
-it('mis metas: sin metas no hay anillos; al ponerlas, Hoy muestra lo hecho contra cada una', async () => {
-  servidor['/sesion/all'] = {
-    content: [
-      {
-        id: 'h1',
-        dia: '2026-03-04',
-        nombre: 'Cuesta',
-        segundos: 1800,
-        segundosActivos: 1500,
-        distanciaM: 2400,
-        kcal: 150,
-        pasos: 3200,
-      },
-    ],
-    page: 0,
-    totalPages: 1,
-    totalElements: 1,
-  }
+it('mis metas: hay unas de partida, se ven como anillos en Hoy y se cambian desde ahí', async () => {
   await conPerfil()
-  expect(screen.queryByText('Tu día')).toBeNull()
-  await pestana('Perfil')
-  await tocar(/^Mis metas/)
-  await tocar('Poner meta: Minutos activos')
-  await tocar('Poner meta: Pasos en la cinta')
-  await tocar('Subir pasos en la cinta')
-  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { metas: { minutosDia: 30, pasosDia: 4500 } } })
-  await tocar('Quitar esta meta: Pasos en la cinta')
-  expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ entreno: { metas: { minutosDia: 30 } } })
-  expect(de('/perfil/save').at(-1)?.cuerpo.entreno).not.toHaveProperty('metas.pasosDia')
-  for (let n = 0; n < 7; n++) await tocar('Subir minutos activos')
+  expect(screen.getByText('Tus anillos: 1 de 3')).toBeTruthy()
+  expect(screen.getByText('10 / 20 min')).toBeTruthy()
+  expect(screen.getByText('2.000 / 2.000')).toBeTruthy()
+  await tocar('Editar mis metas')
+  expect(screen.getByText(/Estas son para empezar/)).toBeTruthy()
+  await tocar('Subir minutos de entreno')
+  /* Al tocar una, las demás se quedan como suyas. */
+  expect(de('/perfil/save').at(-1)?.cuerpo).toHaveProperty('entreno.metas', {
+    minutosDia: 25,
+    kcalDia: 100,
+    pasosDia: 2000,
+  })
+  expect(screen.queryByText(/Estas son para empezar/)).toBeNull()
+  await tocar('Tus anillos: Pasos')
+  await tocar('Tus anillos: Calorías')
+  expect(de('/perfil/save').at(-1)?.cuerpo).toHaveProperty('entreno.metas', { minutosDia: 25 })
+  /* La última no se puede quitar. */
+  const antes = de('/perfil/save').length
+  await tocar('Tus anillos: Minutos de entreno')
+  expect(de('/perfil/save')).toHaveLength(antes)
+  await tocar('Tus anillos: Distancia')
+  expect(de('/perfil/save').at(-1)?.cuerpo).toHaveProperty('entreno.metas', { minutosDia: 25, kmDia: 3 })
+  for (let n = 0; n < 8; n++) await tocar('Subir minutos de entreno')
   expect(screen.getByText(/mucho más de lo habitual/)).toBeTruthy()
   await tocar('Subir días de entreno')
   expect(de('/perfil/save').at(-1)?.cuerpo).toMatchObject({ diasSemana: 4 })
-  await pestana('Hoy')
-  expect(screen.getByText(/0 de 1 metas/)).toBeTruthy()
-  expect(screen.getByText(/25 \/ 65 min/)).toBeTruthy()
+})
+
+it('anillos cerrados: lo dice, y en un día sin caminadora no pide pasos', async () => {
+  servidor['/semana/mia'] = {
+    ...SEMANA,
+    rachaDias: {
+      ...SEMANA.rachaDias,
+      hoyHecho: true,
+      actividad: { '2026-03-04': { minutos: 30, kcal: 140, pasos: 0, km: 0, parte: 100 } },
+    },
+  }
+  await conPerfil()
+  expect(screen.getByText('¡Cerraste tus anillos!')).toBeTruthy()
+  expect(screen.queryByText(/2\.000/)).toBeNull()
+})
+
+it('avisos: de fábrica solo vibra; con voz encendida sí habla', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar(/^Cinta y límites/)
+  expect(screen.getByRole('button', { name: /Solo vibra$/, selected: true })).toBeTruthy()
+  await tocar(/^¿No suena tu música/)
+  expect(screen.getByText(/conectada como audio o parlante/)).toBeTruthy()
+  await tocar(/Voz y pitidos$/)
+  expect(screen.getByRole('button', { name: /Voz y pitidos$/, selected: true })).toBeTruthy()
 })
 
 it('rutina corta: si sale antes del minuto no guarda nada', async () => {
@@ -1338,7 +1361,10 @@ it('racha por días: tocarla abre el calendario; el protector se usa y se devuel
   await tocar(/^Racha: 12 días/)
   expect(screen.getByText('12 días de racha')).toBeTruthy()
   expect(screen.getByText('La mejor: 20 días')).toBeTruthy()
-  expect(screen.getByLabelText(/^3 .*mar.*: 25 min$/)).toBeTruthy()
+  expect(screen.getByLabelText(/^3 .*mar.*: anillos cerrados$/)).toBeTruthy()
+  expect(screen.getByLabelText(/^4 .*mar.*: 66 % de los anillos$/)).toBeTruthy()
+  await tocar(/^3 .*mar.*: anillos cerrados$/)
+  expect(screen.getByText(/25 min · 120 kcal · 2\.500 pasos · 1\.9 km/)).toBeTruthy()
   expect(screen.getByLabelText(/^1 .*mar.*: protegido$/)).toBeTruthy()
   await tocar('Mes anterior')
   await tocar('Cerrar')

@@ -1,82 +1,62 @@
-/* Los anillos de hoy, como en FitShow y el reloj: minutos activos, kcal, pasos y distancia, cada uno contra la meta
-   que puso la persona. Sin meta no hay anillo: se muestra solo lo hecho. Kcal y pasos son estimados ("≈"). */
+/* Los anillos de hoy, como en el reloj: uno por meta. Cerrarlos todos es lo que hace que el día cuente. */
 import React from 'react'
 
 import { View } from 'react-native'
 
 import { useT } from '@contextos/Idioma'
-import { useDatos } from '@hooks/useDatos'
-import { CLAVE, Metas, Metrica, NOMBRE_METRICA, RANGOS, formatear, parteDeMeta, totalesDelDia } from '@logica/metas'
-import { PALETAS, RADIO, useColores } from '@tema'
+import { Metas, NOMBRE_METRICA, RANGOS, Totales, anillosDe, formatear } from '@logica/metas'
+import { PALETAS, useColores } from '@tema'
 
-import { Anillos, UnAnillo } from './Anillos'
+import { Anillos } from './Anillos'
 import { Boton } from './Boton'
-import { Mascota } from './Mascota'
 import { Texto } from './Texto'
 
-const ORDEN: Metrica[] = ['minutos', 'kcal', 'pasos', 'km']
+const COLOR = {
+  minutos: PALETAS.anillos[0],
+  kcal: PALETAS.anillos[1],
+  pasos: PALETAS.anillos[2],
+  km: PALETAS.anillos[3],
+}
 
-export const AnillosDelDia: React.FC<{ metas: Metas | undefined; hoy: string; alPonerMetas: () => void }> = ({
+export const AnillosDelDia: React.FC<{ metas: Metas; hecho: Totales; alEditar?: () => void }> = ({
   metas,
-  hoy,
-  alPonerMetas,
+  hecho,
+  alEditar,
 }) => {
   const c = useColores()
   const t = useT()
-  const { dato } = useDatos('hoy-sesiones', (api) => api.historial(0))
-  const totales = totalesDelDia(dato?.content ?? [], hoy)
-  const conMeta = ORDEN.filter((m) => metas?.[CLAVE[m]])
-  const anillos: UnAnillo[] = conMeta.map((m) => {
-    const r = RANGOS[m]
-    const meta = metas?.[CLAVE[m]] ?? 0
-    return {
-      nombre: t(`metas.${m}`, NOMBRE_METRICA[m]),
-      texto: `${r.estimada ? '≈ ' : ''}${formatear(m, totales[m])} / ${formatear(m, meta)} ${r.unidad}`,
-      parte: parteDeMeta(metas, m, totales) ?? 0,
-      colores: PALETAS.anillos[ORDEN.indexOf(m)],
-    }
-  })
-  /* Sin culpa: si la última sesión fue hace 7 días o más, la bienvenida es alegre y propone poco. */
-  const ultima = dato?.content?.[0]?.dia
-  const vuelve =
-    !!ultima && ultima !== hoy && (Date.parse(`${hoy}T12:00:00`) - Date.parse(`${ultima}T12:00:00`)) / 864e5 >= 7
-  const cumplidas = conMeta.filter((m) => (parteDeMeta(metas, m, totales) ?? 0) >= 1).length
+  const lista = anillosDe(metas, hecho)
+  const cerrados = lista.filter((a) => a.parte >= 1).length
   return (
-    <View style={{ borderRadius: RADIO.panel, padding: 16, gap: 12, backgroundColor: c.superficie }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Texto tam="destacado" peso="cifra" nivel={2} style={{ flex: 1, textTransform: 'uppercase' }}>
-          {t('hoy.tu_dia', 'Tu día')}
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+        <Texto peso="fuerte" style={{ flex: 1 }} color={cerrados === lista.length ? c.accion : c.tinta}>
+          {cerrados === lista.length
+            ? t('hoy.cerrados', '¡Cerraste tus anillos!')
+            : t('hoy.van', 'Tus anillos: {n} de {m}', { n: cerrados, m: lista.length })}
         </Texto>
-        {conMeta.length > 0 && (
-          <Texto tam="nota" color={c.tinta2}>
-            {t('hoy.cumplidas', '{n} de {m} metas', { n: cumplidas, m: conMeta.length })}
-          </Texto>
+        {alEditar && (
+          <Boton
+            texto={t('hoy.editar_metas', 'Editar')}
+            etiqueta={t('hoy.editar_metas_x', 'Editar mis metas')}
+            icono="editar"
+            clase="plano"
+            tam={16}
+            alto={44}
+            alTocar={alEditar}
+          />
         )}
       </View>
-      {conMeta.length > 0 && cumplidas === conMeta.length && (
-        <Mascota
-          pose="celebra"
-          tam={72}
-          dice={t('hoy.anillos_cerrados', '¡Cerraste tus anillos de hoy! Medido, no regalado.')}
-        />
-      )}
-      {vuelve && (
-        <Mascota pose="hola" tam={72} dice={t('hoy.volviste', '¡Volviste! Hoy algo suave: 15 minutos ya cuentan.')} />
-      )}
-      {conMeta.length ? (
-        <Anillos anillos={anillos} tam={132} leyenda="lado" />
-      ) : (
-        <>
-          <Texto tam="nota" color={c.tinta2}>
-            {t(
-              'hoy.sin_metas',
-              'Hoy llevas {min} min activos y {km} km. Pon tus metas del día y te muestro los anillos.',
-              { min: totales.minutos, km: formatear('km', totales.km) },
-            )}
-          </Texto>
-          <Boton texto={t('hoy.poner_metas', 'Poner mis metas')} alTocar={alPonerMetas} />
-        </>
-      )}
+      <Anillos
+        tam={124}
+        leyenda="lado"
+        anillos={lista.map((a) => ({
+          nombre: t(`metas.${a.metrica}`, NOMBRE_METRICA[a.metrica]),
+          texto: `${formatear(a.metrica, a.hecho)} / ${formatear(a.metrica, a.meta)}${a.metrica === 'pasos' ? '' : ` ${RANGOS[a.metrica].unidad}`}`,
+          parte: a.parte,
+          colores: COLOR[a.metrica],
+        }))}
+      />
     </View>
   )
 }

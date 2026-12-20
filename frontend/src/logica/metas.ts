@@ -1,9 +1,7 @@
-/* Metas que pone la persona, como en FitShow: minutos activos, kcal activas, pasos y distancia por día, y minutos
-   por semana. Nada se da por cumplido sin medirlo: minutos y distancia salen de la cinta (o de una rutina que la
-   persona confirmó); kcal y pasos son estimaciones y van con "≈".
+/* Metas de cada día (los anillos) y de la semana. Quien no pone las suyas empieza con unas de partida, que da el
+   servidor. Un día cuenta para la racha cuando se cierran todos sus anillos. Nada se da por cumplido sin medirlo:
+   los minutos, la distancia y las kcal son los de la caminadora (o de una rutina que la persona confirmó).
    Rangos: OMS 2020 / ACSM (150-300 min por semana; más para bajar de peso), con un máximo absoluto por seguridad. */
-import type { SesionServidor } from '@servicios/casa'
-
 import { aMiles } from './formato'
 
 export type Metrica = 'minutos' | 'kcal' | 'pasos' | 'km'
@@ -31,7 +29,7 @@ export interface Rango {
 export const RANGOS: Record<Metrica | 'semana', Rango> = {
   minutos: { min: 10, aviso: 60, max: 120, paso: 5, propuesta: 30, unidad: 'min', estimada: false },
   kcal: { min: 50, aviso: 600, max: 1000, paso: 25, propuesta: 200, unidad: 'kcal', estimada: true },
-  pasos: { min: 1000, aviso: 10000, max: 20000, paso: 500, propuesta: 4000, unidad: 'pasos', estimada: true },
+  pasos: { min: 1000, aviso: 10000, max: 20000, paso: 500, propuesta: 4000, unidad: '', estimada: true },
   km: { min: 0.5, aviso: 8, max: 15, paso: 0.5, propuesta: 3, unidad: 'km', estimada: false },
   semana: { min: 60, aviso: 300, max: 420, paso: 10, propuesta: 150, unidad: 'min', estimada: false },
 }
@@ -44,9 +42,9 @@ export const CLAVE: Record<Metrica, keyof Metas> = {
 }
 
 export const NOMBRE_METRICA: Record<Metrica, string> = {
-  minutos: 'Minutos activos',
-  kcal: 'Calorías activas',
-  pasos: 'Pasos en la cinta',
+  minutos: 'Minutos de entreno',
+  kcal: 'Calorías',
+  pasos: 'Pasos',
   km: 'Distancia',
 }
 
@@ -61,24 +59,49 @@ export interface Totales {
   pasos: number
   km: number
 }
+export const NADA: Totales = { minutos: 0, kcal: 0, pasos: 0, km: 0 }
 
-/** Lo de un día: minutos activos (o todos, en entrenos viejos), kcal activas, pasos estimados y km. */
-export const totalesDelDia = (sesiones: readonly SesionServidor[], dia: string): Totales => {
-  const delDia = sesiones.filter((s) => s.dia === dia)
-  const suma = (f: (s: SesionServidor) => number) => delDia.reduce((a, s) => a + f(s), 0)
-  return {
-    minutos: Math.floor(suma((s) => s.segundosActivos ?? s.segundos) / 60),
-    kcal: Math.round(suma((s) => s.kcal)),
-    pasos: Math.round(suma((s) => s.pasos ?? 0)),
-    km: Math.round(suma((s) => s.distanciaM) / 100) / 10,
-  }
+const ORDEN: Metrica[] = ['minutos', 'kcal', 'pasos', 'km']
+/** Si solo hay metas de caminadora y hoy hizo otra cosa. La misma del servidor. */
+const MINUTOS_SIN_CINTA = 20
+
+export interface AnilloDeMeta {
+  metrica: Metrica
+  hecho: number
+  meta: number
+  /** De 0 a 1. */
+  parte: number
 }
 
-/** De 0 a 1; null si la persona no puso esa meta. */
-export const parteDeMeta = (metas: Metas | undefined, m: Metrica, t: Totales): number | null => {
-  const meta = metas?.[CLAVE[m]]
-  return meta ? Math.min(1, t[m] / meta) : null
+/** Los anillos de un día. En un día de fuerza o de rutina no se piden pasos ni distancia: ahí nadie los mide. */
+export const anillosDe = (metas: Metas | undefined, h: Totales): AnilloDeMeta[] => {
+  const deFuera = h.minutos > 0 && h.km === 0
+  const pide = (m: Metrica) =>
+    !(
+      (m === 'km' && deFuera) ||
+      (m === 'pasos' && h.minutos > 0 && h.pasos === 0) ||
+      (m === 'kcal' && h.minutos > 0 && h.kcal === 0)
+    )
+  const uno = (metrica: Metrica, meta: number) => ({
+    metrica,
+    hecho: h[metrica],
+    meta,
+    parte: Math.min(1, h[metrica] / meta),
+  })
+  const lista = ORDEN.flatMap((m) => {
+    const meta = metas?.[CLAVE[m]]
+    return meta && pide(m) ? [uno(m, meta)] : []
+  })
+  return lista.length || h.minutos === 0 ? lista : [uno('minutos', MINUTOS_SIN_CINTA)]
 }
+
+/** Como las manda el servidor, en la forma del perfil. */
+export const metasDe = (m: Partial<Record<Metrica, number | null>> | undefined): Metas => ({
+  ...(m?.minutos ? { minutosDia: m.minutos } : {}),
+  ...(m?.kcal ? { kcalDia: m.kcal } : {}),
+  ...(m?.pasos ? { pasosDia: m.pasos } : {}),
+  ...(m?.km ? { kmDia: m.km } : {}),
+})
 
 export const formatear = (m: Metrica, v: number): string =>
   m === 'pasos' ? aMiles(v) : m === 'km' ? String(Math.round(v * 10) / 10) : String(v)

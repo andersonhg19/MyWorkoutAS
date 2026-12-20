@@ -189,7 +189,7 @@ export const FilaConArte: React.FC<PropsFila> = ({ tipo, titulo, sub, etiqueta, 
         <Arte tipo={tipo} radio={RADIO.control} sombra={false} semilla={titulo} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Texto peso="fuerte" numberOfLines={1}>
+        <Texto peso="fuerte" numberOfLines={2}>
           {titulo}
         </Texto>
         {sub && (

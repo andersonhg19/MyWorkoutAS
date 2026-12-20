@@ -150,7 +150,10 @@ const FichaTecnica: React.FC<{ ejercicio: Ejercicio; abierta?: boolean }> = ({ e
   const c = useColores()
   const t = useT()
   const leer = () =>
-    decir([e.nombre, e.tecnica.preparacion, ...e.tecnica.pasos, `Cuidado: ${e.tecnica.errores.join('. ')}`].join('. '))
+    decir(
+      [e.nombre, e.tecnica.preparacion, ...e.tecnica.pasos, `Cuidado: ${e.tecnica.errores.join('. ')}`].join('. '),
+      true,
+    )
   return (
     <Acordeon
       titulo={t('fuerza.como', 'Cómo se hace')}
@@ -398,7 +401,7 @@ const DetallePrograma: React.FC<{ id: string; ir: (r: string) => void }> = ({ id
       <Panel>
         <Texto>{p.paraQuien}</Texto>
         <Texto tam="nota" color={c.tinta2}>
-          {p.sesiones.map((s) => `${s.id}: ${s.nombre}`).join(' · ')}
+          {p.sesiones.map((s) => (s.nombre.startsWith(`${s.id} · `) ? s.nombre : `${s.id} · ${s.nombre}`)).join('\n')}
         </Texto>
         <Texto tam="nota" color={c.tinta2}>
           {p.progresion.texto}
@@ -507,7 +510,10 @@ const InicioFuerza: React.FC<Comun> = ({ ir }) => {
             grupo="fuerza"
             semilla={`${programa.id}${sesion.plantilla}`}
             encima={`${programa.nombre} · semana ${mia.semana} de ${programa.semanas}`}
-            titulo={t('fuerza.sesion_titulo', 'Sesión {a}: {n}', { a: sesion.plantilla, n: sesion.nombre })}
+            titulo={t('fuerza.sesion_titulo', 'Sesión {a}: {n}', {
+              a: sesion.plantilla,
+              n: sesion.nombre.replace(/^[A-Z] · /, ''),
+            })}
             sub={`${sesion.ejercicios.length} ejercicios · ~${sesion.minutos} min${fase}`}
             boton={t('fuerza.empezar', 'Empezar')}
             alTocar={() => ir('planes/fuerza-sesion')}
@@ -658,7 +664,7 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
     const u = mia?.ultimas?.[actual.ejercicio.id]
     setReps(actual.ejercicio.tipo === 'tiempo' ? (u?.seg ?? actual.segMin) : (u?.reps ?? actual.repsMin))
     setKg(u?.kg ?? 0)
-    if (ajustes.voz) decir(`${actual.ejercicio.nombre}. ${actual.series} series`)
+    decir(`${actual.ejercicio.nombre}. ${actual.series} series`)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de ejercicio
   }, [idActual])
 
@@ -681,7 +687,6 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
     return (
       <EnCurso
         rutina={rutina}
-        voz={ajustes.voz}
         pesoKg={kgCuerpo}
         alSalir={() => ir('planes/fuerza')}
         alConfirmar={(hecha) => {
@@ -695,7 +700,7 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
     const segundos = Math.round((Date.now() - inicio.getTime()) / 1000)
     const kcal = kcalNetasSesion(sesion, kgCuerpo, segundos / 60).kcal
     setFin({ segundos, kcal })
-    if (ajustes.voz) decir(t('fuerza.voz_fin', '¡Terminaste! ¿La hiciste completa?'))
+    decir(t('fuerza.voz_fin', '¡Terminaste! ¿La hiciste completa?'))
   }
 
   const confirmar = async (hecha: Hecha) => {
@@ -791,7 +796,7 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
     if (serie < actual.series) {
       setCurso({ ...curso, series: nuevas, serie: serie + 1 })
       setDescanso(actual.descanso)
-      if (ajustes.voz) decir(`Descansa ${actual.descanso} segundos`)
+      decir(`Descansa ${actual.descanso} segundos`)
     } else if (n < sesion.ejercicios.length - 1) {
       setCurso({ ...curso, series: nuevas, n: n + 1, serie: 1 })
       setDescanso(Math.min(actual.descanso, 90))
@@ -858,7 +863,7 @@ const SesionGuiada: React.FC<Comun> = ({ ir, ajustes }) => {
             alCambiar={setReps}
           />
           <Contador
-            rotulo={t('fuerza.peso_kg', 'Peso extra (0 = tu cuerpo o banda)')}
+            rotulo={t('fuerza.peso_extra', 'Peso extra')}
             valor={kg}
             unidad="kg"
             min={0}

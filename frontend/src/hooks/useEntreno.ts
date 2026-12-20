@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Cinta, SimuladorCinta, abrirEnlace, conectarCinta, elegirCinta } from '@cinta'
 import { anotarCinta, tomarBitacora } from '@cinta/bitacora'
 import { useCuenta } from '@contextos/Cuenta'
+import { useT } from '@contextos/Idioma'
 import {
   Ajustes,
   SesionGuardada,
@@ -71,6 +72,7 @@ const aGuardada = ({ id, usuario, sesion: s, nombre, entreno, prueba }: EnCurso)
 })
 
 export const useEntreno = (ajustes: Ajustes) => {
+  const t = useT()
   const { api, activa, subir } = useCuenta()
   const [cinta, setCinta] = useState<Cinta | null>(null)
   const [conectando, setConectando] = useState(false)
@@ -103,7 +105,13 @@ export const useEntreno = (ajustes: Ajustes) => {
       prueba.current = dePrueba
       return nueva
     } catch (e) {
-      setError(mensaje(e))
+      /* Lo técnico queda en la bitácora; la persona lee qué hacer. */
+      setError(
+        t(
+          'cinta.no_conecto',
+          'No se pudo conectar. Enciende el Bluetooth, acerca el teléfono a la caminadora y prueba otra vez.',
+        ),
+      )
       anotarCinta(`!! al conectar: ${textoDeError(e)}`)
       const lineas = tomarBitacora()
       if (api && !dePrueba && lineas.length) void api.bitacoraCinta(lineas).catch(() => undefined)

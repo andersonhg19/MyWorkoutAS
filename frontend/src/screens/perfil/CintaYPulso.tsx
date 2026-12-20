@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
 import { Aviso, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
@@ -59,13 +60,13 @@ export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entr
           />
         )}
         <Opciones
-          rotulo={t('cinta.voz', 'Voz que avisa los cambios')}
-          valor={ajustes.voz}
+          rotulo={t('cinta.avisos', 'Cómo avisa la app')}
+          valor={ajustes.sonido === true}
           opciones={[
-            [true, t('comun.encendida', 'Encendida')],
-            [false, t('comun.apagada', 'Apagada')],
+            [false, t('cinta.solo_vibra', 'Solo vibra')],
+            [true, t('cinta.con_voz', 'Voz y pitidos')],
           ]}
-          alElegir={(voz) => alAjustar({ voz })}
+          alElegir={(sonido) => alAjustar({ sonido })}
         />
         <Opciones
           rotulo={t('cinta.mascota', 'Chadacami en pantalla')}
@@ -77,6 +78,19 @@ export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entr
           alElegir={(mascota) => alAjustar({ mascota })}
         />
       </Panel>
+      <Acordeon
+        titulo={t('sonido.titulo', '¿No suena tu música o YouTube?')}
+        resumen={t('sonido.resumen', 'Tres cosas para mirar')}
+      >
+        <Texto>
+          {t(
+            'sonido.uno',
+            '1. En el Bluetooth del teléfono, mira si la caminadora aparece conectada como audio o parlante. Si es así, desconéctala ahí: el sonido se estaba yendo para allá.',
+          )}
+        </Texto>
+        <Texto>{t('sonido.dos', '2. Cierra YouTube del todo y ábrelo otra vez.')}</Texto>
+        <Texto>{t('sonido.tres', '3. Deja los avisos en «Solo vibra»: así esta app no usa el sonido.')}</Texto>
+      </Acordeon>
       <Panel titulo={t('cinta.idioma', 'Idioma de la cinta')}>
         <Texto>{t('cinta.idioma_nota', 'Cámbialo solo si no obedece, y vuelve a conectar después.')}</Texto>
         <Opciones

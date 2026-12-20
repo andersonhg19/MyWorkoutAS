@@ -33,6 +33,7 @@ import { ProveedorColores, coloresDe, useColores } from '@tema'
 import BarlowCondensed_700Bold from '@tema/fuentes/BarlowCondensed_700Bold.woff2'
 import Barlow_500Medium from '@tema/fuentes/Barlow_500Medium.woff2'
 import Barlow_700Bold from '@tema/fuentes/Barlow_700Bold.woff2'
+import { ponerSonido } from '@utils/dispositivo'
 
 import type { SesionDePlan } from './src/planes'
 
@@ -159,7 +160,6 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
         nombre={curso.nombre}
         tramos={curso.tramos}
         topes={ajustes}
-        voz={ajustes.voz}
         aviso={entrenando.error}
         reconectando={entrenando.conectando}
         alTerminar={() => void entrenando.terminar()}
@@ -232,6 +232,7 @@ export default function App() {
   const c = useColores()
   const [ajustes, setAjustes] = useState<Ajustes>(AJUSTES_INICIALES)
   useEffect(() => void leerAjustes().then(setAjustes), [])
+  useEffect(() => ponerSonido(ajustes.sonido === true), [ajustes.sonido])
   const ajustar = (x: Partial<Ajustes>) =>
     setAjustes((a) => {
       const nuevo = { ...a, ...x }

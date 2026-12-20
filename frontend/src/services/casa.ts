@@ -1,7 +1,7 @@
 /* Todo lo que la web le pide al servidor con sesión. */
 import type { SesionGuardada } from '@logica/almacen'
 import type { Medida } from '@logica/cuerpo'
-import type { Metas } from '@logica/metas'
+import type { Metas, Metrica, Totales } from '@logica/metas'
 import type { MiPlan } from '@logica/miPlan'
 import type { Muestra } from '@sesion'
 
@@ -64,14 +64,18 @@ export interface Pausa {
   motivo?: string | null
 }
 export interface RachaDias {
-  /** Días entrenados sin fallar una semana. */
+  /** Días con los anillos cerrados, sin fallar una semana. */
   dias: number
   mejor: number
   protectores: number
   hoyHecho: boolean
   hoyProtegido: boolean
-  /** AAAA-MM-DD → minutos. */
-  actividad: Record<string, number>
+  /** Las que rigen hoy; null = esa no la quiere. */
+  metas: Record<Metrica, number | null>
+  /** No ha puesto las suyas: son las que propone la app. */
+  metasDePartida: boolean
+  /** AAAA-MM-DD → lo hecho ese día. `parte`: 0 a 100, 100 = anillos cerrados. */
+  actividad: Record<string, Totales & { parte: number }>
   protegidos: string[]
 }
 export interface MiSemana {

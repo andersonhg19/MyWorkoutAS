@@ -13,7 +13,7 @@ export const useEstadoSesion = (s: Sesion): EstadoSesion =>
  * Voz, pantalla encendida y red de seguridad si la app se cierra con la banda andando. Pasar a otra app (música, un
  * video) NO la detiene: la máquina sigue contando y al volver se recupera todo. Ahí mandan su botón y la llave.
  */
-export const useAcompanar = (s: Sesion, voz: boolean) => {
+export const useAcompanar = (s: Sesion) => {
   useEffect(() => mantenerPantalla(), [])
   useEffect(() => {
     const alIrse = () => {
@@ -29,14 +29,14 @@ export const useAcompanar = (s: Sesion, voz: boolean) => {
   useEffect(
     () =>
       s.alAnunciar((a) => {
-        if (a.tipo === 'cuenta' && voz) pitar()
+        if (a.tipo === 'cuenta') pitar()
         if (a.tipo === 'cambio') {
-          if (voz) pitar(true)
-          if (voz && a.tramo.aviso) decir(`${a.tramo.aviso}. ${a.tramo.velocidad.toFixed(1)} kilómetros por hora`)
+          pitar(true)
+          if (a.tramo.aviso) decir(`${a.tramo.aviso}. ${a.tramo.velocidad.toFixed(1)} kilómetros por hora`)
         }
-        if (a.tipo === 'plan-terminado' && voz) decir('Terminaste. La banda se está deteniendo')
+        if (a.tipo === 'plan-terminado') decir('Terminaste. La banda se está deteniendo')
       }),
-    [s, voz],
+    [s],
   )
 
   useEffect(() => {

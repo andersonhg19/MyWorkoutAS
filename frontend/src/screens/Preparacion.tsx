@@ -214,7 +214,8 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
               />
             )}
             <Boton
-              texto={
+              texto={hecha ? t('pruebas.no_hice', 'No la hice') : t('pruebas.la_hice_corto', 'La hice')}
+              etiqueta={
                 hecha
                   ? t('pruebas.no_hice', 'No la hice')
                   : t('pruebas.la_hice', 'La hice: anotar {n}', { n: d.nombre })

@@ -27,41 +27,56 @@ export const mantenerPantalla = (): (() => void) => {
 }
 
 /**
- * La música y los videos de otra app son de la persona: con la app en segundo plano no se hace ningún ruido, y el canal
- * de sonido se suelta apenas termina (si queda abierto, el teléfono puede no dejar sonar a los demás).
+ * La música y los videos de otra app son de la persona. De fábrica la app NO abre el canal de sonido del teléfono: avisa
+ * vibrando. Solo suena si la persona lo enciende, nunca en segundo plano, y suelta el canal apenas termina.
+ * Este es el único interruptor: ninguna pantalla decide por su cuenta.
  */
+let audio: AudioContext | null = null
+let conSonido = false
+export const ponerSonido = (si: boolean) => {
+  conSonido = si
+  if (!si) callar()
+}
 const enSilencio = () => document.visibilityState === 'hidden'
 const mezclarse = () => {
   const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession
   if (s) s.type = 'ambient'
 }
 
+let hablando = false
 export const callar = () => {
   try {
-    window.speechSynthesis.cancel()
+    /* Sin haber hablado no se toca el motor de voz: en algunos teléfonos eso ya baja la música. */
+    if (hablando) window.speechSynthesis.cancel()
   } catch {
     /* sin voz */
   }
+  hablando = false
   void audio?.close().catch(() => undefined)
   audio = null
 }
 
-export const decir = (texto: string) => {
-  if (enSilencio()) return
+/** `pedido`: la persona tocó «Léemelo»; ahí sí quiere oírlo. */
+export const decir = (texto: string, pedido = false) => {
+  if (enSilencio() || !(conSonido || pedido)) return
   try {
     mezclarse()
     const f = new SpeechSynthesisUtterance(texto)
     f.lang = 'es-CO'
     window.speechSynthesis.cancel()
+    hablando = true
+    f.onend = () => void (hablando = false)
     window.speechSynthesis.speak(f)
   } catch {
     /* sin voz */
   }
 }
 
-let audio: AudioContext | null = null
+/** Un aviso corto: vibra siempre que se pueda, y pita solo con el sonido encendido. */
 export const pitar = (agudo = false) => {
   if (enSilencio()) return
+  vibrar(agudo ? 250 : 80)
+  if (!conSonido) return
   try {
     mezclarse()
     const mio = (audio ??= new AudioContext())

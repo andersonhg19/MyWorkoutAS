@@ -16,7 +16,7 @@ import Svg, {
 } from 'react-native-svg'
 
 import type { ClaveMedida } from '@logica/cuerpo'
-import { useColores } from '@tema'
+import { FUENTE, useColores } from '@tema'
 
 export interface Marca {
   clave: ClaveMedida
@@ -78,14 +78,21 @@ export const FiguraCuerpo: React.FC<{ marcas: Marca[]; descripcion: string }> = 
             <G key={clave}>
               <Line x1={p.x} y1={p.y} x2={xl} y2={p.y} stroke={c.tinta2} strokeWidth={1.5} strokeDasharray="3 4" />
               <Circle cx={p.x} cy={p.y} r={5} fill={c.tinta} />
-              <SvgTexto x={xt} y={p.y - 8} fill={c.tinta2} fontSize={14} textAnchor={ancla}>
+              <SvgTexto x={xt} y={p.y - 8} fill={c.tinta2} fontFamily={FUENTE.texto} fontSize={18} textAnchor={ancla}>
                 {m.nombre}
               </SvgTexto>
-              <SvgTexto x={xt} y={p.y + 12} fill={c.tinta} fontSize={17} fontWeight="bold" textAnchor={ancla}>
+              <SvgTexto x={xt} y={p.y + 14} fill={c.tinta} fontFamily={FUENTE.fuerte} fontSize={21} textAnchor={ancla}>
                 {m.valor ?? '—'}
               </SvgTexto>
               {m.cambio && (
-                <SvgTexto x={xt} y={p.y + 30} fill={color(m.sentido)} fontSize={13} textAnchor={ancla}>
+                <SvgTexto
+                  x={xt}
+                  y={p.y + 34}
+                  fill={color(m.sentido)}
+                  fontFamily={FUENTE.texto}
+                  fontSize={18}
+                  textAnchor={ancla}
+                >
                   {m.cambio}
                 </SvgTexto>
               )}

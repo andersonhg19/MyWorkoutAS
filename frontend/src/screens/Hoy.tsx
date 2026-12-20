@@ -6,7 +6,6 @@ import { duracionRutina, sugerida } from '@rutinas'
 
 import { Cinta, hayBluetooth } from '@cinta'
 import { Acordeon } from '@componentes/Acordeon'
-import { AnillosDelDia } from '@componentes/AnillosDelDia'
 import { grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
@@ -38,15 +37,6 @@ import { PesoDeHoy } from './PesoDeHoy'
 import { rutaSesion } from './SesionPlan'
 import type { Comun } from './comun'
 import { BloqueRacha, UsarProtector } from './hoy/Racha'
-
-/** Los anillos del día salen solo si la persona se puso metas; sin ellas, Hoy queda más limpio. */
-const MiDia: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
-  const { perfil } = useCuenta()
-  const { dato: s } = useDatos('semana', (api) => api.miSemana())
-  const metas = perfil?.entreno.metas
-  if (!s || !metas || !(metas.minutosDia || metas.kcalDia || metas.pasosDia || metas.kmDia)) return null
-  return <AnillosDelDia metas={metas} hoy={s.hoy} alPonerMetas={() => ir('perfil/metas')} />
-}
 
 /** Cuánto sube o baja cada toque de − y +. */
 const PASO_META: Record<TipoMeta, number> = { min: 5, km: 0.5, kcal: 50, pasos: 500 }
@@ -373,7 +363,10 @@ const Propuesta: React.FC<Comun> = (p) => {
           grupo={plan ? grupoDePlan(plan) : 'caminar'}
           semilla={`${x.sesion.id}-${aFecha()}`}
           encima={aDiaLargo()}
-          titulo={x.sesion.name}
+          titulo={t('hoy.semana_sesion', 'Semana {s}, sesión {n}', {
+            s: x.sesion.plan.semana,
+            n: x.sesion.plan.sesion,
+          })}
           sub={[plan?.nombre, `${min} min`].filter(Boolean).join(' · ')}
           boton={e.conectando ? t('cinta.conectando', 'Conectando…') : t('hoy.empezar', 'Empezar')}
           inactivo={!puede}
@@ -418,11 +411,13 @@ const Propuesta: React.FC<Comun> = (p) => {
       {x.tipo === 'recomendado' && (
         <>
           <Texto peso="fuerte">{t('hoy.tu_plan', 'Tu plan: {plan}', { plan: x.plan.nombre })}</Texto>
-          {x.razones.map((r) => (
-            <Texto key={r} color={c.tinta2}>
-              {r}
-            </Texto>
-          ))}
+          <Texto color={c.tinta2}>
+            {[
+              t('planes.semanas', '{n} semanas', { n: x.plan.semanas }),
+              t('planes.dias_sem', '{n} días/sem', { n: x.plan.sesionesPorSemana[0] }),
+              t('planes.hasta_min', 'hasta {n} min', { n: x.plan.minutos[1] }),
+            ].join(' · ')}
+          </Texto>
           <Boton
             texto={t('hoy.seguir_plan', 'Seguir este plan')}
             clase="principal"
@@ -460,8 +455,7 @@ export const Hoy: React.FC<Comun> = (p) => {
   const ayuno = activa && <AyunoRapido ir={p.ir} />
   const contador = activa && perfil && (
     <>
-      <BloqueRacha />
-      <MiDia ir={p.ir} />
+      <BloqueRacha ir={p.ir} />
       <CicloEnHoy ir={p.ir} />
       <PesoDeHoy ir={p.ir} unidades={p.ajustes.unidades} />
     </>

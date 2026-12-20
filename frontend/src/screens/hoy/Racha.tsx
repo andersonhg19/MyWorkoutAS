@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 
 import { Image, Pressable, View } from 'react-native'
 
+import { AnillosDelDia } from '@componentes/AnillosDelDia'
 import { Boton } from '@componentes/Boton'
 import { Cargando } from '@componentes/Cargando'
 import { Hoja } from '@componentes/Hoja'
@@ -18,14 +19,13 @@ import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import { useMenosMovimiento } from '@hooks/useMenosMovimiento'
 import { ALTO, ANCHO_PUERTA, svgPuerta } from '@logica/chadacami'
-import { aDia, aHora } from '@logica/formato'
+import { aDia, aFecha, aHora, aMiles } from '@logica/formato'
+import { NADA, metasDe } from '@logica/metas'
 import type { MiSemana, RachaDias } from '@servicios/casa'
 import { PALETAS, RADIO, useColores } from '@tema'
 
 import { VALE_MS, traerLogros } from '../perfil/Logros'
 
-/** Desde cuántos minutos un día cuenta: la misma regla del servidor. */
-export const MINUTOS_DIA = 10
 const MESES = 12
 
 const SIN_RACHA: RachaDias = {
@@ -34,6 +34,8 @@ const SIN_RACHA: RachaDias = {
   protectores: 0,
   hoyHecho: false,
   hoyProtegido: false,
+  metas: { minutos: null, kcal: null, pasos: null, km: null },
+  metasDePartida: false,
   actividad: {},
   protegidos: [],
 }
@@ -65,7 +67,7 @@ const Protectores: React.FC<{ n: number }> = ({ n }) => {
   )
 }
 
-/** Como en Duolingo: los días con actividad marcados, los protegidos con escudo y hoy con borde. */
+/** Como en Duolingo: lleno el día que cerró sus anillos, a medias el que no alcanzó y con escudo el protegido. */
 const Calendario: React.FC<{ r: RachaDias; meta: number; abierta: boolean; alCerrar: () => void }> = ({
   r,
   meta,
@@ -75,6 +77,8 @@ const Calendario: React.FC<{ r: RachaDias; meta: number; abierta: boolean; alCer
   const c = useColores()
   const t = useT()
   const protegidos = new Set(r.protegidos)
+  const [dia, setDia] = useState(aFecha())
+  const visto = r.actividad[dia]
   return (
     <Hoja
       abierta={abierta}
@@ -92,11 +96,13 @@ const Calendario: React.FC<{ r: RachaDias; meta: number; abierta: boolean; alCer
       </View>
       <Mes
         mesesAtras={MESES}
+        elegido={dia}
+        alTocar={setDia}
         pintar={(fecha) => {
-          const min = r.actividad[fecha] ?? 0
+          const x = r.actividad[fecha]
           const d = aDia(fecha)
-          if (min >= MINUTOS_DIA)
-            return { colores: c.degradado, etiqueta: t('racha.dia_si', '{d}: {m} min', { d, m: min }) }
+          if (x?.parte >= 100)
+            return { colores: c.degradado, etiqueta: t('racha.dia_cerrado', '{d}: anillos cerrados', { d }) }
           if (protegidos.has(fecha))
             return {
               colores: PALETAS.ayuno,
@@ -104,15 +110,26 @@ const Calendario: React.FC<{ r: RachaDias; meta: number; abierta: boolean; alCer
               tinta: c.sobreFoto,
               etiqueta: t('racha.dia_protegido', '{d}: protegido', { d }),
             }
-          return min > 0
-            ? { borde: c.accion, etiqueta: t('racha.dia_si', '{d}: {m} min', { d, m: min }) }
+          return x
+            ? { parte: x.parte / 100, etiqueta: t('racha.dia_parte', '{d}: {p} % de los anillos', { d, p: x.parte }) }
             : { etiqueta: t('racha.dia_no', '{d}: sin actividad', { d }) }
         }}
       />
+      <Texto peso="fuerte" style={{ textAlign: 'center' }}>
+        {visto
+          ? [
+              aDia(dia),
+              `${visto.minutos} min`,
+              ...(visto.kcal ? [`${visto.kcal} kcal`] : []),
+              ...(visto.pasos ? [`${aMiles(visto.pasos)} ${t('meta.pasos', 'Pasos').toLowerCase()}`] : []),
+              ...(visto.km ? [`${visto.km}\u00a0km`] : []),
+            ].join(' · ')
+          : t('racha.dia_no', '{d}: sin actividad', { d: aDia(dia) })}
+      </Texto>
       <Texto tam="nota" color={c.tinta2}>
         {t(
-          'racha.regla',
-          'Entrena {n} días por semana y tu racha sigue; los demás son de descanso. Si te falta un día, lo cubre un protector. Cada medalla te da uno.',
+          'racha.regla_anillos',
+          'Cierra tus anillos {n} días por semana y la racha sigue: los demás son de descanso. Si te falta un día, lo cubre un protector. Cada medalla te da uno.',
           { n: meta },
         )}
       </Texto>
@@ -121,7 +138,7 @@ const Calendario: React.FC<{ r: RachaDias; meta: number; abierta: boolean; alCer
 }
 
 /** El bloque contador de Hoy: se toca y se abre el calendario. */
-export const BloqueRacha: React.FC = () => {
+export const BloqueRacha: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
   const c = useColores()
   const t = useT()
   const [abierta, setAbierta] = useState(false)
@@ -148,6 +165,10 @@ export const BloqueRacha: React.FC = () => {
   const hoy = (new Date(`${s.hoy}T12:00:00`).getDay() + 6) % 7
   const lunes = new Date(`${s.semana.lunes}T12:00:00`).getTime()
   const protegidos = r.protegidos.map((f) => Math.round((Date.parse(`${f}T12:00:00`) - lunes) / 864e5))
+  const cumplidos = Array.from(
+    { length: 7 },
+    (_, n) => (r.actividad[aFecha(new Date(lunes + n * 864e5))]?.parte ?? 0) >= 100,
+  )
   return (
     <Panel style={{ padding: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -176,7 +197,8 @@ export const BloqueRacha: React.FC = () => {
         </Pressable>
         <Protectores n={r.protectores} />
       </View>
-      <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} protegidos={protegidos} minimo={MINUTOS_DIA} />
+      <AnillosDelDia metas={metasDe(r.metas)} hecho={r.actividad[s.hoy] ?? NADA} alEditar={() => ir('perfil/metas')} />
+      <SemanaPuntos minutos={s.minutosPorDia} hoy={hoy} protegidos={protegidos} cumplidos={cumplidos} />
       <Texto tam="nota" color={c.tinta2} style={{ textAlign: 'center' }}>
         {s.pausa
           ? t('racha.pausa', 'Tu racha está en pausa.')
@@ -211,7 +233,7 @@ const SinProtectores: React.FC<{ alCerrar: () => void; alVerMedallas: () => void
         resizeMode="contain"
       />
       <Texto style={{ textAlign: 'center' }}>
-        {t('racha.sin_texto', 'Se ganan con medallas. Hoy toca moverse: con 10 minutos basta.')}
+        {t('racha.sin_texto_anillos', 'Se ganan con medallas. Hoy toca cerrar los anillos.')}
       </Texto>
       <Boton texto={t('racha.sin_vamos', 'Está bien, me muevo')} clase="principal" alTocar={alCerrar} />
       <Boton texto={t('racha.ver_medallas', 'Ver mis medallas')} clase="plano" alTocar={alVerMedallas} />

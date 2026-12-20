@@ -124,8 +124,7 @@ export const logrosDe = (d: Datos): Logro[] => {
     const hechos = familia.escalones.filter((e) => valor >= e)
     const logrado = hechos.length ? hechos[hechos.length - 1] : null
     const siguiente = familia.escalones.find((e) => valor < e) ?? null
-    const desde = logrado ?? 0
-    const parte = siguiente === null ? 1 : (valor - desde) / (siguiente - desde)
+    const parte = siguiente === null ? 1 : valor / siguiente
     return { familia, valor, logrado, siguiente, parte: Math.max(0, Math.min(1, parte)) }
   })
 }

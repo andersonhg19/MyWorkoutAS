@@ -13,15 +13,16 @@ import { Aviso, Barra } from '@componentes/Panel'
 import { Silueta, escalonesDe } from '@componentes/Silueta'
 import { Stop } from '@componentes/Stop'
 import { Texto } from '@componentes/Texto'
-import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
 import { useAncha } from '@hooks/useAncha'
+import { useDatos } from '@hooks/useDatos'
 import { useAcompanar, useEstadoSesion } from '@hooks/useSesion'
 import { aKm, aMiles, aReloj, aRitmo } from '@logica/formato'
 import { Meta, parteDe, textoMeta } from '@logica/meta'
+import { metasDe } from '@logica/metas'
 import { Intencion, Sesion, Tramo, duracionDe } from '@sesion'
 import { PALETAS, RADIO, useColores } from '@tema'
-import { decir } from '@utils/dispositivo'
+import { decir, pitar } from '@utils/dispositivo'
 import { mensajeDe } from '@utils/errores'
 
 export const nombresDe = (t: T): Record<Intencion, string> => ({
@@ -42,7 +43,6 @@ interface Props {
   nombre: string
   tramos: Tramo[]
   topes: { velMax: number; inclMax: number }
-  voz: boolean
   aviso: string | null
   reconectando: boolean
   alTerminar: () => void
@@ -52,14 +52,14 @@ interface Props {
 }
 
 export const Consola: React.FC<Props> = (p) => {
-  const { perfil } = useCuenta()
+  const { dato: semana } = useDatos('semana', (api) => api.miSemana())
   const { sesion, cinta, tramos, topes } = p
   const c = useColores()
   const t = useT()
   const NOMBRES = nombresDe(t)
   const { width, height } = useWindowDimensions()
   const e = useEstadoSesion(sesion)
-  useAcompanar(sesion, p.voz)
+  useAcompanar(sesion)
   const [pedido, setPedido] = useState<{ v: number | null; i: number | null }>({ v: null, i: null })
   const [falla, setFalla] = useState<string | null>(null)
 
@@ -87,9 +87,10 @@ export const Consola: React.FC<Props> = (p) => {
   useEffect(() => {
     if (!p.meta || parte < 1 || cumplida.current) return
     cumplida.current = true
-    if (p.voz) decir(t('consola.voz_meta', '¡Meta cumplida! Sigue si quieres o termina cuando gustes.'))
+    pitar(true)
+    decir(t('consola.voz_meta', '¡Meta cumplida! Sigue si quieres o termina cuando gustes.'))
     setCelebra(true)
-  }, [parte, p.meta, p.voz, t])
+  }, [parte, p.meta, t])
   useEffect(() => {
     if (!celebra) return
     const r = setTimeout(() => setCelebra(false), CELEBRA_MS)
@@ -157,23 +158,21 @@ export const Consola: React.FC<Props> = (p) => {
   const grande = ancha ? Math.min(150, height * 0.18) : baja ? 80 : 104
   const media = ancha ? Math.min(104, height * 0.13) : 56
   const rotulo = ancha ? 26 : 17
-  /* Anillos como el reloj: minutos activos, kcal, pasos y distancia. Manda la meta de este entreno; si no, la del día
-     que puso la persona; sin ninguna, ese anillo no sale (no se inventan metas). Kcal y pasos son estimados. */
-  const delDia = perfil?.entreno.metas
+  /* Anillos como el reloj: tiempo, kcal, pasos y distancia, los que marca la máquina. Manda la meta de este entreno;
+     si no, la del día. */
+  const delDia = metasDe(semana?.rachaDias?.metas)
   const metaDe = (tipo: Meta['tipo'], delPerfil: number | undefined) =>
     p.meta?.tipo === tipo ? p.meta.valor : delPerfil
   const minutosMeta = total ? Math.round(total / 60) : metaDe('min', delDia?.minutosDia)
   const kcalMeta = metaDe('kcal', delDia?.kcalDia)
   const pasosMeta = metaDe('pasos', delDia?.pasosDia)
   const kmMeta = metaDe('km', delDia?.kmDia)
-  /* Con plan o con meta de tiempo manda el reloj, como en FitShow; si no, los minutos a paso vivo o más. */
-  const porTiempo = total > 0 || p.meta?.tipo === 'min'
-  const minutos = (porTiempo ? e.segundos : e.segundosActivos) / 60
+  const minutos = e.segundos / 60
   const anillos: UnAnillo[] = [
     ...(minutosMeta
       ? [
           {
-            nombre: porTiempo ? t('resumen.tiempo', 'Tiempo') : t('metas.minutos', 'Minutos activos'),
+            nombre: t('resumen.tiempo', 'Tiempo'),
             texto: `${Math.floor(minutos)} / ${minutosMeta} min`,
             parte: minutos / minutosMeta,
             colores: PALETAS.anillos[0],
@@ -233,6 +232,8 @@ export const Consola: React.FC<Props> = (p) => {
       ? { rotulo: t('consola.pulso', 'Pulso'), valor: String(e.pulso), unidad: 'ppm' }
       : { rotulo: t('consola.ritmo_corto', 'Ritmo'), valor: aRitmo(l.velocidad) },
   ]
+  /* En el teléfono, lo que ya está en un anillo no se repite abajo. */
+  const sueltas = fichas.filter((f) => !anillos.some((a) => a.nombre === f.rotulo))
   const deLaMeta = p.meta && (
     <View style={{ gap: 6 }}>
       <Texto tam={ancha ? 22 : 16} peso="fuerte" color={parte >= 1 ? c.recuperar : c.tinta}>
@@ -289,7 +290,7 @@ export const Consola: React.FC<Props> = (p) => {
               centro
             />
           </Anillos>
-          {(baja ? [fichas] : [fichas.slice(0, 2), fichas.slice(2)]).map((par) => (
+          {(baja ? [sueltas] : [sueltas.slice(0, 2), sueltas.slice(2)].filter((x) => x.length)).map((par) => (
             <View key={par[0].rotulo} style={{ flexDirection: 'row', gap: baja ? 4 : 10 }}>
               {par.map((f) =>
                 baja ? (

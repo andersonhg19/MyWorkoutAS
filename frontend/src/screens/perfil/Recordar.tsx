@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react'
 
 import { Boton } from '@componentes/Boton'
-import { Aviso, Campo, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { CampoHora } from '@componentes/HoraExacta'
+import { Aviso, Campo, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
 import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import type { Recordatorio } from '@servicios/casa'
+import { useColores } from '@tema'
 import { vibrar } from '@utils/dispositivo'
 
 import type { Volver } from './CintaYPulso'
@@ -31,9 +33,7 @@ export const Recordar: React.FC<Volver> = ({ volver }) => {
   useEffect(() => {
     if (dato) setR(dato)
   }, [dato])
-  const [hora, minuto] = r.hora.split(':').map(Number)
-  const ponerHora = (h: number, m: number) =>
-    setR({ ...r, hora: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` })
+  const c = useColores()
   const letras = t('semana.letras', 'L M X J V S D').split(' ')
   const guardar = () => {
     setGuardado(false)
@@ -68,22 +68,13 @@ export const Recordar: React.FC<Volver> = ({ volver }) => {
             setR({ ...r, dias: r.dias.includes(d) ? r.dias.filter((x) => x !== d) : [...r.dias, d].sort() })
           }
         />
-        <Contador
+        <Texto tam="nota" color={c.tinta2}>
+          {t('recordar.hora', 'Hora')}
+        </Texto>
+        <CampoHora
           rotulo={t('recordar.hora', 'Hora')}
-          valor={hora}
-          unidad="h"
-          min={0}
-          max={23}
-          alCambiar={(h) => ponerHora(h, minuto)}
-        />
-        <Contador
-          rotulo={t('recordar.minutos', 'Minutos')}
-          valor={minuto}
-          unidad=""
-          min={0}
-          max={59}
-          paso={15}
-          alCambiar={(m) => ponerHora(hora, m)}
+          hhmm={r.hora.slice(0, 5)}
+          alCambiar={(hora) => setR({ ...r, hora })}
         />
         <Campo
           rotulo={t('recordar.que', 'Qué decir')}

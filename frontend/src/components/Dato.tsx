@@ -15,6 +15,8 @@ interface Props {
   /** Centrado, para ir dentro de un anillo. */
   centro?: boolean
   color?: string
+  /** De a dos por fila. */
+  dos?: boolean
   /** En una ficha con fondo, para las filas de datos. */
   ficha?: boolean
 }
@@ -27,13 +29,14 @@ export const Dato: React.FC<Props> = ({
   tamRotulo = 'mini',
   centro,
   color,
+  dos,
   ficha,
 }) => {
   const c = useColores()
   return (
     <View
       style={[
-        centro ? { alignItems: 'center' } : { flexGrow: 1, flexShrink: 1, flexBasis: ficha ? '30%' : 0 },
+        centro ? { alignItems: 'center' } : { flexGrow: 1, flexShrink: 1, flexBasis: ficha ? '30%' : dos ? '40%' : 0 },
         ficha && {
           backgroundColor: c.hundido,
           borderRadius: RADIO.control,
@@ -44,7 +47,7 @@ export const Dato: React.FC<Props> = ({
         },
       ]}
     >
-      <Texto tam={tamRotulo} color={c.tinta2} numberOfLines={1}>
+      <Texto tam={tamRotulo} color={c.tinta2} numberOfLines={dos ? 2 : 1}>
         {rotulo}
       </Texto>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>

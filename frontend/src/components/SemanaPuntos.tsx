@@ -10,30 +10,29 @@ import { Degradado } from './Degradado'
 import { Icono } from './Icono'
 import { Texto } from './Texto'
 
-const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
-
 interface Props {
   minutos: number[]
   hoy: number
   /** Posiciones (0 = lunes) cubiertas con un protector. */
   protegidos?: number[]
-  /** Minutos desde los que el día cuenta. */
-  minimo?: number
+  /** De lunes a domingo: cerró sus anillos. */
+  cumplidos?: boolean[]
 }
 
-/** Los 7 días: lleno si entrenó, con escudo si lo protegió, con borde el de hoy, apagado lo que falta. */
-export const SemanaPuntos: React.FC<Props> = ({ minutos, hoy, protegidos = [], minimo = 1 }) => {
+/** Los 7 días: lleno si cerró sus anillos, con escudo si lo protegió, con borde el de hoy, apagado lo que falta. */
+export const SemanaPuntos: React.FC<Props> = ({ minutos, hoy, protegidos = [], cumplidos = [] }) => {
   const c = useColores()
   const t = useT()
+  const dias = t('semana.letras', 'L M X J V S D').split(' ')
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      {DIAS.map((d, n) => {
+      {dias.map((d, n) => {
         const min = minutos[n] ?? 0
-        const hecho = min >= minimo
+        const hecho = cumplidos[n] ?? false
         const protegido = !hecho && protegidos.includes(n)
         return (
           <View
-            key={d}
+            key={n}
             style={{ alignItems: 'center', gap: 4 }}
             accessibilityLabel={`${d}: ${
               min > 0

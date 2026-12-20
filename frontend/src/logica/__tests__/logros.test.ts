@@ -22,7 +22,7 @@ describe('logros', () => {
     const l = logrosDe({ sesiones: Array.from({ length: 12 }, () => s(3, 200)) })
     const entrenos = l.find((x) => x.familia.id === 'entrenos')!
     expect(entrenos).toMatchObject({ logrado: 10, siguiente: 25 })
-    expect(entrenos.parte).toBeCloseTo(2 / 15)
+    expect(entrenos.parte).toBeCloseTo(12 / 25)
     const peso = l.find((x) => x.familia.id === 'peso')!
     expect(peso).toMatchObject({ logrado: null, siguiente: 1, parte: 0 })
     expect(medallasDe(l)).toBe(2 + 2 + 1)

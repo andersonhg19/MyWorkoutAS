@@ -11,7 +11,8 @@ export interface Ajustes {
   alturaCm?: number
   velMax: number
   inclMax: number
-  voz: boolean
+  /** Pitidos y voz. Sin encenderlo la app solo vibra y no toca la música de otras apps. */
+  sonido?: boolean
   /** false = la mascota calla: sin figura, solo sus mensajes cuando hacen falta. */
   mascota?: boolean
   /** El último color elegido en este equipo: para cuando nadie ha entrado. */
@@ -25,7 +26,6 @@ export const AJUSTES_INICIALES: Ajustes = {
   pesoKg: 75,
   velMax: 8,
   inclMax: 8,
-  voz: true,
   protocolo: 'auto',
   idioma: 'es',
   unidades: 'metrico',

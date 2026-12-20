@@ -401,13 +401,15 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
       <Panel destacado>
         {cargando && <Cargando filas={1} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             <Dato
+              dos
               rotulo={t('cuerpo.peso', 'Peso')}
               valor={actualKg ? `${uno(pesoA(actualKg, u))} ${unidadPeso(u)}` : '—'}
             />
             {peso && (
               <Dato
+                dos
                 rotulo={t('cuerpo.desde', 'Desde el {d}', { d: aDia(peso.desde) })}
                 valor={`${conSigno(pesoA(peso.ultima - peso.primera, u))} ${unidadPeso(u)}`}
                 color={peso.ultima <= peso.primera ? c.accion : c.tinta2}
@@ -415,12 +417,13 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
             )}
             {ritmo !== null && (
               <Dato
+                dos
                 rotulo={t('cuerpo.ritmo', 'Por semana')}
                 valor={`${conSigno(pesoA(ritmo, u))} ${unidadPeso(u)}`}
                 color={ritmo <= 0 ? c.accion : c.tinta2}
               />
             )}
-            {indice !== null && <Dato rotulo={t('cuerpo.imc', 'IMC')} valor={indice.toFixed(1)} />}
+            {indice !== null && <Dato dos rotulo={t('cuerpo.imc', 'IMC')} valor={indice.toFixed(1)} />}
           </View>
           {bajo && peso && <Mascota pose="celebra" tam={72} />}
         </View>

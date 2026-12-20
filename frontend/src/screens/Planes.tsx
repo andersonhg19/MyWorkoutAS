@@ -356,7 +356,6 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
           ? t('planes.recomendado', 'Recomendado')
           : t('planes.semanas', '{n} semanas', { n: plan.semanas })
         const datos = [
-          evidenciaDe(t, plan),
           t('planes.dias_sem', '{n} días/sem', { n: plan.sesionesPorSemana[0] }),
           t('planes.hasta_min', 'hasta {n} min', { n: plan.minutos[1] }),
         ]

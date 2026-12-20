@@ -17,9 +17,10 @@ Esto no es consejo médico.
 
 ## Qué hace
 
-- Maneja la cinta: velocidad, inclinación, pausa y STOP, con entrenos guiados por tramos y voz.
+- Maneja la cinta: velocidad, inclinación, pausa y STOP, con entrenos guiados por tramos. Avisa vibrando para no quitarle el sonido a tu música; la voz se enciende aparte.
 - 20 planes de caminar y correr y 24 entrenos sueltos, que se ajustan a edad, peso, altura, ritmo, nivel, límites y salud declarada.
-- Racha por días con descansos: se tocan los días y sale el calendario; cada medalla da un protector que la salva. Pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
+- Metas del día en anillos (minutos, calorías, pasos y distancia), con valores de partida que se editan. Cerrarlos hace contar el día.
+- Racha por días con descansos: se toca y sale el calendario; cada medalla da un protector que la salva. Pausa, reto del grupo y una tabla en la que cada quien compite contra su propia meta.
 - Varias personas en la misma tablet: "¿Quién entrena?".
 - Funciona sin conexión: el entreno se guarda en el dispositivo y sube después, sin duplicarse.
 - Ayuno con un solo botón según el momento, hora exacta de inicio y fin, calendario del mes y racha.
