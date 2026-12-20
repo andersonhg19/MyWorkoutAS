@@ -1,3 +1,4 @@
+import { sinPulso } from '../bitacora'
 import { conectarCinta } from '../conectar'
 import { leerDatosFtms } from '../ftms'
 import { OpcionesSimulador, SimuladorCinta } from '../simulador'
@@ -21,6 +22,25 @@ const andar = async (cinta: Cinta, velocidad = 5) => {
 
 beforeEach(() => jest.useFakeTimers())
 afterEach(() => jest.useRealTimers())
+
+describe('la bitácora no lleva el pulso', () => {
+  it('lo tapa en FTMS sin tocar lo demás', () => {
+    /* Banderas: velocidad, distancia (bit 2), kcal (bit 7) y pulso (bit 8). */
+    const b = Uint8Array.from([0x84, 0x01, 0xf4, 0x01, 1, 0, 0, 50, 0, 0, 0, 0, 142])
+    expect(leerDatosFtms(b).pulso).toBe(142)
+    const t = sinPulso('2acd', b)
+    expect(leerDatosFtms(t)).toEqual({ ...leerDatosFtms(b), pulso: null })
+    expect(sinPulso('2acd', Uint8Array.from([0, 0, 142, 0]))[2]).toBe(142)
+  })
+  it('lo tapa en FitShow, con el byte de control que lo delataría', () => {
+    const b = armarTrama([0x51, 3, 45, 0, 10, 0, 0, 0, 5, 0, 20, 0, 142])
+    const t = sinPulso('fff1', b)
+    expect(Array.from(t).includes(142)).toBe(false)
+    expect(t[t.length - 2]).toBe(0)
+    expect(Array.from(t.slice(0, 13))).toEqual(Array.from(b.slice(0, 13)))
+  })
+  it('del sensor de pulso no guarda nada', () => expect(sinPulso('2a37', Uint8Array.from([0, 142]))).toHaveLength(0))
+})
 
 describe('tramas', () => {
   it('arma las tramas documentadas', () => {
