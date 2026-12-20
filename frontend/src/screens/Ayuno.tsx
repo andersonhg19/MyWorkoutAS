@@ -5,21 +5,30 @@ import { Pressable, View } from 'react-native'
 import { Acordeon } from '@componentes/Acordeon'
 import { Anillo } from '@componentes/Anillo'
 import { Boton } from '@componentes/Boton'
+import { Cargando } from '@componentes/Cargando'
 import { Chips } from '@componentes/Chips'
+import { Confirmar } from '@componentes/Confirmar'
 import { Degradado } from '@componentes/Degradado'
+import { FilaEditable } from '@componentes/FilaEditable'
+import { Icono, NombreIcono } from '@componentes/Icono'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Pagina, Panel } from '@componentes/Panel'
+import { Pestanas } from '@componentes/Pestanas'
 import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
+import { Vacio } from '@componentes/Vacio'
 import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
-import { useT } from '@contextos/Idioma'
+import { useDeshacer } from '@contextos/Deshacer'
+import { T, useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import { escribir, leer } from '@logica/almacen'
 import {
   AVISO_SALUD,
   EstadoAyuno,
   PROTOCOLOS,
+  PROTOCOLO_INICIAL,
   aHorasMin,
   aReloj,
   calorica,
@@ -35,15 +44,25 @@ import {
   sugerirOlvidado,
   ventanaPromedio,
 } from '@logica/ayuno'
+import { aDiaCorto, aHoraCorta } from '@logica/formato'
 import { useRecordado } from '@logica/recordar'
-import type { Ayuno as AyunoServidor, Comida, HorarioAyuno, MisAyunos, Protocolo, TipoComida } from '@servicios/casa'
-import { RADIO, useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
+import type {
+  Api,
+  Ayuno as AyunoServidor,
+  Comida,
+  HorarioAyuno,
+  MisAyunos,
+  Protocolo,
+  TipoComida,
+} from '@servicios/casa'
+import { PALETAS, RADIO, useColores } from '@tema'
+import { vibrar } from '@utils/dispositivo'
 
+import { MesDeAyunos, PesoConAyuno } from './ayuno/MesDeAyunos'
 import type { Comun } from './comun'
 
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
-const COLORES: [string, string] = ['#7C5CFF', '#2EC7E6']
+const COLORES = PALETAS.ayuno
 
 /** Re-dibuja cada 30 s mientras haya un ayuno abierto. */
 const useAhora = (activo: boolean) => {
@@ -56,7 +75,10 @@ const useAhora = (activo: boolean) => {
   return ahora
 }
 
-const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
+const hora = aHoraCorta
+const dia = aDiaCorto
+
+type Hacer = (f: () => Promise<unknown> | undefined, hecho?: string) => void
 
 /** Entrada en Cuerpo: muestra el ayuno abierto o invita a empezar. */
 export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoServidor | null; alto?: number }> = ({
@@ -68,7 +90,7 @@ export const TarjetaAyuno: React.FC<{ ir: (r: string) => void; activo?: AyunoSer
   const horas = activo ? horasEntre(activo.inicio) : 0
   return (
     <Tarjeta
-      tipo="meta"
+      tipo="comida"
       pose={activo ? 'descansa' : undefined}
       marca={activo ? t('ayuno.en_curso', 'En curso') : t('ayuno.marca', 'Ayuno')}
       titulo={activo ? aHorasMin(horas) : t('ayuno.titulo', 'Ayuno intermitente')}
@@ -92,35 +114,26 @@ export const AyunoRapido: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
   const { dato, recargar } = useDatos('ayunos', (a) => a.ayunos())
   const activo = dato?.activo ?? null
   const ahora = useAhora(!!activo)
-  const [ocupado, setOcupado] = useState(false)
-  const [falla, setFalla] = useState<string | null>(null)
+  const { hacer, ocupado, falla } = useAccion()
   if (!api || !dato) return null
   const ultimo = dato.historial[0]
-  const protocolo: Protocolo = ultimo?.protocolo ?? '14:10'
+  const protocolo: Protocolo = ultimo?.protocolo ?? PROTOCOLO_INICIAL
   const meta = ultimo?.metaHoras ?? protocoloDe(protocolo)?.horas ?? 14
   const horas = activo ? horasEntre(activo.inicio, Math.max(ahora, Date.now())) : 0
-  const hacer = (f: Promise<unknown>) => {
-    setFalla(null)
-    setOcupado(true)
-    void f
-      .then(() => recargar())
-      .catch((e: unknown) => setFalla(mensajeDe(e)))
-      .finally(() => setOcupado(false))
-  }
   const estado = estadoAyuno(
     { activo, historial: dato.historial, horario: dato.horario, comidas: dato.comidas },
     Math.max(ahora, Date.now()),
   )
   const comiendo = estado.tipo === 'comiendo' ? estado : null
   const detalle = comiendo
-    ? t('ayuno.comiendo_hace', '🍽 Comiendo desde las {h} ({m} min)', {
+    ? t('ayuno.comiendo_hace', 'Comiendo desde las {h} ({m} min)', {
         h: hora(comiendo.desde),
         m: Math.round(comiendo.minutos),
       })
     : activo
       ? t('ayuno.meta_fase', 'Meta {h} h · {fase}', { h: activo.metaHoras, fase: faseDe(horas).nombre })
       : estado.tipo === 'ventana'
-        ? t('ayuno.ventana_hoy', '🍽 Ventana abierta: cierra a las {h}', { h: hora(estado.cierra) })
+        ? t('ayuno.ventana_hoy', 'Ventana abierta: cierra a las {h}', { h: hora(estado.cierra) })
         : ultimo
           ? t('ayuno.ultimo', 'El último: {t}', {
               t: aHorasMin(horasEntre(ultimo.inicio, ultimo.fin ?? ultimo.inicio)),
@@ -141,7 +154,7 @@ export const AyunoRapido: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
           colores={COLORES}
           descripcion={t('ayuno.anillo', '{h} de {m} horas', { h: Math.floor(horas), m: activo?.metaHoras ?? meta })}
         >
-          <Texto tam={15} peso="cifra">
+          <Texto tam="nota" peso="cifra">
             {activo ? `${Math.floor(horas)} h` : '0 h'}
           </Texto>
         </Anillo>
@@ -153,20 +166,19 @@ export const AyunoRapido: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
                 ? t('ayuno.ayunando', 'Ayunando: {t}', { t: aHorasMin(horas) })
                 : t('ayuno.titulo', 'Ayuno intermitente')}
           </Texto>
-          <Texto tam={14} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {detalle}
           </Texto>
         </View>
-        <Texto tam={22} color={c.tinta2}>
-          ›
-        </Texto>
+        <Icono nombre="chevron" color={c.tinta2} tam={20} />
       </Pressable>
       <Aviso texto={falla} />
       <Boton
-        texto={comiendo ? t('ayuno.termine', 'Terminé de comer') : t('ayuno.voy_a_comer', '🍽 Voy a comer')}
+        texto={comiendo ? t('ayuno.termine', 'Terminé de comer') : t('ayuno.voy_a_comer', 'Voy a comer')}
         clase={comiendo ? 'principal' : undefined}
         inactivo={ocupado}
-        alTocar={() => hacer(comiendo ? api.termineDeComer() : api.voyAComer())}
+        icono="comida"
+        alTocar={() => void hacer(() => (comiendo ? api.termineDeComer() : api.voyAComer()), recargar)}
       />
     </Panel>
   )
@@ -180,7 +192,7 @@ const Semana: React.FC<{ historial: AyunoServidor[]; meta: number }> = ({ histor
   const ALTO = 96
   return (
     <Panel titulo={t('ayuno.semana', 'Tu semana')}>
-      <Texto tam={15} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {cumplidos === 1
           ? t('ayuno.cumplido1', '1 ayuno cumplido esta semana')
           : t('ayuno.cumplidos', '{n} ayunos cumplidos esta semana', { n: cumplidos })}
@@ -205,7 +217,7 @@ const Semana: React.FC<{ historial: AyunoServidor[]; meta: number }> = ({ histor
             >
               {h > 0 && <Degradado colores={h >= meta ? COLORES : [c.linea, c.linea]} vertical radio={11} />}
             </View>
-            <Texto tam={12} color={c.tinta2}>
+            <Texto tam="mini" color={c.tinta2}>
               {DIAS[n]}
             </Texto>
           </View>
@@ -215,19 +227,20 @@ const Semana: React.FC<{ historial: AyunoServidor[]; meta: number }> = ({ histor
   )
 }
 
-const VENTANA: [string, string] = ['#FFC94D', '#FF8A3D']
+const VENTANA = PALETAS.ventana
 const MIN = 60_000
-const NOMBRE_COMIDA: Record<TipoComida, string> = {
-  comida: 'Comida',
-  snack: 'Snack',
-  bebida: 'Bebida con calorías',
-  sin_calorias: 'Sin calorías',
+const nombresDeComida = (t: T): Record<TipoComida, string> => ({
+  comida: t('ayuno.t_comida', 'Comida'),
+  snack: t('ayuno.t_snack', 'Snack'),
+  bebida: t('ayuno.t_bebida', 'Bebida con calorías'),
+  sin_calorias: t('ayuno.t_sin', 'Sin calorías'),
+})
+const ICONO_COMIDA: Record<TipoComida, NombreIcono> = {
+  comida: 'comida',
+  snack: 'snack',
+  bebida: 'bebida',
+  sin_calorias: 'cafe',
 }
-const ICONO_COMIDA: Record<TipoComida, string> = { comida: '🍽', snack: '🥨', bebida: '🥤', sin_calorias: '☕' }
-const dia = (ms: number) =>
-  new Date(ms).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })
-
-type Hacer = (f?: Promise<unknown>) => void
 
 /** −/+ de 15 o 30 minutos sobre una hora: sin teclados ni selectores que fallan en Bluefy. */
 const AjusteHora: React.FC<{
@@ -259,8 +272,6 @@ const AjusteHora: React.FC<{
     />
   </View>
 )
-
-type Api = NonNullable<ReturnType<typeof useCuenta>['api']>
 
 /** Hace cuántos minutos: 0 = ahora. */
 const haceMin = (m: number) => (m ? new Date(Date.now() - m * MIN).toISOString() : undefined)
@@ -299,7 +310,7 @@ const Cuando: React.FC<{ rotulo: string; valor: number; opciones: number[]; alEl
  */
 const Comer: React.FC<{
   estado: EstadoAyuno
-  hacer: (f: Promise<unknown>, hecho?: string) => void
+  hacer: Hacer
   api: Api
   ocupado: boolean
 }> = ({ estado, hacer, api, ocupado }) => {
@@ -321,15 +332,15 @@ const Comer: React.FC<{
             colores={VENTANA}
             descripcion={t('ayuno.comiendo_desc', 'Comiendo desde hace {m}', { m: minutosTexto(estado.minutos) })}
           >
-            <Texto tam={26}>🍽</Texto>
-            <Texto tam={36} peso="cifra">
+            <Icono nombre="comida" color={c.tinta} tam={28} />
+            <Texto tam="cifraM" peso="cifra">
               {minutosTexto(estado.minutos)}
             </Texto>
-            <Texto tam={14} color={c.tinta2}>
+            <Texto tam="nota" color={c.tinta2}>
               {t('ayuno.comiendo', 'comiendo')}
             </Texto>
           </Anillo>
-          <Texto tam={18} peso="fuerte" role="status">
+          <Texto tam="destacado" peso="fuerte" role="status">
             {t('ayuno.empezaste', 'Empezaste a comer a las {h}', { h: hora(estado.desde) })}
           </Texto>
         </View>
@@ -345,9 +356,7 @@ const Comer: React.FC<{
         <Chips
           rotulo={t('ayuno.que_fue', '¿Qué fue?')}
           valor={tipo}
-          opciones={(['comida', 'snack', 'bebida'] as const).map(
-            (x) => [x, `${ICONO_COMIDA[x]} ${NOMBRE_COMIDA[x]}`] as const,
-          )}
+          opciones={(['comida', 'snack', 'bebida'] as const).map((x) => [x, nombresDeComida(t)[x]] as const)}
           alElegir={setTipo}
         />
         {posibles.length > 1 && (
@@ -365,12 +374,12 @@ const Comer: React.FC<{
           inactivo={ocupado}
           alTocar={() =>
             hacer(
-              api.termineDeComer(haceMin(cuando), undefined, tipo),
+              () => api.termineDeComer(haceMin(cuando), undefined, tipo),
               t('ayuno.hecho_termine', 'Terminaste de comer: tu ayuno ya cuenta.'),
             )
           }
         />
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t(
             'ayuno.cierra_sola',
             'Si no lo marcas, a las {a} la cierro sola como terminada a las {b}, y el ayuno cuenta desde ahí.',
@@ -381,7 +390,7 @@ const Comer: React.FC<{
           texto={t('ayuno.me_equivoque', 'Me equivoqué, no comí')}
           clase="plano"
           inactivo={ocupado}
-          alTocar={() => hacer(api.deshacerComida(), t('ayuno.hecho_deshacer', 'Listo: todo quedó como antes.'))}
+          alTocar={() => hacer(() => api.deshacerComida(), t('ayuno.hecho_deshacer', 'Listo: todo quedó como antes.'))}
         />
       </Panel>
     )
@@ -390,19 +399,19 @@ const Comer: React.FC<{
     <Panel titulo={ayunando ? undefined : t('ayuno.vas_a_comer', '¿Vas a comer?')}>
       <Cuando rotulo={t('ayuno.cuando', 'Cuándo')} valor={cuando} opciones={[0, 15, 30, 60]} alElegir={setCuando} />
       <Boton
-        texto={t('ayuno.voy_a_comer', '🍽 Voy a comer')}
+        texto={t('ayuno.voy_a_comer', 'Voy a comer')}
         clase={ayunando ? undefined : 'principal'}
         alto={60}
         inactivo={ocupado}
         alTocar={() =>
           hacer(
-            api.voyAComer(haceMin(cuando)),
+            () => api.voyAComer(haceMin(cuando)),
             t('ayuno.hecho_voy', 'A comer. Cuando acabes, toca «Terminé de comer».'),
           )
         }
       />
       {ayunando && (
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t('ayuno.voy_termina', 'Al tocar «Voy a comer» termina tu ayuno.')}
         </Texto>
       )}
@@ -418,19 +427,19 @@ const Comer: React.FC<{
           inactivo={ocupado}
           alTocar={() =>
             hacer(
-              api.termineDeComer(undefined, empece > 0 ? haceMin(empece) : undefined),
+              () => api.termineDeComer(undefined, empece > 0 ? haceMin(empece) : undefined),
               t('ayuno.hecho_termine', 'Terminaste de comer: tu ayuno ya cuenta.'),
             )
           }
         />
       </Acordeon>
       <Boton
-        texto={t('ayuno.sin_calorias', '☕ Tomé algo sin calorías')}
+        texto={t('ayuno.sin_calorias', 'Tomé algo sin calorías')}
         clase="plano"
         inactivo={ocupado}
         alTocar={() =>
           hacer(
-            api.anotarComida('sin_calorias'),
+            () => api.anotarComida('sin_calorias'),
             t('ayuno.hecho_sin', 'Anotado. Agua, café o té solos no rompen el ayuno.'),
           )
         }
@@ -440,15 +449,15 @@ const Comer: React.FC<{
 }
 
 /** Una comida de la lista: horas, cuánto duró, corregir o borrar. */
-const FilaComida: React.FC<{ x: Comida; hacer: (f: Promise<unknown>, hecho?: string) => void; api: Api }> = ({
+const FilaComida: React.FC<{ x: Comida; hacer: Hacer; api: Api; alBorrar: () => void }> = ({
   x,
   hacer,
   api,
+  alBorrar,
 }) => {
   const t = useT()
   const c = useColores()
-  const [abierta, setAbierta] = useState(false)
-  const [seguro, setSeguro] = useState(false)
+  const nombre = nombresDeComida(t)[x.tipo]
   const inicioMs = Date.parse(x.momento)
   const [tramo, setTramo] = useState({ inicio: inicioMs, fin: x.fin ? Date.parse(x.fin) : inicioMs })
   const dura = minutosDeComida(x)
@@ -457,68 +466,58 @@ const FilaComida: React.FC<{ x: Comida; hacer: (f: Promise<unknown>, hecho?: str
     : x.sinInicio
       ? t('ayuno.termino_a', 'terminó a las {h}', { h: hora(Date.parse(x.fin)) })
       : `${hora(inicioMs)}–${hora(Date.parse(x.fin))}${dura !== null && calorica(x) ? ` · ${minutosTexto(dura)}` : ''}`
-  const nombre = `${ICONO_COMIDA[x.tipo]} ${NOMBRE_COMIDA[x.tipo]}`
-  return (
-    <View style={{ gap: 6, paddingVertical: 4 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${NOMBRE_COMIDA[x.tipo]}, ${horas}. ${t('ayuno.tocar_corregir', 'Tocar para corregir')}`}
-        disabled={!x.fin}
-        onPress={() => setAbierta((v) => !v)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
-      >
-        <Texto style={{ flex: 1 }}>{nombre}</Texto>
-        <Texto peso="fuerte">{horas}</Texto>
-        {x.finAuto && (
-          <Texto tam={13} color={c.aviso}>
-            {t('ayuno.cerro_sola', 'cerrada sola')}
-          </Texto>
-        )}
-      </Pressable>
-      {abierta && x.fin && (
-        <View style={{ gap: 8, backgroundColor: c.hundido, borderRadius: RADIO.control, padding: 10 }}>
-          <AjusteHora
-            rotulo={t('ayuno.empezo_comer', 'Empezó')}
-            ms={tramo.inicio}
-            alCambiar={(v) => setTramo({ ...tramo, inicio: v })}
-          />
-          {calorica(x) && (
-            <AjusteHora
-              rotulo={t('ayuno.termino_comer', 'Terminó')}
-              ms={tramo.fin}
-              max={Date.now()}
-              alCambiar={(v) => setTramo({ ...tramo, fin: v })}
-            />
-          )}
-          <Boton
-            texto={t('comun.guardar_cambios', 'Guardar cambios')}
-            alTocar={() => {
-              setAbierta(false)
-              hacer(
-                api.editarComida(
-                  x.id,
-                  new Date(tramo.inicio).toISOString(),
-                  new Date(calorica(x) ? tramo.fin : tramo.inicio).toISOString(),
-                ),
-              )
-            }}
-          />
-          <Boton
-            texto={seguro ? t('ayuno.si_borrar_comida', 'Sí, borrar esta comida') : t('comun.borrar', 'Borrar')}
-            clase="plano"
-            alTocar={() => (seguro ? hacer(api.borrarComida(x.id)) : setSeguro(true))}
-          />
-        </View>
+  const editor = (cerrar: () => void) => (
+    <>
+      <AjusteHora
+        rotulo={t('ayuno.empezo_comer', 'Empezó')}
+        ms={tramo.inicio}
+        alCambiar={(v) => setTramo({ ...tramo, inicio: v })}
+      />
+      {calorica(x) && (
+        <AjusteHora
+          rotulo={t('ayuno.termino_comer', 'Terminó')}
+          ms={tramo.fin}
+          max={Date.now()}
+          alCambiar={(v) => setTramo({ ...tramo, fin: v })}
+        />
       )}
-    </View>
+      <Boton
+        texto={t('comun.guardar_cambios', 'Guardar cambios')}
+        alTocar={() => {
+          cerrar()
+          hacer(() =>
+            api.editarComida(
+              x.id,
+              new Date(tramo.inicio).toISOString(),
+              new Date(calorica(x) ? tramo.fin : tramo.inicio).toISOString(),
+            ),
+          )
+        }}
+      />
+    </>
+  )
+  return (
+    <FilaEditable
+      icono={ICONO_COMIDA[x.tipo]}
+      texto={nombre}
+      detalle={horas}
+      colorDetalle={c.tinta}
+      nota={x.finAuto ? t('ayuno.cerro_sola', 'cerrada sola') : undefined}
+      etiqueta={`${nombre}, ${horas}${x.fin ? `. ${t('ayuno.tocar_corregir', 'Tocar para corregir')}` : ''}`}
+      borrar={t('ayuno.borrar_comida', 'Borrar {x} de las {h}', { x: nombre.toLowerCase(), h: hora(inicioMs) })}
+      alBorrar={x.fin ? alBorrar : undefined}
+    >
+      {x.fin ? editor : undefined}
+    </FilaEditable>
   )
 }
 
-const ComidasDeHoy: React.FC<{ comidas: Comida[]; hacer: (f: Promise<unknown>, hecho?: string) => void; api: Api }> = ({
-  comidas,
-  hacer,
-  api,
-}) => {
+const ComidasDeHoy: React.FC<{
+  comidas: Comida[]
+  hacer: Hacer
+  api: Api
+  alBorrar: (x: Comida) => void
+}> = ({ comidas, hacer, api, alBorrar }) => {
   const t = useT()
   const c = useColores()
   const hoy = comidasDelDia(comidas)
@@ -528,7 +527,7 @@ const ComidasDeHoy: React.FC<{ comidas: Comida[]; hacer: (f: Promise<unknown>, h
   return (
     <Panel titulo={t('ayuno.hoy_comiste', 'Hoy')}>
       {caloricas.length > 0 && ultima && (
-        <Texto tam={15} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t('ayuno.ventana_real', 'Comiste entre las {a} y las {b}.', {
             a: hora(Date.parse(caloricas[0].momento)),
             b: hora(Date.parse(ultima.fin ?? ultima.momento)),
@@ -536,14 +535,20 @@ const ComidasDeHoy: React.FC<{ comidas: Comida[]; hacer: (f: Promise<unknown>, h
         </Texto>
       )}
       {hoy.map((x) => (
-        <FilaComida key={`${x.id}-${x.momento}-${x.fin ?? ''}`} x={x} hacer={hacer} api={api} />
+        <FilaComida
+          key={`${x.id}-${x.momento}-${x.fin ?? ''}`}
+          x={x}
+          hacer={hacer}
+          api={api}
+          alBorrar={() => alBorrar(x)}
+        />
       ))}
     </Panel>
   )
 }
 
 /** Una comida que no se marcó a tiempo, con su inicio y su fin: corta el ayuno si cae dentro del que va en marcha. */
-const ComidaPasada: React.FC<{ hacer: (f: Promise<unknown>, hecho?: string) => void; api: Api }> = ({ hacer, api }) => {
+const ComidaPasada: React.FC<{ hacer: Hacer; api: Api }> = ({ hacer, api }) => {
   const t = useT()
   const [atras, setAtras] = useState(0)
   const base = new Date()
@@ -587,7 +592,7 @@ const ComidaPasada: React.FC<{ hacer: (f: Promise<unknown>, hecho?: string) => v
         })}
         alTocar={() =>
           hacer(
-            api.comidaPasada(new Date(actual.inicio).toISOString(), new Date(actual.fin).toISOString()),
+            () => api.comidaPasada(new Date(actual.inicio).toISOString(), new Date(actual.fin).toISOString()),
             t('ayuno.hecho_pasada', 'Comida anotada.'),
           )
         }
@@ -606,8 +611,8 @@ const RelojVentana: React.FC<{ estado: Extract<EstadoAyuno, { tipo: 'ventana' | 
   if (estado.tipo === 'cerrada') {
     return (
       <Panel destacado>
-        <Texto tam={20} peso="fuerte" role="status">
-          {t('ayuno.cerro', '🍽 Tu ventana cerró a las {h}', { h: hora(estado.cerro) })}
+        <Texto tam="destacado" peso="fuerte" role="status">
+          {t('ayuno.cerro', 'Tu ventana cerró a las {h}', { h: hora(estado.cerro) })}
         </Texto>
         <Texto color={c.tinta2}>
           {t('ayuno.cerro_que', 'Si ya terminaste de comer, empieza tu ayuno desde tu última comida.')}
@@ -629,17 +634,17 @@ const RelojVentana: React.FC<{ estado: Extract<EstadoAyuno, { tipo: 'ventana' | 
             t: aHorasMin(falta / 3_600_000),
           })}
         >
-          <Texto tam={14} color={c.tinta2}>
-            {t('ayuno.ventana_abierta', '🍽 Ventana abierta')}
+          <Texto tam="nota" color={c.tinta2}>
+            {t('ayuno.ventana_abierta', 'Ventana abierta')}
           </Texto>
-          <Texto tam={34} peso="cifra">
+          <Texto tam="cifraM" peso="cifra">
             {aHorasMin(falta / 3_600_000)}
           </Texto>
-          <Texto tam={14} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('ayuno.para_cerrar', 'para cerrar')}
           </Texto>
         </Anillo>
-        <Texto tam={18} peso="fuerte" role="status">
+        <Texto tam="destacado" peso="fuerte" role="status">
           {t('ayuno.cierra_a', 'Cierra a las {h}', { h: hora(estado.cierra) })}
         </Texto>
       </View>
@@ -647,69 +652,48 @@ const RelojVentana: React.FC<{ estado: Extract<EstadoAyuno, { tipo: 'ventana' | 
   )
 }
 
-const FilaAyuno: React.FC<{
-  a: AyunoServidor
-  hacer: Hacer
-  api: NonNullable<ReturnType<typeof useCuenta>['api']>
-}> = ({ a, hacer, api }) => {
+const FilaAyuno: React.FC<{ a: AyunoServidor; hacer: Hacer; api: Api; alBorrar: () => void }> = ({
+  a,
+  hacer,
+  api,
+  alBorrar,
+}) => {
   const t = useT()
   const c = useColores()
-  const [abierta, setAbierta] = useState(false)
   const [inicio, setInicio] = useState(Date.parse(a.inicio))
   const [fin, setFin] = useState(Date.parse(a.fin ?? a.inicio))
-  const [seguro, setSeguro] = useState(false)
   const horas = horasEntre(a.inicio, a.fin ?? a.inicio)
   const sucio = inicio !== Date.parse(a.inicio) || fin !== Date.parse(a.fin ?? a.inicio)
+  const d = dia(Date.parse(a.inicio))
   return (
-    <View style={{ borderRadius: RADIO.control, backgroundColor: abierta ? c.hundido : 'transparent' }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('ayuno.editar_x', 'Ayuno del {d}: {h}', {
-          d: dia(Date.parse(a.inicio)),
-          h: aHorasMin(horas),
-        })}
-        accessibilityState={{ expanded: abierta }}
-        onPress={() => setAbierta(!abierta)}
-        style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, padding: 8, minHeight: 44 }}
-      >
-        <Texto>{dia(Date.parse(a.inicio))}</Texto>
-        <Texto color={cumplido(a) ? c.recuperar : c.tinta2}>
-          {`${aHorasMin(horas)} / ${a.metaHoras} h${cumplido(a) ? ' ✓' : ''}`}
-        </Texto>
-      </Pressable>
-      {abierta && (
-        <View style={{ gap: 8, padding: 8 }}>
+    <FilaEditable
+      icono={cumplido(a) ? 'check' : 'luna'}
+      texto={d}
+      detalle={`${aHorasMin(horas)} / ${a.metaHoras} h`}
+      colorDetalle={cumplido(a) ? c.recuperar : c.tinta2}
+      etiqueta={t('ayuno.editar_x', 'Ayuno del {d}: {h}', { d, h: aHorasMin(horas) })}
+      borrar={t('ayuno.borrar_x', 'Borrar el ayuno del {d}', { d })}
+      alBorrar={alBorrar}
+    >
+      {(cerrar) => (
+        <>
           <AjusteHora rotulo={t('ayuno.inicio', 'Inicio')} ms={inicio} alCambiar={setInicio} />
           <AjusteHora rotulo={t('ayuno.fin', 'Fin')} ms={fin} max={Date.now()} alCambiar={setFin} />
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {aHorasMin(Math.max(0, (fin - inicio) / 3_600_000))}
           </Texto>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Boton
-              texto={t('ayuno.guardar_cambio', 'Guardar cambios')}
-              clase="principal"
-              inactivo={!sucio}
-              style={{ flexGrow: 1 }}
-              alTocar={() => {
-                setAbierta(false)
-                hacer(api.editarAyuno(a.id, new Date(inicio).toISOString(), new Date(fin).toISOString()))
-              }}
-            />
-            {seguro ? (
-              <Boton
-                texto={t('ayuno.si_borrar', 'Sí, borrar')}
-                alTocar={() => {
-                  setSeguro(false)
-                  hacer(api.borrarAyuno(a.id))
-                }}
-              />
-            ) : (
-              <Boton texto={t('comun.borrar', 'Borrar')} clase="plano" alTocar={() => setSeguro(true)} />
-            )}
-          </View>
-        </View>
+          <Boton
+            texto={t('ayuno.guardar_cambio', 'Guardar cambios')}
+            clase="principal"
+            inactivo={!sucio}
+            alTocar={() => {
+              cerrar()
+              hacer(() => api.editarAyuno(a.id, new Date(inicio).toISOString(), new Date(fin).toISOString()))
+            }}
+          />
+        </>
       )}
-    </View>
+    </FilaEditable>
   )
 }
 
@@ -718,7 +702,7 @@ const Olvidado: React.FC<{
   protocolo: Protocolo
   meta: number
   hacer: Hacer
-  api: NonNullable<ReturnType<typeof useCuenta>['api']>
+  api: Api
 }> = ({ comidas, protocolo, meta, hacer, api }) => {
   const t = useT()
   const c = useColores()
@@ -742,7 +726,7 @@ const Olvidado: React.FC<{
         alElegir={setAtras}
       />
       {sugerido.desdeMarcas && tramo?.atras !== atras && (
-        <Texto tam={15} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t(
             'ayuno.desde_marcas',
             'Lo propongo con tus comidas anotadas: de la última del día anterior a la primera de ese día.',
@@ -765,7 +749,7 @@ const Olvidado: React.FC<{
           t: aHorasMin(Math.max(0, (actual.fin - actual.inicio) / 3_600_000)),
         })}
         alTocar={() =>
-          hacer(
+          hacer(() =>
             api.ayunoOlvidado(
               protocolo,
               meta,
@@ -782,11 +766,11 @@ const Olvidado: React.FC<{
 const Horario: React.FC<{
   horario?: HorarioAyuno | null
   hacer: Hacer
-  api: NonNullable<ReturnType<typeof useCuenta>['api']>
+  api: Api
 }> = ({ horario, hacer, api }) => {
   const t = useT()
   const c = useColores()
-  const [protocolo, setProtocolo] = useState<HorarioAyuno['protocolo']>(horario?.protocolo ?? '14:10')
+  const [protocolo, setProtocolo] = useState<HorarioAyuno['protocolo']>(horario?.protocolo ?? PROTOCOLO_INICIAL)
   const [inicio, setInicio] = useState(horario?.inicioLocal ?? '20:00')
   const mover = (min: number) => {
     const [h, m] = inicio.split(':').map(Number)
@@ -837,35 +821,37 @@ const Horario: React.FC<{
           alTocar={() => mover(30)}
         />
       </View>
-      <Texto tam={15} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {t('ayuno.ventana_de', 'Tu ventana de comida: de {a} a {b}.', { a: abre, b: inicio })}
       </Texto>
       <Boton
         texto={t('ayuno.guardar_horario', 'Guardar horario')}
-        alTocar={() => hacer(api.guardarHorarioAyuno({ protocolo, metaHoras: info?.horas ?? 14, inicioLocal: inicio }))}
+        alTocar={() =>
+          hacer(() => api.guardarHorarioAyuno({ protocolo, metaHoras: info?.horas ?? 14, inicioLocal: inicio }))
+        }
       />
       {horario && (
         <Boton
           texto={t('ayuno.quitar_horario', 'Quitar horario')}
           clase="plano"
-          alTocar={() => hacer(api.quitarHorarioAyuno())}
+          alTocar={() => hacer(() => api.quitarHorarioAyuno())}
         />
       )}
     </Acordeon>
   )
 }
 
-export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
+export const PantallaAyuno: React.FC<Comun> = ({ ir, ajustes }) => {
   const t = useT()
   const c = useColores()
   const { api, activa } = useCuenta()
-  const { dato, error, recargar, poner } = useDatos('ayunos', (a) => a.ayunos())
+  const { dato, error, recargar, poner, cargando } = useDatos('ayunos', (a) => a.ayunos())
   const [pestana, setPestana] = useRecordado<'ahora' | 'historial' | 'horario'>('ayuno.pestana', 'ahora')
   const [protocolo, setProtocolo] = useState<Protocolo | null>(null)
   const [atras, setAtras] = useState(0)
   const [avanzados, setAvanzados] = useState(false)
-  const [falla, setFalla] = useState<string | null>(null)
-  const [seguro, setSeguro] = useState(false)
+  const { hacer: intentar, ocupado, falla } = useAccion()
+  const deshacer = useDeshacer()
   const [aviso, setAviso] = useState<boolean | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
   const claveAviso = `mwas.ayuno.aviso.${activa?.userId ?? 'sin'}`
@@ -874,27 +860,43 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
   }, [claveAviso])
   const activo = dato?.activo ?? null
   const ahora = useAhora(!!dato)
-  const [ocupado, setOcupado] = useState(false)
   /** Hace la llamada; si el servidor devuelve el estado completo, se pone sin volver a pedirlo. */
-  const hacer = (f: Promise<unknown> | undefined, listo?: string) => {
-    if (!f) return
-    setFalla(null)
+  const hacer: Hacer = (f, listo) => {
     setHecho(null)
-    setOcupado(true)
-    void f
-      .then((r) => {
-        if (r && typeof r === 'object' && 'historial' in r) poner(r as MisAyunos)
-        else return recargar()
-      })
-      .then(() => listo && setHecho(listo))
-      .catch((e: unknown) => setFalla(mensajeDe(e)))
-      .finally(() => setOcupado(false))
+    void intentar(async () => {
+      const x = await f()
+      if (x && typeof x === 'object' && 'historial' in x) poner(x as MisAyunos)
+      else await recargar()
+      vibrar()
+      if (listo) setHecho(listo)
+    })
+  }
+  const quitarAyuno = (a: AyunoServidor) => {
+    if (!dato || !api) return
+    poner({ ...dato, historial: dato.historial.filter((x) => x.id !== a.id) })
+    deshacer({
+      texto: t('ayuno.ayuno_borrado', 'Ayuno borrado'),
+      hacer: () => api.borrarAyuno(a.id).then(() => recargar()),
+      volver: () => void recargar(),
+    })
+  }
+  const quitarComida = (x: Comida) => {
+    if (!dato || !api) return
+    poner({ ...dato, comidas: dato.comidas?.filter((y) => y.id !== x.id) })
+    deshacer({
+      texto: t('ayuno.comida_borrada', 'Comida borrada'),
+      hacer: () => api.borrarComida(x.id).then(() => recargar()),
+      volver: () => void recargar(),
+    })
   }
   const volver = { texto: t('menu.cuerpo', 'Cuerpo'), ir: () => ir('cuerpo') }
   if (!api) {
     return (
       <Pagina titulo={t('ayuno.titulo', 'Ayuno intermitente')} alVolver={volver}>
-        <Texto>{t('ayuno.cuenta', 'Entra a tu cuenta para llevar tus ayunos.')}</Texto>
+        <Vacio
+          titulo={t('ayuno.cuenta', 'Entra a tu cuenta para llevar tus ayunos.')}
+          accion={{ texto: t('entrar.entrar', 'Entrar'), alTocar: () => ir('entrar') }}
+        />
       </Pagina>
     )
   }
@@ -927,7 +929,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
   const estado = dato ? estadoAyuno({ activo, historial: dato.historial, horario, comidas }, momento) : null
   const horas = activo ? horasEntre(activo.inicio, momento) : 0
   const consejo = conConsejos() && activo ? consejoEntreno(horas) : null
-  const elegido: Protocolo = protocolo ?? horario?.protocolo ?? '14:10'
+  const elegido: Protocolo = protocolo ?? horario?.protocolo ?? PROTOCOLO_INICIAL
   const visibles = PROTOCOLOS.filter((p) => avanzados || !p.avanzado || p.id === elegido)
   const info = protocoloDe(elegido)
   const desde = atras
@@ -935,7 +937,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
   const ultimo = dato?.historial[0]
   const correr = (minutos: number) => {
     if (!activo) return
-    hacer(api.inicioAyuno(new Date(Date.parse(activo.inicio) + minutos * 60_000).toISOString()))
+    hacer(() => api.inicioAyuno(new Date(Date.parse(activo.inicio) + minutos * 60_000).toISOString()))
   }
   const pestanas: ['ahora' | 'historial' | 'horario', string][] = [
     ['ahora', t('ayuno.p_ahora', 'Ahora')],
@@ -944,21 +946,22 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
   ]
   return (
     <Pagina titulo={t('ayuno.titulo', 'Ayuno intermitente')} alVolver={volver}>
-      <Chips valor={pestana} opciones={pestanas} alElegir={setPestana} />
-      <Aviso texto={falla ?? error} />
-      {hecho && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Texto color={c.recuperar} role="status" style={{ flex: 1 }}>
-            {hecho}
-          </Texto>
-          <Boton
-            texto={t('comun.deshacer', 'Deshacer')}
-            clase="plano"
-            inactivo={ocupado}
-            alTocar={() => hacer(api.deshacerComida(), t('ayuno.hecho_deshacer', 'Listo: todo quedó como antes.'))}
-          />
-        </View>
-      )}
+      <Pestanas valor={pestana} opciones={pestanas} alElegir={setPestana} />
+      <Aviso tipo="error" texto={falla} />
+      <Aviso
+        tipo="error"
+        texto={error}
+        accion={{ texto: t('comun.reintentar', 'Reintentar'), alTocar: () => void recargar() }}
+      />
+      {cargando && <Cargando />}
+      <Aviso
+        tipo="exito"
+        texto={hecho}
+        accion={{
+          texto: t('comun.deshacer', 'Deshacer'),
+          alTocar: () => hacer(() => api.deshacerComida(), t('ayuno.hecho_deshacer', 'Listo: todo quedó como antes.')),
+        }}
+      />
       {pestana === 'ahora' && dato && estado && (
         <>
           {activo && estado.tipo === 'ayunando' && (
@@ -971,17 +974,17 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
                   colores={COLORES}
                   descripcion={t('ayuno.anillo', '{h} de {m} horas', { h: Math.floor(horas), m: activo.metaHoras })}
                 >
-                  <Texto tam={14} color={c.tinta2}>
-                    {t('ayuno.llevas', '⏳ Llevas')}
+                  <Texto tam="nota" color={c.tinta2}>
+                    {t('ayuno.llevas', 'Llevas')}
                   </Texto>
-                  <Texto tam={40} peso="cifra">
+                  <Texto tam="cifraM" peso="cifra">
                     {aHorasMin(horas)}
                   </Texto>
-                  <Texto tam={14} color={c.tinta2}>
+                  <Texto tam="nota" color={c.tinta2}>
                     {`${Math.min(100, Math.floor((horas / activo.metaHoras) * 100))} %`}
                   </Texto>
                 </Anillo>
-                <Texto tam={18} peso="fuerte" role="status">
+                <Texto tam="destacado" peso="fuerte" role="status">
                   {horas >= activo.metaHoras
                     ? t('ayuno.logrado', '¡Meta de {h} h cumplida!', { h: activo.metaHoras })
                     : t('ayuno.hasta', 'Meta {h} h: a las {hora}', {
@@ -992,19 +995,17 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
               </View>
               <View style={{ backgroundColor: c.hundido, borderRadius: RADIO.control, padding: 12, gap: 2 }}>
                 <Texto peso="fuerte">{faseDe(horas).nombre}</Texto>
-                <Texto tam={15} color={c.tinta2}>
+                <Texto tam="nota" color={c.tinta2}>
                   {faseDe(horas).que}
                 </Texto>
-                <Texto tam={12} color={c.tinta2}>
+                <Texto tam="mini" color={c.tinta2}>
                   {t('ayuno.orientativo', 'Orientativo: cada cuerpo va a su ritmo.')}
                 </Texto>
               </View>
               {horas >= 24 && (
-                <Texto color={c.aviso}>
-                  {t('ayuno.supervision', 'Más allá de 24 h, mejor con supervisión médica.')}
-                </Texto>
+                <Aviso texto={t('ayuno.supervision', 'Más allá de 24 h, mejor con supervisión médica.')} />
               )}
-              {consejo && <Aviso texto={consejo} />}
+              <Aviso tipo="info" texto={consejo} />
               <Acordeon
                 plano
                 titulo={t('ayuno.corregir', 'Corregir')}
@@ -1020,30 +1021,18 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
                     style={{ flex: 1 }}
                   />
                 </View>
-                {seguro ? (
-                  <>
-                    <Texto color={c.aviso}>{t('ayuno.seguro', 'Se borra y no cuenta. ¿Seguro?')}</Texto>
-                    <Boton
-                      texto={t('ayuno.si_descartar', 'Sí, descartar')}
-                      alTocar={() => {
-                        setSeguro(false)
-                        hacer(api.descartarAyuno())
-                      }}
-                    />
-                    <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={() => setSeguro(false)} />
-                  </>
-                ) : (
-                  <Boton
-                    texto={t('ayuno.descartar', 'Lo empecé por error')}
-                    clase="plano"
-                    alTocar={() => setSeguro(true)}
-                  />
-                )}
+                <Confirmar
+                  texto={t('ayuno.descartar', 'Lo empecé por error')}
+                  pregunta={t('ayuno.seguro', 'Se borra y no cuenta. ¿Seguro?')}
+                  confirmar={t('ayuno.si_descartar', 'Sí, descartar')}
+                  inactivo={ocupado}
+                  alConfirmar={() => hacer(() => api.descartarAyuno())}
+                />
               </Acordeon>
             </Panel>
           )}
           {activo && estado.tipo === 'ayunando' && estado.automatico && (
-            <Texto tam={15} color={c.tinta2}>
+            <Texto tam="nota" color={c.tinta2}>
               {estado.pausaHasta
                 ? t(
                     'ayuno.pausa',
@@ -1109,7 +1098,7 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
                 texto={t('ayuno.empezar', 'Empezar ayuno de {h} h', { h: info?.horas ?? 14 })}
                 inactivo={ocupado}
                 alTocar={() =>
-                  hacer(
+                  hacer(() =>
                     api.empezarAyuno(
                       elegido,
                       info?.horas ?? 14,
@@ -1120,14 +1109,15 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
               />
             </Acordeon>
           )}
-          <ComidasDeHoy comidas={comidas} hacer={hacer} api={api} />
+          <ComidasDeHoy comidas={comidas} hacer={hacer} api={api} alBorrar={quitarComida} />
         </>
       )}
       {pestana === 'historial' && dato && (
         <>
+          <MesDeAyunos historial={dato.historial} />
           <Semana historial={dato.historial} meta={activo?.metaHoras ?? info?.horas ?? 14} />
           {promedio && (
-            <Texto tam={15} color={c.tinta2}>
+            <Texto tam="nota" color={c.tinta2}>
               {t('ayuno.ventana_semana', 'Esta semana sueles comer entre las {a} y las {b}.', {
                 a: aReloj(promedio.primera),
                 b: aReloj(promedio.ultima),
@@ -1136,18 +1126,25 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
           )}
           {dato.historial.length > 0 && (
             <Panel titulo={t('ayuno.ultimos', 'Últimos ayunos')}>
-              <Texto tam={13} color={c.tinta2}>
+              <Texto tam="mini" color={c.tinta2}>
                 {t('ayuno.tocar_editar', 'Toca uno para corregir sus horas o borrarlo.')}
               </Texto>
               {dato.historial.slice(0, 7).map((a) => (
-                <FilaAyuno key={`${a.id}-${a.inicio}-${a.fin}`} a={a} hacer={hacer} api={api} />
+                <FilaAyuno
+                  key={`${a.id}-${a.inicio}-${a.fin}`}
+                  a={a}
+                  hacer={hacer}
+                  api={api}
+                  alBorrar={() => quitarAyuno(a)}
+                />
               ))}
             </Panel>
           )}
+          <PesoConAyuno unidades={ajustes.unidades} />
           <ComidaPasada hacer={hacer} api={api} />
           <Olvidado
             comidas={comidas}
-            protocolo={horario?.protocolo ?? ultimo?.protocolo ?? '14:10'}
+            protocolo={horario?.protocolo ?? ultimo?.protocolo ?? PROTOCOLO_INICIAL}
             meta={horario?.metaHoras ?? ultimo?.metaHoras ?? 14}
             hacer={hacer}
             api={api}
@@ -1157,14 +1154,14 @@ export const PantallaAyuno: React.FC<Comun> = ({ ir }) => {
       {pestana === 'horario' && dato && (
         <>
           <Horario key={JSON.stringify(horario)} horario={horario} hacer={hacer} api={api} />
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t(
               'ayuno.como_funciona',
               'Cómo funciona: toca «Voy a comer» al empezar y «Terminé de comer» al acabar. Desde ese momento tu ayuno cuenta solo, con la meta de tu horario. Si se te olvida «Terminé», a las 2 h la cierro sola.',
             )}
           </Texto>
           {conConsejos() && (
-            <Texto tam={13} color={c.tinta2}>
+            <Texto tam="mini" color={c.tinta2}>
               {t(
                 'ayuno.tip',
                 'Agua, café o té sin azúcar están bien. Al comer, prioriza proteína y verduras. La fuerza 2 o 3 veces por semana ayuda a no perder músculo.',

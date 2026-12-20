@@ -3,6 +3,7 @@
    lo que adelgaza es el déficit, no el horario. Por eso la app lo trata como una herramienta más, insiste en
    proteína y fuerza (TREAT 2020 vio pérdida de músculo con 16:8) y no muestra "autofagia" ni promesas.
    Fases solo orientativas: la cetosis real suele empezar después de 18 a 36 h. */
+import { aFecha } from '@logica/formato'
 import type { Ayuno, Comida, HorarioAyuno, Protocolo } from '@servicios/casa'
 
 export interface InfoProtocolo {
@@ -58,6 +59,49 @@ export const consejoEntreno = (horas: number): string | null =>
 
 export const AVISO_SALUD =
   'El ayuno no es para todos. No lo hagas si estás embarazada o lactando, si tienes o tuviste un trastorno de la conducta alimentaria, o si usas insulina u otras medicinas para el azúcar sin hablar con tu médico. Esto no es un consejo médico.'
+
+/** Con lo que arranca quien aún no ha elegido: el paso intermedio. */
+export const PROTOCOLO_INICIAL = '14:10' as const
+
+export interface DiaDeAyuno {
+  /** AAAA-MM-DD */
+  fecha: string
+  dia: number
+  horas: number
+  cumplido: boolean
+}
+
+/** El mes completo: cada ayuno cuenta el día en que terminó (si hubo varios, el más largo). */
+export const mesDeAyunos = (historial: Ayuno[], mes: Date): { huecos: number; dias: DiaDeAyuno[] } => {
+  const porDia = new Map<string, { horas: number; cumplido: boolean }>()
+  for (const a of historial) {
+    if (!a.fin) continue
+    const f = aFecha(new Date(a.fin))
+    const antes = porDia.get(f)
+    porDia.set(f, {
+      horas: Math.max(antes?.horas ?? 0, horasEntre(a.inicio, a.fin)),
+      cumplido: (antes?.cumplido ?? false) || cumplido(a),
+    })
+  }
+  const primero = new Date(mes.getFullYear(), mes.getMonth(), 1)
+  const cuantos = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate()
+  const dias = Array.from({ length: cuantos }, (_, n) => {
+    const fecha = aFecha(new Date(mes.getFullYear(), mes.getMonth(), n + 1))
+    return { fecha, dia: n + 1, horas: 0, cumplido: false, ...porDia.get(fecha) }
+  })
+  return { huecos: (primero.getDay() + 6) % 7, dias }
+}
+
+/** Días seguidos con la meta cumplida, hasta hoy o ayer: el día de hoy aún se puede cumplir y no rompe nada. */
+export const rachaDeAyunos = (historial: Ayuno[], hoy = new Date()): number => {
+  const buenos = new Set(historial.filter(cumplido).map((a) => aFecha(new Date(a.fin!))))
+  const d = new Date(hoy)
+  d.setHours(12, 0, 0, 0)
+  if (!buenos.has(aFecha(d))) d.setDate(d.getDate() - 1)
+  let n = 0
+  for (; buenos.has(aFecha(d)); n += 1) d.setDate(d.getDate() - 1)
+  return n
+}
 
 /** Lunes a domingo de la semana de `hoy`: horas del ayuno que terminó cada día (el más largo). */
 export const semanaDeAyunos = (historial: Ayuno[], hoy = new Date()): { horas: number[]; cumplidos: number } => {
@@ -119,7 +163,6 @@ export const proximaHora = (hhmm: string, desde: number): number => {
 export const cierreVentana = (finAyuno: number, meta: number, horario?: HorarioAyuno | null): number =>
   horario ? proximaHora(horario.inicioLocal, finAyuno) : finAyuno + (24 - meta) * HORA_MS
 
-/** Ayunando, ventana abierta, ventana cerrada o libre (sin ayuno reciente). Nunca una pantalla vacía. */
 /** La comida que se está comiendo ahora (sin «Terminé»). */
 export const comidaAbierta = (comidas: Comida[] | undefined): Comida | undefined =>
   comidas?.find((c) => calorica(c) && !c.fin)
@@ -128,6 +171,7 @@ export const comidaAbierta = (comidas: Comida[] | undefined): Comida | undefined
 export const pausaHasta = (a: Ayuno): number | null =>
   a.automatico ? Date.parse(a.inicio) + Math.max(1, a.metaHoras / 2) * HORA_MS : null
 
+/** Ayunando, ventana abierta, ventana cerrada o libre (sin ayuno reciente). Nunca una pantalla vacía. */
 export const estadoAyuno = (
   d: { activo: Ayuno | null; historial: Ayuno[]; horario?: HorarioAyuno | null; comidas?: Comida[] },
   ahora = Date.now(),
