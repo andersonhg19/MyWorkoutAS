@@ -26,6 +26,8 @@ public class CuentaService {
         TABLAS.put("perfil", "mwas_perfil");
         TABLAS.put("entrenos", "mwas_sesion");
         TABLAS.put("metas", "mwas_meta");
+        TABLAS.put("medallas", "mwas_medalla");
+        TABLAS.put("protectores", "mwas_protector");
         TABLAS.put("pausas", "mwas_pausa");
         TABLAS.put("medidas", "mwas_medida");
         TABLAS.put("fotos", "mwas_foto");

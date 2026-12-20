@@ -223,6 +223,21 @@
         "type" : "object"
       },
       "JsonNode" : { },
+      "MedallasDTO" : {
+        "properties" : {
+          "medallas" : {
+            "items" : {
+              "pattern" : "[a-z]{2,12}-[0-9]{1,6}",
+              "type" : "string"
+            },
+            "maxItems" : 80,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "medallas" ],
+        "type" : "object"
+      },
       "MedidaDTO" : {
         "properties" : {
           "brazoCm" : {
@@ -1913,6 +1928,35 @@
         "tags" : [ "Semana" ]
       }
     },
+    "/v1/semana/medallas" : {
+      "post" : {
+        "operationId" : "medallas",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MedallasDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Anota las medallas ganadas: cada una nueva da un protector",
+        "tags" : [ "Semana" ]
+      }
+    },
     "/v1/semana/mia" : {
       "post" : {
         "operationId" : "mia",
@@ -1929,6 +1973,44 @@
           }
         },
         "summary" : "Mi semana, racha y ultimas semanas",
+        "tags" : [ "Semana" ]
+      }
+    },
+    "/v1/semana/protector" : {
+      "post" : {
+        "operationId" : "proteger",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Usa un protector para el dia de hoy",
+        "tags" : [ "Semana" ]
+      }
+    },
+    "/v1/semana/protector/quitar" : {
+      "post" : {
+        "operationId" : "desproteger",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Devuelve el protector usado hoy",
         "tags" : [ "Semana" ]
       }
     },

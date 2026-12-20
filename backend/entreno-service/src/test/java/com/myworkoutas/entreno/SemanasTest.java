@@ -168,7 +168,7 @@ class SemanasTest extends PostgresDeVerdad {
         assertThat(c.at("/tabla/1/lugar").asInt()).isEqualTo(1);
         assertThat(c.at("/tabla/0/yo").asBoolean()).isTrue();
         assertThat(c.toString()).doesNotContain("kcal", "peso", "pulso", "motivo", "minutos");
-        assertThat(c.at("/tabla/0/racha").asInt()).as("las dos cumplieron esta semana").isEqualTo(1);
+        assertThat(c.at("/tabla/0/racha").asInt()).as("los dias que entreno Ana").isEqualTo(3);
         assertThat(c.get("rachaCasa").asInt()).isEqualTo(1);
     }
 
@@ -230,5 +230,54 @@ class SemanasTest extends PostgresDeVerdad {
         public void close() {
             pool.shutdownNow();
         }
+    }
+
+    private int dias(long usuario) throws Exception {
+        return mia(usuario).at("/rachaDias/dias").asInt();
+    }
+
+    @Test
+    @DisplayName("racha por dias: suma el mismo dia que se entrena y los descansos no la rompen")
+    void rachaPorDias() throws Exception {
+        assertThat(dias(ANA)).isZero();
+        cumplir(ANA, "2026-03-02");
+        assertThat(dias(ANA)).isEqualTo(1);
+        cumplir(ANA, "2026-03-04", "2026-03-06");
+        assertThat(dias(ANA)).isEqualTo(3);
+        reloj.ir("2026-03-09T18:00:00Z");
+        assertThat(dias(ANA)).isEqualTo(3);
+        reloj.ir("2026-03-16T13:00:00Z");
+        assertThat(dias(ANA)).isEqualTo(3);
+        reloj.ir("2026-03-16T18:00:00Z");
+        JsonNode r = mia(ANA).get("rachaDias");
+        assertThat(r.get("dias").asInt()).isZero();
+        assertThat(r.get("mejor").asInt()).isEqualTo(3);
+        assertThat(r.at("/actividad/2026-03-02").asInt()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("protectores: los dan las medallas una sola vez, cubren los dias que faltan y a mano se pueden devolver")
+    void protectores() throws Exception {
+        assertThat(error(ANA, "/v1/semana/protector", null)).isEqualTo(120);
+        cumplir(ANA, "2026-03-02", "2026-03-04", "2026-03-06");
+        assertThat(error(ANA, "/v1/semana/medallas", Map.of("medallas", java.util.List.of("x'; DROP")))).isEqualTo(120);
+        Map<String, Object> tres = Map.of("medallas", java.util.List.of("entrenos-1", "km-5", "racha-3", "km-5"));
+        assertThat(bien(ANA, "/v1/semana/medallas", tres).asInt()).isEqualTo(3);
+        assertThat(bien(ANA, "/v1/semana/medallas", tres).asInt()).isZero();
+        assertThat(mia(ANA).at("/rachaDias/protectores").asInt()).isEqualTo(3);
+
+        reloj.ir("2026-03-10T18:00:00Z");
+        JsonNode r = bien(ANA, "/v1/semana/protector", null).get("rachaDias");
+        assertThat(r.get("protectores").asInt()).isEqualTo(2);
+        assertThat(r.get("hoyProtegido").asBoolean()).isTrue();
+        assertThat(bien(ANA, "/v1/semana/protector", null).at("/rachaDias/protectores").asInt()).isEqualTo(2);
+        assertThat(bien(ANA, "/v1/semana/protector/quitar", null).at("/rachaDias/protectores").asInt()).isEqualTo(3);
+
+        /* Solo entreno un dia de tres: los otros dos los cubren dos protectores. */
+        cumplir(ANA, "2026-03-10");
+        reloj.ir("2026-03-16T18:00:00Z");
+        r = mia(ANA).get("rachaDias");
+        assertThat(r.get("dias").asInt()).isEqualTo(4);
+        assertThat(r.get("protectores").asInt()).isEqualTo(1);
     }
 }

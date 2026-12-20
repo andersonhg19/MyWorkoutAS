@@ -15,7 +15,7 @@ public record CasaSemanaDTO(String nombre, String codigo, LocalDate lunes, Reto 
 
     /**
      * {@code estado}: ACTIVA (con lugar y puntos), PRIMERA_SEMANA o EN_PAUSA.
-     * {@code racha}: semanas seguidas cumplidas, la misma que ve cada quien en su inicio.
+     * {@code racha}: dias entrenados sin fallar una semana, la misma que ve cada quien en su inicio.
      */
     public record Fila(String nombre, boolean yo, String estado, Integer lugar, Integer puntos, int dias, int meta,
                        int racha) { }

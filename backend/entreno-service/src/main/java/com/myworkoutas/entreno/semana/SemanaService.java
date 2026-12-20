@@ -1,6 +1,8 @@
 package com.myworkoutas.entreno.semana;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.myworkoutas.entreno.enums.Message.Msj;
+import com.myworkoutas.entreno.exception.ValidationException;
 import com.myworkoutas.entreno.motivacion.Reglas;
 import com.myworkoutas.entreno.motivacion.Reglas.Entreno;
 import com.myworkoutas.entreno.motivacion.Reglas.Meta;
@@ -9,6 +11,7 @@ import com.myworkoutas.entreno.motivacion.Reglas.Semana;
 import com.myworkoutas.entreno.perfil.Perfil;
 import com.myworkoutas.entreno.perfil.PerfilService;
 import com.myworkoutas.entreno.sesion.SesionRepository;
+import com.myworkoutas.entreno.util.CodigoError;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,19 +32,22 @@ public class SemanaService {
     /** Hasta el lunes a mediodia se espera lo que un dispositivo sin red aun no subio. */
     private static final int HORA_DE_CIERRE = 12;
     private static final int PAUSA_LARGA = 14;
+    private static final int DIAS_DE_CALENDARIO = 400;
 
     private final SesionRepository sesiones;
     private final MetaRepository metas;
     private final PausaRepository pausas;
     private final PerfilService perfiles;
+    private final ProtectorRepository protectores;
     private final Clock reloj;
 
     public SemanaService(SesionRepository sesiones, MetaRepository metas, PausaRepository pausas,
-                         PerfilService perfiles, Clock reloj) {
+                         PerfilService perfiles, ProtectorRepository protectores, Clock reloj) {
         this.sesiones = sesiones;
         this.metas = metas;
         this.pausas = pausas;
         this.perfiles = perfiles;
+        this.protectores = protectores;
         this.reloj = reloj;
     }
 
@@ -69,7 +75,57 @@ public class SemanaService {
         LocalDate hoy = h.ahora().toLocalDate();
         PausaDTO pausa = h.pausas().stream().filter(p -> !p.getHasta().isBefore(hoy)).findFirst()
                 .map(p -> new PausaDTO(p.getDesde(), p.getHasta(), p.getMotivo())).orElse(null);
-        return new MiSemanaDTO(hoy, actual, dias, Reglas.racha(paraLaRacha(h)), pausa, anteriores);
+        return new MiSemanaDTO(hoy, actual, dias, Reglas.racha(paraLaRacha(h)), pausa, anteriores,
+                rachaDias(usuario, h));
+    }
+
+    private RachaDiasDTO rachaDias(Long usuario, Historia h) {
+        List<LocalDate> usados = protectores.usados(usuario);
+        Reglas.RachaDias r = Reglas.rachaPorDias(h.semanas(), abiertas(h), h.minutos(),
+                protectores.ganados(usuario), usados);
+        LocalDate hoy = h.ahora().toLocalDate();
+        Map<LocalDate, Integer> actividad = new TreeMap<>(h.minutos());
+        actividad.keySet().removeIf(d -> d.isBefore(hoy.minusDays(DIAS_DE_CALENDARIO)));
+        return new RachaDiasDTO(r.dias(), r.mejor(), r.protectores(),
+                Reglas.diaActivo(h.minutos().getOrDefault(hoy, 0)), usados.contains(hoy), actividad, usados);
+    }
+
+    /** La semana en curso y, el lunes hasta mediodia, tambien la pasada. */
+    private static int abiertas(Historia h) {
+        return 1 + (sinCerrar(h) ? 1 : 0);
+    }
+
+    private static boolean sinCerrar(Historia h) {
+        return h.ahora().toLocalDate().equals(h.actual().lunes()) && h.ahora().getHour() < HORA_DE_CIERRE;
+    }
+
+    /** Cubre el dia de hoy con un protector: un descanso de mas que no rompe la racha. */
+    @Transactional
+    public MiSemanaDTO proteger(Long usuario) {
+        RachaDiasDTO r = mia(usuario).rachaDias();
+        LocalDate hoy = hoy(usuario);
+        if (!r.hoyHecho() && !r.hoyProtegido()) {
+            if (r.protectores() < 1) throw new ValidationException(Msj.sinProtectores, CodigoError.DATO_INVALIDO);
+            protectores.usar(usuario, hoy);
+        }
+        return mia(usuario);
+    }
+
+    @Transactional
+    public MiSemanaDTO desproteger(Long usuario) {
+        protectores.quitar(usuario, hoy(usuario));
+        return mia(usuario);
+    }
+
+    /** @return cuantos protectores nuevos dieron las medallas. */
+    @Transactional
+    public int medallas(Long usuario, List<String> medallas) {
+        LocalDate hoy = hoy(usuario);
+        return (int) medallas.stream().distinct().filter(m -> protectores.ganar(usuario, m, hoy)).count();
+    }
+
+    private LocalDate hoy(Long usuario) {
+        return LocalDate.ofInstant(reloj.instant(), perfiles.exigir(usuario).zona());
     }
 
     @Transactional
@@ -87,8 +143,9 @@ public class SemanaService {
             lunes = s.lunes();
             boolean enPausa = h.enPausaHoy();
             if (!enPausa && !s.primera()) activas.add(s);
-            int racha = Reglas.racha(paraLaRacha(historia(p, true))).semanas();
-            rachas.add(racha);
+            Historia completa = historia(p, true);
+            rachas.add(Reglas.racha(paraLaRacha(completa)).semanas());
+            int racha = rachaDias(p.getUsuarioId(), completa).dias();
             if (Boolean.TRUE.equals(p.getEnTabla())) {
                 filas.add(fila(p, s, enPausa, p.getUsuarioId().equals(usuario), racha));
             }
@@ -128,9 +185,7 @@ public class SemanaService {
         List<Semana> lista = new ArrayList<>(h.semanas());
         if (!h.actual().cumplida()) {
             lista.remove(lista.size() - 1);
-            boolean sinCerrar = h.ahora().toLocalDate().equals(h.actual().lunes())
-                    && h.ahora().getHour() < HORA_DE_CIERRE;
-            if (sinCerrar && !lista.isEmpty() && !lista.get(lista.size() - 1).cumplida()) {
+            if (sinCerrar(h) && !lista.isEmpty() && !lista.get(lista.size() - 1).cumplida()) {
                 lista.remove(lista.size() - 1);
             }
         }

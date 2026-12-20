@@ -10,4 +10,4 @@ import java.util.List;
  * @param ultimas las 8 semanas anteriores, de la mas vieja a la mas nueva
  */
 public record MiSemanaDTO(LocalDate hoy, Reglas.Semana semana, List<Integer> minutosPorDia, Reglas.Racha racha,
-                          PausaDTO pausa, List<Reglas.Semana> ultimas) { }
+                          PausaDTO pausa, List<Reglas.Semana> ultimas, RachaDiasDTO rachaDias) { }

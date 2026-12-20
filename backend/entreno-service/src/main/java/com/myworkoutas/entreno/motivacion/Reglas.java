@@ -142,6 +142,43 @@ public final class Reglas {
         return new Racha(largo, mejor, cumplidas, comodines, enRegreso, paso);
     }
 
+    /** {@code protectores}: los que quedan. */
+    public record RachaDias(int dias, int mejor, int protectores) { }
+
+    /**
+     * Racha por dias: suma cada dia entrenado mientras ninguna semana quede corta. Los dias de descanso (7 menos la
+     * meta) no suman ni rompen. A una semana corta la salvan tantos protectores como dias falten; si no alcanzan, la
+     * racha vuelve a cero. Las semanas {@code abiertas} del final solo suman: todavia se pueden cumplir.
+     *
+     * @param usados dias protegidos a mano; si al final si se entreno, el protector no se gasta
+     */
+    public static RachaDias rachaPorDias(List<Semana> semanas, int abiertas, Map<LocalDate, Integer> minutosPorDia,
+                                         List<LocalDate> ganados, List<LocalDate> usados) {
+        int dias = 0;
+        int mejor = 0;
+        int gastados = 0;
+        for (int i = 0; i < semanas.size(); i++) {
+            Semana s = semanas.get(i);
+            LocalDate domingo = s.lunes().plusDays(6);
+            int aMano = (int) usados.stream().filter(d -> !d.isBefore(s.lunes()) && !d.isAfter(domingo))
+                    .filter(d -> minutosPorDia.getOrDefault(d, 0) < MINUTOS_DIA_ACTIVO).count();
+            gastados += aMano;
+            dias += s.dias();
+            mejor = Math.max(mejor, dias);
+            int faltan = s.meta() - s.dias() - aMano;
+            if (i >= semanas.size() - abiertas || faltan <= 0 || s.conPausa() || dias == 0) continue;
+            long tenia = ganados.stream().filter(d -> !d.isAfter(domingo)).count() - gastados;
+            if (tenia >= faltan) gastados += faltan;
+            else dias = 0;
+        }
+        return new RachaDias(dias, mejor, Math.max(0, ganados.size() - gastados));
+    }
+
+    /** Ese dia ya cuenta para la racha. */
+    public static boolean diaActivo(int minutos) {
+        return minutos >= MINUTOS_DIA_ACTIVO;
+    }
+
     static final int META_ELEGIDA_MIN = 60;
     static final int META_ELEGIDA_MAX = 420;
 
