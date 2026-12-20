@@ -140,11 +140,10 @@ class AislamientoDeCuentasTest {
     }
 
     @Test
-    @DisplayName("pero SI puede resolver un correo exacto: la invitacion al hogar depende de ello")
-    void invitacionPorCorreoSigueFuncionando() throws Exception {
+    @DisplayName("ni con el correo exacto: no se puede averiguar quien tiene cuenta")
+    void correoExactoTampoco() throws Exception {
         assertThat(atacar("/v1/users/all", "{\"email\":\"ana@myworkoutas.local\",\"page\":0,\"size\":50}"))
-                .as("sin esto, invitar a alguien al nucleo familiar deja de funcionar")
-                .contains("ana@myworkoutas.local");
+                .doesNotContain("ana@myworkoutas.local");
     }
 
     @Test

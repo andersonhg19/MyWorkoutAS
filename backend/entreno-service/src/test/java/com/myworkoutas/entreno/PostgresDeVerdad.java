@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Import(RelojDePrueba.Config.class)
 public abstract class PostgresDeVerdad {
 
-    public static final String SECRETO = "secreto-de-pruebas";
+    public static final String SECRETO = "clave-solo-de-pruebas-con-mas-de-32-caracteres";
     public static final long ANA = 1L;
     public static final long BETO = 2L;
 

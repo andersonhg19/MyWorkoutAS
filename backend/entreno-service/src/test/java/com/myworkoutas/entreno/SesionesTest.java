@@ -34,6 +34,28 @@ class SesionesTest extends PostgresDeVerdad {
     }
 
     @Test
+    @DisplayName("un entreno subido a medias crece al terminar; el viejo no lo encoge y uno borrado no revive")
+    void crece() throws Exception {
+        var corto = entreno("2026-03-02T12:00:00Z", 10);
+        corto.put("manual", false);
+        var largo = entreno("2026-03-02T12:00:00Z", 30);
+        largo.put("manual", false);
+        largo.set("id", corto.get("id"));
+        String id = corto.get("id").asText();
+        int antes = bien(ANA, "/v1/sesion/save", corto).get("segundos").asInt();
+        int despues = bien(ANA, "/v1/sesion/save", largo).get("segundos").asInt();
+        assertThat(despues).isGreaterThan(antes);
+        assertThat(bien(ANA, "/v1/sesion/save", corto).get("segundos").asInt()).isEqualTo(despues);
+
+        bien(ANA, "/v1/sesion/delete/" + id, null);
+        var masLargo = entreno("2026-03-02T12:00:00Z", 40);
+        masLargo.put("manual", false);
+        masLargo.put("id", id);
+        bien(ANA, "/v1/sesion/save", masLargo);
+        assertThat(error(ANA, "/v1/sesion/get/" + id, null)).isEqualTo(102);
+    }
+
+    @Test
     @DisplayName("Beto no ve, no cambia, no borra ni pisa el entreno de Ana")
     void aislamiento() throws Exception {
         var s = entreno("2026-03-02T12:00:00Z", 30);

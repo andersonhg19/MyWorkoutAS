@@ -22,10 +22,18 @@ class SecParamsTest {
     }
 
     @Test
+    @DisplayName("una clave corta tampoco sirve: se podria adivinar")
+    void cortaNoArranca() {
+        assertThatThrownBy(() -> SecParams.exigir("x".repeat(31)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("32");
+        assertThatCode(() -> SecParams.exigir("x".repeat(32))).doesNotThrowAnyException();
+    }
+
+    @Test
     @DisplayName("con SECRET arranca")
     void conSecreto() {
         SecParams p = new SecParams();
-        ReflectionTestUtils.setField(p, "secret", "una-clave");
+        ReflectionTestUtils.setField(p, "secret", "clave-solo-de-pruebas-con-mas-de-32-caracteres");
         assertThatCode(p::exigirSecreto).doesNotThrowAnyException();
     }
 }

@@ -88,7 +88,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         List<String> roles = EmisorDeTokens.rolesActivos(user);
         String jwt = tokens.emitir(user, roles);
 
-        log.info("User authenticated: {}", user.getEmail());
+        log.info("User authenticated: {}", user.getId());
 
         /* Solo las entradas que SALEN BIEN. Anotar tambien los intentos
            fallidos convertiria la tabla en el sitio donde se acumulan las

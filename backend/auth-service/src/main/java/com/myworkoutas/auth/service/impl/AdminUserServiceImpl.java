@@ -157,7 +157,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 .build();
 
         User saved = userRepository.save(user);
-        log.info("Admin creo la cuenta {}", saved.getEmail());
+        log.info("Admin creo la cuenta {}", saved.getId());
         anotar(AuditLog.Accion.USER_CREATE, saved.getId(), "Alta de " + saved.getEmail());
         return new ResultDTO(aDTO(saved, nombresDeRol(saved.getRoles())));
     }
@@ -235,7 +235,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
         user.setRoles(nuevos);
         userRepository.save(user);
-        log.info("Roles de {} fijados a {}", user.getEmail(), dto.getRoles());
+        log.info("Roles de la cuenta {} fijados a {}", user.getId(), dto.getRoles());
         /* De que a que: sin el "antes", la linea dice que alguien tiene
            ADMIN pero no si se lo acaban de dar. */
         anotar(AuditLog.Accion.ROLES_ASSIGNED, user.getId(),
@@ -266,7 +266,7 @@ public class AdminUserServiceImpl implements AdminUserService {
            resucita los tokens que la cuenta tenia antes de desactivarse. */
         user.revocarSesiones();
         userRepository.save(user);
-        log.info("Cuenta {} {}", user.getEmail(), activar ? "reactivada" : "desactivada");
+        log.info("Cuenta {} {}", user.getId(), activar ? "reactivada" : "desactivada");
         anotar(activar ? AuditLog.Accion.USER_ACTIVATE : AuditLog.Accion.USER_DEACTIVATE,
                 user.getId(), user.getEmail());
         return new ResultDTO(aDTO(user, nombresDeRol(user.getRoles())));

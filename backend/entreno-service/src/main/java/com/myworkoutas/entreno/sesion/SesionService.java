@@ -43,7 +43,7 @@ public class SesionService {
         Sesion previa = sesiones.findById(d.id()).orElse(null);
         if (previa != null) {
             if (!previa.getUsuarioId().equals(usuario)) throw noExiste();
-            return SesionDTO.de(previa, null);
+            if (!crece(previa, d)) return SesionDTO.de(previa, null);
         }
         Instant ahora = reloj.instant();
         if (d.fin().isBefore(d.inicio())) throw new ValidationException(Msj.cuerpoInvalido, CodigoError.DATO_INVALIDO);
@@ -55,6 +55,7 @@ public class SesionService {
         }
         /* No se puede haber andado mas rato del que paso. */
         long pasaron = Duration.between(d.inicio(), d.fin()).getSeconds() + MINUTO;
+        if (previa != null) return SesionDTO.de(completar(previa, d, pasaron, ahora), null);
         Sesion s = sesiones.save(Sesion.builder()
                 .id(d.id()).usuarioId(usuario).inicio(d.inicio()).fin(d.fin())
                 .diaLocal(LocalDate.ofInstant(d.inicio(), perfiles.exigir(usuario).zona()))
@@ -64,10 +65,40 @@ public class SesionService {
                 .nombre(d.nombre().trim()).planRef(d.planRef()).manual(d.manual())
                 .sensacion(d.sensacion()).muestras(d.muestras())
                 .pasos(d.pasos())
-                .segundosActivos(d.segundosActivos() == null ? null
-                        : (int) Math.min(d.segundosActivos(), Math.min(d.segundos(), pasaron)))
+                .segundosActivos(activos(d, pasaron))
                 .active(true).creation(ahora).lastUpdate(ahora).build());
         return SesionDTO.de(s, null);
+    }
+
+    /**
+     * Un entreno medido que se subio a medias (la pestana se congelo) y luego termino: misma id, mismo inicio y un fin
+     * posterior. Solo crece: reenviar el viejo no borra nada, y uno borrado no revive.
+     */
+    private static boolean crece(Sesion previa, SesionSaveDTO d) {
+        return Boolean.TRUE.equals(previa.getActive()) && !Boolean.TRUE.equals(previa.getManual())
+                && previa.getInicio().equals(d.inicio()) && d.fin().isAfter(previa.getFin())
+                && d.segundos() >= previa.getSegundos();
+    }
+
+    private static Sesion completar(Sesion s, SesionSaveDTO d, long pasaron, Instant ahora) {
+        s.setFin(d.fin());
+        s.setSegundos((int) Math.min(d.segundos(), pasaron));
+        s.setDistanciaM(d.distanciaM());
+        s.setDesnivelM(d.desnivelM());
+        s.setKcal(d.kcal());
+        s.setPasos(d.pasos());
+        s.setMuestras(d.muestras());
+        s.setSegundosActivos(activos(d, pasaron));
+        /* El pulso pudo llegar aparte, del reloj: no se pierde porque la web no lo tenga. */
+        if (d.pulsoMedio() != null) s.setPulsoMedio(d.pulsoMedio());
+        if (d.pulsoMax() != null) s.setPulsoMax(d.pulsoMax());
+        s.setLastUpdate(ahora);
+        return s;
+    }
+
+    private static Integer activos(SesionSaveDTO d, long pasaron) {
+        return d.segundosActivos() == null ? null
+                : (int) Math.min(d.segundosActivos(), Math.min(d.segundos(), pasaron));
     }
 
     @Transactional(readOnly = true)

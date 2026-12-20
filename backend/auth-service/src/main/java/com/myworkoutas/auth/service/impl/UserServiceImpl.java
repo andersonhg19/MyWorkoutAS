@@ -155,7 +155,7 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         User saved = userRepository.save(user);
-        log.info("User created: {}", saved.getEmail());
+        log.info("User created: {}", saved.getId());
         return new ResultDTO(userMapper.toResultDTO(saved));
     }
 
@@ -215,7 +215,7 @@ public class UserServiceImpl implements UserService {
         }
 
         User saved = userRepository.save(user);
-        log.info("User updated: {}", saved.getEmail());
+        log.info("User updated: {}", saved.getId());
         ResultUserDTO salida = userMapper.toResultDTO(saved);
         if (cambiaClave) {
             User conRoles = userRepository.findByIdWithRoles(saved.getId()).orElse(saved);
@@ -249,34 +249,18 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public ResultDTO getAll(UserFilterDTO filter) {
         /*
-         * ESTO NO ES UN DIRECTORIO ABIERTO.
+         * ESTO NO ES UN DIRECTORIO: solo te devuelve a ti.
          *
-         * Cualquier autenticado podia listar a TODOS los usuarios de la
-         * plataforma con nombre y correo, y de paso con un LIKE: buscar "a"
-         * los sacaba a todos.
-         *
-         * Se usa para UNA cosa legitima: buscar a alguien por un correo
-         * concreto (por ejemplo, para compartir). Ese caso necesita conocer el
-         * correo de antemano. Asi que:
-         *   · sin correo en el filtro -> solo te devuelves a ti mismo,
-         *   · con correo -> coincidencia EXACTA, nunca parcial.
-         * Se pierde el listado libre, que no lo usaba ninguna pantalla.
+         * Antes, con un correo exacto devolvia el nombre de cualquier cuenta, y eso sirve para averiguar quien
+         * tiene cuenta. En esta app los grupos se arman con un codigo, asi que nadie necesita buscar por correo.
          */
         String correoBuscado = filter.getEmail() == null ? null : ValidationUtils.normalizarCorreo(filter.getEmail());
         Pageable pageable = PageRequest.of(filter.getPage(), filter.getSize(), Sort.by("name").ascending());
-
-        Page<User> page;
-        if (correoBuscado == null || correoBuscado.isEmpty()) {
-            Long yo = com.myworkoutas.auth.util.SecurityUtils.getAuthenticatedUserId();
-            List<User> soloYo = (yo == null)
-                    ? List.of()
-                    : userRepository.findByIdAndActiveTrue(yo).map(List::of).orElse(List.of());
-            page = new org.springframework.data.domain.PageImpl<>(soloYo, pageable, soloYo.size());
-        } else {
-            List<User> exacto = userRepository.findByEmailAndActiveTrue(correoBuscado)
-                    .map(List::of).orElse(List.of());
-            page = new org.springframework.data.domain.PageImpl<>(exacto, pageable, exacto.size());
-        }
+        Long yo = com.myworkoutas.auth.util.SecurityUtils.getAuthenticatedUserId();
+        List<User> soloYo = (yo == null ? Optional.<User>empty() : userRepository.findByIdAndActiveTrue(yo))
+                .filter(u -> correoBuscado == null || correoBuscado.isEmpty() || correoBuscado.equals(u.getEmail()))
+                .map(List::of).orElse(List.of());
+        Page<User> page = new org.springframework.data.domain.PageImpl<>(soloYo, pageable, soloYo.size());
 
         List<ResultUserDTO> list = page.getContent().stream()
                 .map(userMapper::toResultDTO)
@@ -309,7 +293,7 @@ public class UserServiceImpl implements UserService {
         entity.setActive(false);
         entity.revocarSesiones();
         userRepository.save(entity);
-        log.info("User deleted (soft): {}", entity.getEmail());
+        log.info("User deleted (soft): {}", entity.getId());
         return new ResultDTO(true, "User deleted successfully", 0);
     }
 }

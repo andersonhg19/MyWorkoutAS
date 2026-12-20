@@ -40,6 +40,16 @@ class LaConfiguracionDelGatewayEsLaEsperadaTest {
         assertThat(cliente.getConnectTimeout()).isEqualTo(10_000);
     }
 
+    @Test
+    @DisplayName("ninguna peticion pasa de 3 MB")
+    void topeDeCuerpo() {
+        assertThat(gateway.getDefaultFilters())
+                .anySatisfy(f -> {
+                    assertThat(f.getName()).isEqualTo("RequestSize");
+                    assertThat(f.getArgs()).containsValue("3MB");
+                });
+    }
+
     @Nested
     @DisplayName("CORS (RG-01)")
     class Cors {

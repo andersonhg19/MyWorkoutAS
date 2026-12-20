@@ -366,12 +366,7 @@ class UserServiceImplTest {
     @DisplayName("getAll")
     class GetAllTests {
 
-        /* /v1/users/all dejo de ser un directorio abierto: sin correo en el
-           filtro te devuelve SOLO a ti, y con correo hace coincidencia exacta.
-           Antes cualquier autenticado listaba a todos los usuarios de la
-           plataforma con nombre y correo, y con un LIKE: buscar "a" los sacaba
-           a todos. El unico uso legitimo —invitar al hogar por correo— sigue
-           funcionando porque siempre pregunta por un correo concreto. */
+        /* /v1/users/all solo te devuelve a ti: con un correo ajeno serviria para averiguar quien tiene cuenta. */
 
         @Test
         @DisplayName("sin filtro de correo devuelve SOLO al usuario autenticado")
@@ -407,43 +402,22 @@ class UserServiceImplTest {
         }
 
         @Test
-        @DisplayName("con correo hace coincidencia EXACTA, nunca parcial")
-        void conCorreoCoincidenciaExacta() {
-            UserFilterDTO filter = new UserFilterDTO();
-            filter.setEmail("test@myworkoutas.local");
-            filter.setPage(0);
-            filter.setSize(10);
-
-            when(userRepository.findByEmailAndActiveTrue("test@myworkoutas.local"))
-                    .thenReturn(Optional.of(testUser));
+        @DisplayName("con un correo: el propio si sale, el de otra persona no, y ni se busca")
+        void conCorreoSoloElPropio() {
+            when(userRepository.findByIdAndActiveTrue(1L)).thenReturn(Optional.of(testUser));
             when(userMapper.toResultDTO(testUser)).thenReturn(testResultDTO);
 
-            ResultDTO result = userService.getAll(filter);
-
-            assertTrue(result.isCorrect());
-            @SuppressWarnings("unchecked")
-            Map<String, Object> response = (Map<String, Object>) result.getObject();
-            assertEquals(1, ((List<?>) response.get("list")).size());
-            /* La clave: se busca por igualdad, no con el LIKE de antes. */
-            verify(userRepository).findByEmailAndActiveTrue("test@myworkoutas.local");
-            verify(userRepository, never()).findAllWithFilters(any(), any(), any(Pageable.class));
+            assertEquals(1, cuantos(testUser.getEmail()));
+            assertEquals(0, cuantos("otra@myworkoutas.local"));
+            verify(userRepository, never()).findByEmailAndActiveTrue(any());
         }
 
-        @Test
-        @DisplayName("un correo que no existe no devuelve nada")
-        void correoInexistente() {
+        private int cuantos(String correo) {
             UserFilterDTO filter = new UserFilterDTO();
-            filter.setEmail("nadie@myworkoutas.local");
-
-            when(userRepository.findByEmailAndActiveTrue("nadie@myworkoutas.local"))
-                    .thenReturn(Optional.empty());
-
-            ResultDTO result = userService.getAll(filter);
-
-            assertTrue(result.isCorrect());
+            filter.setEmail(correo);
             @SuppressWarnings("unchecked")
-            Map<String, Object> response = (Map<String, Object>) result.getObject();
-            assertTrue(((List<?>) response.get("list")).isEmpty());
+            Map<String, Object> response = (Map<String, Object>) userService.getAll(filter).getObject();
+            return ((List<?>) response.get("list")).size();
         }
     }
 

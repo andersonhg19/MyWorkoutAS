@@ -21,6 +21,11 @@ spring:
             connect-timeout: 10000
             response-timeout: 30s
           # Sin filtro Retry: repetir un POST podria guardar dos veces.
+          # Lo mas grande que manda la web es una foto (1,4 MB) o un entreno de 4 h (~150 KB).
+          default-filters:
+            - name: RequestSize
+              args:
+                maxSize: 3MB
           # auth-service agrupa auth, administracion e idiomas. Cada uno conserva su puerta propia para
           # poder separarlos en otro servicio sin tocar la web.
           routes:
