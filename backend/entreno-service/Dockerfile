@@ -22,6 +22,7 @@ FROM eclipse-temurin:17-jre-jammy
 RUN apt-get update && apt-get install -y --no-install-recommends wget     && rm -rf /var/lib/apt/lists/*     && groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --home /app app
 WORKDIR /app
 COPY --from=build /src/entreno-service/target/entreno-service-0.0.1-SNAPSHOT.jar app.jar
+RUN mkdir /registro && chown app:app /registro
 USER app
 ENV TZ=America/Bogota
 EXPOSE 8965

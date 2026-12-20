@@ -93,6 +93,8 @@ services:
       AVISOS_HABILITADOS: ${AVISOS_HABILITADOS:-true}
       URL_PUBLICA_API: ${URL_PUBLICA_API:-http://localhost:8961}
       ATAJO_URL: ${ATAJO_URL:-}
+      REGISTRO: /registro/entreno.log
+    volumes: ["registro-entreno:/registro"]
     mem_limit: 448m
     depends_on:
       postgres: { condition: service_healthy }
@@ -113,3 +115,4 @@ services:
 
 volumes:
   postgres-data:
+  registro-entreno:

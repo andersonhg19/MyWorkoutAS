@@ -166,7 +166,6 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
         alReconectar={() => void entrenando.reconectar()}
         alConectarPulso={() => void entrenando.conectarSensor()}
         meta={curso.meta}
-        alturaCm={perfil?.alturaCm}
       />
     )
   }

@@ -9,7 +9,9 @@ import {
   SesionGuardada,
   guardarBorrador,
   guardarSesion,
+  guardarVisto,
   leerSesiones,
+  leerVisto,
   recuperarBorradores,
 } from '@logica/almacen'
 import { textoDeError } from '@logica/errores'
@@ -124,6 +126,7 @@ export const useEntreno = (ajustes: Ajustes) => {
         alturaCm: ajustes.alturaCm,
         tramos,
         velocidadInicial: Math.min(3, ajustes.velMax),
+        visto: prueba.current ? null : await leerVisto(),
       })
       setCurso({
         id: uuid(),
@@ -225,12 +228,17 @@ export const useEntreno = (ajustes: Ajustes) => {
       const c = vigente.current
       if (c?.id === id && c.sesion.estado.segundos >= SESION_MINIMA_S) {
         void guardarBorrador(aGuardada(c)).catch(() => undefined)
+        void guardarVisto(c.sesion.visto()).catch(() => undefined)
       }
     }
     const r = setInterval(guardar, BORRADOR_CADA_MS)
+    /* Al pasar a otra app el teléfono puede cerrar la página sin avisar: se guarda antes. */
+    const alIrse = () => document.visibilityState === 'hidden' && guardar()
+    document.addEventListener('visibilitychange', alIrse)
     window.addEventListener('pagehide', guardar)
     return () => {
       clearInterval(r)
+      document.removeEventListener('visibilitychange', alIrse)
       window.removeEventListener('pagehide', guardar)
     }
   }, [id, dePrueba])
@@ -261,6 +269,13 @@ export const useEntreno = (ajustes: Ajustes) => {
       return
     }
     const hecha = aGuardada(curso)
+    if (!curso.prueba) {
+      const m = s.visto()
+      anotarCinta(
+        `resumen app: ${hecha.segundos}s ${hecha.distanciaM}m ${hecha.kcal}kcal ${hecha.pasos ?? 0}pasos · máquina: ${m ? `${m.segundos}s ${m.distanciaM}m ${m.kcal}kcal ${m.pasos}pasos` : 'sin contadores'}`,
+      )
+      await guardarVisto(m).catch(() => undefined)
+    }
     const aqui = await guardarSesion(hecha).then(
       () => true,
       () => false,

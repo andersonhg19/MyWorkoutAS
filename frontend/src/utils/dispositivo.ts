@@ -26,8 +26,30 @@ export const mantenerPantalla = (): (() => void) => {
   }
 }
 
-export const decir = (texto: string) => {
+/**
+ * La música y los videos de otra app son de la persona: con la app en segundo plano no se hace ningún ruido, y el canal
+ * de sonido se suelta apenas termina (si queda abierto, el teléfono puede no dejar sonar a los demás).
+ */
+const enSilencio = () => document.visibilityState === 'hidden'
+const mezclarse = () => {
+  const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+  if (s) s.type = 'ambient'
+}
+
+export const callar = () => {
   try {
+    window.speechSynthesis.cancel()
+  } catch {
+    /* sin voz */
+  }
+  void audio?.close().catch(() => undefined)
+  audio = null
+}
+
+export const decir = (texto: string) => {
+  if (enSilencio()) return
+  try {
+    mezclarse()
     const f = new SpeechSynthesisUtterance(texto)
     f.lang = 'es-CO'
     window.speechSynthesis.cancel()
@@ -39,15 +61,21 @@ export const decir = (texto: string) => {
 
 let audio: AudioContext | null = null
 export const pitar = (agudo = false) => {
+  if (enSilencio()) return
   try {
-    audio ??= new AudioContext()
-    const o = audio.createOscillator()
-    const g = audio.createGain()
+    mezclarse()
+    const mio = (audio ??= new AudioContext())
+    const o = mio.createOscillator()
+    const g = mio.createGain()
     o.frequency.value = agudo ? 1175 : 784
     g.gain.value = 0.15
-    o.connect(g).connect(audio.destination)
+    o.connect(g).connect(mio.destination)
+    o.onended = () => {
+      if (audio === mio) audio = null
+      void mio.close().catch(() => undefined)
+    }
     o.start()
-    o.stop(audio.currentTime + (agudo ? 0.3 : 0.12))
+    o.stop(mio.currentTime + (agudo ? 0.3 : 0.12))
   } catch {
     /* sin audio */
   }

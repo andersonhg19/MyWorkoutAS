@@ -17,7 +17,7 @@ import { T, useT } from '@contextos/Idioma'
 import { useAncha } from '@hooks/useAncha'
 import { useAcompanar, useEstadoSesion } from '@hooks/useSesion'
 import { aKm, aMiles, aReloj, aRitmo } from '@logica/formato'
-import { Meta, parteDe, pasosDe, textoMeta } from '@logica/meta'
+import { Meta, parteDe, textoMeta } from '@logica/meta'
 import { Intencion, Sesion, Tramo, duracionDe } from '@sesion'
 import { PALETAS, RADIO, useColores } from '@tema'
 import { decir } from '@utils/dispositivo'
@@ -48,8 +48,6 @@ interface Props {
   alReconectar: () => void
   alConectarPulso: () => void
   meta?: Meta
-  /** Para estimar los pasos por la zancada. */
-  alturaCm?: number
 }
 
 export const Consola: React.FC<Props> = (p) => {
@@ -79,14 +77,8 @@ export const Consola: React.FC<Props> = (p) => {
   const escalones = useMemo(() => escalonesDe(tramos), [tramos])
   const tramo = e.tramo === null || e.planTerminado ? null : tramos[e.tramo]
   const siguiente = e.tramo === null ? undefined : tramos.slice(e.tramo + 1).find((x) => !x.continua)
-  const pasos = p.alturaCm
-    ? e.pasos > 0
-      ? Math.round(e.pasos)
-      : pasosDe(sesion.muestras, p.alturaCm, e.segundos)
-    : null
-  const parte = p.meta
-    ? parteDe(p.meta, { segundos: e.segundos, distanciaM: e.distanciaM, kcal: e.kcal, pasos: pasos ?? 0 })
-    : 0
+  const pasos = Math.round(e.pasos)
+  const parte = p.meta ? parteDe(p.meta, { segundos: e.segundos, distanciaM: e.distanciaM, kcal: e.kcal, pasos }) : 0
   const cumplida = useRef(false)
   const [celebra, setCelebra] = useState(false)
   useEffect(() => {
@@ -162,9 +154,6 @@ export const Consola: React.FC<Props> = (p) => {
   const grande = ancha ? Math.min(150, height * 0.18) : baja ? 80 : 104
   const media = ancha ? Math.min(104, height * 0.13) : 56
   const rotulo = ancha ? 26 : 17
-  const esfuerzo = e.pulso
-    ? { rotulo: t('consola.pulso', 'Pulso'), valor: String(e.pulso) }
-    : { rotulo: t('consola.ritmo', 'Ritmo por km'), valor: aRitmo(l.velocidad) }
   /* Anillos como el reloj: minutos activos, kcal, pasos y distancia. Manda la meta de este entreno; si no, la del día
      que puso la persona; sin ninguna, ese anillo no sale (no se inventan metas). Kcal y pasos son estimados. */
   const delDia = perfil?.entreno.metas
@@ -192,17 +181,17 @@ export const Consola: React.FC<Props> = (p) => {
       ? [
           {
             nombre: t('meta.kcal', 'Calorías'),
-            texto: `≈ ${Math.round(e.kcal)} / ${kcalMeta} kcal`,
+            texto: `${Math.round(e.kcal)} / ${kcalMeta} kcal`,
             parte: e.kcal / kcalMeta,
             colores: PALETAS.anillos[1],
           },
         ]
       : []),
-    ...(pasosMeta && pasos !== null
+    ...(pasosMeta
       ? [
           {
             nombre: t('meta.pasos', 'Pasos'),
-            texto: `≈ ${aMiles(pasos)} / ${aMiles(pasosMeta)}`,
+            texto: `${aMiles(pasos)} / ${aMiles(pasosMeta)}`,
             parte: pasos / pasosMeta,
             colores: PALETAS.anillos[2],
           },
@@ -232,20 +221,15 @@ export const Consola: React.FC<Props> = (p) => {
       tamRotulo={rotulo}
     />
   )
-  const secundario =
-    p.meta?.tipo === 'pasos' && pasos !== null ? (
-      <Dato rotulo={t('consola.pasos', 'Pasos (estimados)')} valor={aMiles(pasos)} tam={media} tamRotulo={rotulo} />
-    ) : p.meta?.tipo === 'kcal' ? (
-      <Dato
-        rotulo={t('meta.kcal', 'Calorías')}
-        valor={String(Math.round(e.kcal))}
-        unidad="kcal"
-        tam={media}
-        tamRotulo={rotulo}
-      />
-    ) : (
-      <Dato {...esfuerzo} tam={media} tamRotulo={rotulo} />
-    )
+  /* Todo lo que muestra la máquina, siempre a la vista. La velocidad y la inclinación van en los controles. */
+  const fichas: { rotulo: string; valor: string; unidad?: string }[] = [
+    { rotulo: t('resumen.distancia', 'Distancia'), valor: aKm(e.distanciaM), unidad: 'km' },
+    { rotulo: t('meta.pasos', 'Pasos'), valor: aMiles(pasos) },
+    { rotulo: t('meta.kcal', 'Calorías'), valor: String(Math.round(e.kcal)), unidad: 'kcal' },
+    e.pulso
+      ? { rotulo: t('consola.pulso', 'Pulso'), valor: String(e.pulso), unidad: 'ppm' }
+      : { rotulo: t('consola.ritmo', 'Ritmo por km'), valor: aRitmo(l.velocidad) },
+  ]
   const deLaMeta = p.meta && (
     <View style={{ gap: 6 }}>
       <Texto tam={ancha ? 22 : 16} peso="fuerte" color={parte >= 1 ? c.recuperar : c.tinta}>
@@ -280,67 +264,35 @@ export const Consola: React.FC<Props> = (p) => {
               </View>
             )}
           </View>
-          <View style={{ flexDirection: 'row', gap: 24 }}>
-            {secundario}
-            {tramo ? (
-              <Dato
-                rotulo={t('consola.cambia', '{x}, cambia en', { x: NOMBRES[tramo.intencion] })}
-                valor={cambio}
-                tam={media}
-                tamRotulo={rotulo}
-              />
-            ) : (
-              <Dato
-                rotulo={t('resumen.desnivel', 'Desnivel')}
-                valor={String(Math.round(e.desnivelM))}
-                unidad="m"
-                tam={media}
-                tamRotulo={rotulo}
-              />
-            )}
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            {fichas.slice(1).map((f) => (
+              <Dato key={f.rotulo} {...f} tam={Math.min(media, 64)} tamRotulo={18} ficha />
+            ))}
           </View>
+          {tramo && (
+            <Texto tam="titulo" peso="fuerte">
+              {t('consola.cambia_en', '{x}, cambia en {c}', { x: NOMBRES[tramo.intencion], c: cambio })}
+            </Texto>
+          )}
         </>
       ) : (
         <>
-          <Anillos anillos={anillos} tam={Math.min(width - 64, baja ? 200 : 250)}>
+          <Anillos anillos={anillos} tam={Math.min(width - 64, baja ? 150 : 220)}>
             <Dato
               rotulo={t('resumen.tiempo', 'Tiempo')}
               valor={aReloj(e.segundos)}
-              tam={baja ? 44 : 56}
+              tam={baja ? 34 : 52}
               tamRotulo={14}
               centro
             />
           </Anillos>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Dato
-              rotulo={t('resumen.distancia', 'Distancia')}
-              valor={aKm(e.distanciaM)}
-              unidad="km"
-              tam={36}
-              tamRotulo={14}
-              ficha
-            />
-            {p.meta?.tipo === 'pasos' && pasos !== null ? (
-              <Dato
-                rotulo={t('consola.pasos', 'Pasos (estimados)')}
-                valor={aMiles(pasos)}
-                tam={36}
-                tamRotulo={14}
-                ficha
-              />
-            ) : p.meta?.tipo === 'kcal' ? (
-              <Dato
-                rotulo={t('meta.kcal', 'Calorías')}
-                valor={String(Math.round(e.kcal))}
-                unidad="kcal"
-                tam={36}
-                tamRotulo={14}
-                ficha
-              />
-            ) : (
-              <Dato {...esfuerzo} tam={36} tamRotulo={14} ficha />
-            )}
-          </View>
+          {[fichas.slice(0, 2), fichas.slice(2)].map((par) => (
+            <View key={par[0].rotulo} style={{ flexDirection: 'row', gap: 10 }}>
+              {par.map((f) => (
+                <Dato key={f.rotulo} {...f} tam={baja ? 28 : 34} tamRotulo={14} ficha />
+              ))}
+            </View>
+          ))}
           {tramo && !baja && (
             <Texto tam="destacado" peso="fuerte">
               {t('consola.cambia_en', '{x}, cambia en {c}', { x: NOMBRES[tramo.intencion], c: cambio })}

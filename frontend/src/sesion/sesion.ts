@@ -1,8 +1,10 @@
 /* Una sesión de entreno: escucha la cinta, sigue el plan y acumula lo REAL (lo que la cinta reporta, no lo pedido).
+   Tiempo, distancia y kcal son los contadores de la máquina; lo calculado aquí solo suple lo que ella no informe.
    No depende del servidor: si se cae la red, el entreno sigue. */
 import { Cinta, Lectura, Objetivo } from '@cinta'
 
-import { cadenciaDe, esActivo, kcalActivasPorMinuto, vaCorriendo } from './acsm'
+import { cadenciaDe, esActivo, kcalActivasPorMinuto, vaCorriendo, vo2 } from './acsm'
+import { LibroDeCinta, Visto, deLaCinta } from './contadores'
 import { Tramo, duracionDe } from './plan'
 
 export type Fase = 'lista' | 'cuenta' | 'andando' | 'pausada' | 'terminada' | 'desconectada'
@@ -21,7 +23,7 @@ export interface EstadoSesion {
   distanciaM: number
   desnivelM: number
   kcal: number
-  /** Estimados por cadencia; 0 si no hay estatura. */
+  /** De la máquina si los cuenta; si no, estimados por cadencia. */
   pasos: number
   /** Segundos a 3 MET o más: los que cierran la meta de minutos activos. */
   segundosActivos: number
@@ -46,10 +48,18 @@ interface Opciones {
   alturaCm?: number
   tramos?: Tramo[]
   velocidadInicial?: number
+  /** Hasta dónde contó el entreno anterior en la máquina. */
+  visto?: Visto | null
   ahora?: () => number
 }
 
 const HUECO_MAX_S = 3
+/** Tras un rato sin vernos, el plan puede bajar la velocidad solo, pero no subirla. */
+const HUECO_LARGO_S = 10
+/** Diferencia con el reloj de la máquina que ya se corrige. */
+const DESFASE_S = 2
+/** Sin estatura en el perfil los pasos se estiman con una media: mejor aproximado que nada. */
+const ALTURA_MEDIA_CM = 165
 const MUESTRA_CADA_S = 5
 const CONFIRMAR_PARADA_MS = 4000
 /** Desde que se pide arrancar, la banda puede moverse en cualquier momento: hasta aquí se espera con el STOP puesto. */
@@ -58,12 +68,16 @@ const pulsoCreible = (v: number) => v >= 30 && v <= 230
 
 export class Sesion {
   readonly muestras: Muestra[] = []
-  readonly inicio: Date
+  inicio: Date
   estado: EstadoSesion
   private cinta: Cinta
   private tramos: Tramo[]
   private ahora: () => number
   private ultimaT: number | null = null
+  private ultimaV = 0
+  private libro: LibroDeCinta
+  private bruto = 0
+  private propio = { distanciaM: 0, kcal: 0, pasos: 0 }
   private oyentes = new Set<(e: EstadoSesion) => void>()
   private anuncios = new Set<(a: Anuncio) => void>()
   private soltar: (() => void)[] = []
@@ -80,6 +94,7 @@ export class Sesion {
     this.tramos = op.tramos ?? []
     this.ahora = op.ahora ?? Date.now
     this.inicio = new Date(this.ahora())
+    this.libro = new LibroDeCinta(op.visto)
     this.estado = {
       fase: 'lista',
       lectura: op.cinta.ultima,
@@ -179,7 +194,6 @@ export class Sesion {
   cambiarCinta(nueva: Cinta) {
     this.soltarTodo()
     this.cinta = nueva
-    this.ultimaT = null
     this.poner({ fase: 'pausada', aMano: this.tramos.length > 0 })
     this.escuchar()
   }
@@ -193,6 +207,11 @@ export class Sesion {
     }
     this.soltarTodo()
     this.poner({ fase: 'terminada', deteniendo: false })
+  }
+
+  /** Para que el siguiente entreno no cuente otra vez lo mismo. */
+  visto(): Visto | null {
+    return this.libro.ultimo(this.ahora())
   }
 
   private escuchar() {
@@ -218,26 +237,21 @@ export class Sesion {
     const t = this.ahora()
     const andando = l.estado === 'corriendo' || (l.estado === 'frenando' && l.velocidad > 0)
     const dt = this.ultimaT === null ? 0 : (t - this.ultimaT) / 1000
+    const primera = this.ultimaT === null
     this.ultimaT = t
+    const suma = this.libro.leer(l, t)
     const cambio: Partial<EstadoSesion> = { lectura: l, pulso: this.pulsoDe(l, t) }
+    if (primera && suma.segundos) this.inicio = new Date(t - suma.segundos * 1000)
+    const s = this.cuantoAnduvo(dt, andando, suma.segundos)
+    if (s !== 0) Object.assign(cambio, this.sumar(s, l, andando))
+    this.ultimaV = andando ? l.velocidad : 0
 
     if (andando) {
       cambio.fase = 'andando'
-      /* Un hueco largo sin lecturas (pestaña dormida) no se rellena con distancia supuesta. */
-      const s = Math.min(Math.max(0, dt), HUECO_MAX_S)
-      const m = (l.velocidad / 3.6) * s
-      cambio.segundos = e.segundos + s
-      cambio.distanciaM = e.distanciaM + m
-      cambio.desnivelM = e.desnivelM + (m * Math.max(0, l.inclinacion)) / 100
-      const corre = vaCorriendo(l.velocidad, e.tramo !== null && this.tramos[e.tramo]?.intencion === 'correr')
-      cambio.kcal = e.kcal + (kcalActivasPorMinuto(l.velocidad, l.inclinacion, this.op.pesoKg, corre) * s) / 60
-      const altura = this.op.alturaCm
-      if (altura) cambio.pasos = e.pasos + (cadenciaDe(l.velocidad, altura, corre) * s) / 60
-      if (esActivo(l.velocidad, l.inclinacion, altura, corre)) cambio.segundosActivos = e.segundosActivos + s
-      this.guardarMuestra(cambio.segundos, l, cambio.pulso ?? null)
+      this.guardarMuestra(cambio.segundos ?? e.segundos, l, cambio.pulso ?? null)
     } else if (l.estado === 'cuenta') cambio.fase = 'cuenta'
     else if (!this.esperandoArranque(l, t)) {
-      if (this.arrancada && e.segundos > 0) cambio.fase = 'pausada'
+      if (e.segundos > 0) cambio.fase = 'pausada'
       else if (e.fase === 'cuenta') cambio.fase = 'lista'
     }
 
@@ -246,7 +260,46 @@ export class Sesion {
       cambio.sinConfirmarParada = false
     }
     this.poner(cambio)
-    if (andando && !this.estado.deteniendo) this.seguirPlan()
+    if (andando && !this.estado.deteniendo) this.seguirPlan(dt > HUECO_LARGO_S)
+  }
+
+  /**
+   * Segundos que se anduvo desde la lectura anterior. Con la página dormida no llegan lecturas, pero la máquina siguió
+   * contando: manda su reloj. Si no lo informa, el hueco no se inventa.
+   */
+  private cuantoAnduvo(dt: number, andando: boolean, maquina: number | null): number {
+    const aqui = andando ? Math.min(Math.max(0, dt), HUECO_MAX_S) : 0
+    const total = this.libro.total.segundos
+    const llevo = this.estado.segundos + aqui
+    /* Un contador quieto o mucho más lento no es un reloj. */
+    if (maquina === null || total < llevo * 0.7 - 5 || Math.abs(total - llevo) < DESFASE_S) return aqui
+    return total - this.estado.segundos
+  }
+
+  private sumar(s: number, l: Lectura, andando: boolean): Partial<EstadoSesion> {
+    const e = this.estado
+    const segundos = e.segundos + s
+    if (s < 0) return { segundos }
+    /* En un hueco, la media entre la última velocidad vista y la de ahora. */
+    const v = s <= HUECO_MAX_S && andando ? l.velocidad : (this.ultimaV + (andando ? l.velocidad : this.ultimaV)) / 2
+    const velocidad = v || l.velocidad
+    const m = (velocidad / 3.6) * s
+    const corre = vaCorriendo(velocidad, e.tramo !== null && this.tramos[e.tramo]?.intencion === 'correr')
+    const altura = this.op.alturaCm ?? ALTURA_MEDIA_CM
+    const yo = this.propio
+    yo.distanciaM += m
+    yo.kcal += (kcalActivasPorMinuto(velocidad, l.inclinacion, this.op.pesoKg, corre) * s) / 60
+    yo.pasos += (cadenciaDe(velocidad, altura, corre) * s) / 60
+    this.bruto += (vo2(velocidad, l.inclinacion, corre) * this.op.pesoKg * s) / 200 / 60
+    const { distanciaM, kcal, pasos } = this.libro.total
+    return {
+      segundos,
+      distanciaM: Math.max(e.distanciaM, deLaCinta(distanciaM, yo.distanciaM, 50, 1.6) ?? yo.distanciaM),
+      kcal: Math.max(e.kcal, deLaCinta(kcal, this.bruto, 5, 3) ?? yo.kcal),
+      pasos: Math.max(e.pasos, deLaCinta(pasos, yo.pasos, 50, 2) ?? yo.pasos),
+      desnivelM: e.desnivelM + (m * Math.max(0, l.inclinacion)) / 100,
+      segundosActivos: e.segundosActivos + (esActivo(velocidad, l.inclinacion, altura, corre) ? s : 0),
+    }
   }
 
   private esperandoArranque(l: Lectura, t: number): boolean {
@@ -274,7 +327,7 @@ export class Sesion {
     return this.tramos[fin].hasta
   }
 
-  private seguirPlan() {
+  private seguirPlan(trasHueco: boolean) {
     const { tramo, segundos, planTerminado } = this.estado
     if (tramo === null || planTerminado) return
     const total = duracionDe(this.tramos)
@@ -290,7 +343,8 @@ export class Sesion {
     const restan = this.finDeBloque(n) - segundos
     if (n !== tramo) {
       /* Cada tramo nuevo retoma el plan, salvo los pedazos de una rampa que la persona ya corrigió a mano. */
-      const respeta = this.estado.aMano && actual.continua
+      const sube = trasHueco && actual.velocidad > this.estado.lectura.velocidad
+      const respeta = sube || (this.estado.aMano && actual.continua)
       this.poner({ tramo: n, aMano: respeta })
       if (!respeta) {
         this.cinta.fijar({ velocidad: actual.velocidad, inclinacion: actual.inclinacion }).catch(() => undefined)

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import type { Preferencia } from '@cinta'
 import type { Entreno, Muestra } from '@sesion'
+import type { Visto } from '@sesion/contadores'
 
 export interface Ajustes {
   pesoKg: number
@@ -65,6 +66,7 @@ const CLAVE_SESIONES = 'mwas.sesiones'
 const CLAVE_CUENTAS = 'mwas.cuentas'
 const CLAVE_IMPORTADOS = 'mwas.importados'
 const CLAVE_BORRADORES = 'mwas.borradores'
+const CLAVE_VISTO = 'mwas.contador'
 /** Un borrador sin tocar este rato ya no es de un entreno abierto en otra pestaña. */
 const BORRADOR_QUIETO_MS = 60000
 const MAX_SESIONES = 100
@@ -131,6 +133,10 @@ const enFila = <T>(f: () => Promise<T>): Promise<T> => {
   fila = r.catch(() => undefined)
   return r
 }
+
+/** Hasta dónde contó la caminadora en el último entreno guardado. */
+export const leerVisto = () => leer<Visto>(CLAVE_VISTO)
+export const guardarVisto = (v: Visto | null) => (v ? escribir(CLAVE_VISTO, v) : Promise.resolve())
 
 export const leerSesiones = () => leerLista<SesionGuardada>(CLAVE_SESIONES)
 

@@ -1037,7 +1037,7 @@ it('entreno libre con meta de pasos: cuenta los pasos y avisa al cumplir', async
   expect(screen.getByText(/Meta: 2.000 pasos/)).toBeTruthy()
   await avanzar(30 * 60_000)
   expect(screen.getByText(/Meta cumplida/)).toBeTruthy()
-  expect(screen.getByText('Pasos (estimados)')).toBeTruthy()
+  expect(screen.getAllByText('Pasos')[0]).toBeTruthy()
   /* Simula 30 min de cinta segundo a segundo: en un equipo cargado pasa de 2,5 min. */
 }, 400_000)
 

@@ -133,7 +133,8 @@ describe('sesión', () => {
     expect(Math.abs(sesion.estado.distanciaM - sim.distancia)).toBeLessThan(1)
     expect(sesion.estado.kcal).toBeGreaterThan(0)
     expect(sesion.muestras.length).toBeGreaterThan(20)
-    expect(sesion.estado.pasos).toBe(0)
+    /* Sin estatura se estima con la media: la pantalla nunca se queda sin pasos. */
+    expect(sesion.estado.pasos).toBeGreaterThan(100)
   })
 
   it('cuenta pasos con estatura y solo los minutos a 3 MET o más como activos', async () => {
