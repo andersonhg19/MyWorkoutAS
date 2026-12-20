@@ -1,6 +1,5 @@
 package com.myworkoutas.entreno.motivacion;
 
-import com.myworkoutas.entreno.motivacion.Reglas.Entreno;
 import com.myworkoutas.entreno.motivacion.Reglas.Meta;
 import com.myworkoutas.entreno.motivacion.Reglas.Paso;
 import com.myworkoutas.entreno.motivacion.Reglas.Pausa;
@@ -12,11 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,39 +43,15 @@ class ReglasTest {
     class LaSemana {
 
         @Test
-        @DisplayName("un dia cuenta desde 10 minutos y como mucho puntuan 60 por dia")
+        @DisplayName("cuentan los dias con los anillos cerrados y como mucho puntuan 60 por dia")
         void topes() {
             Semana s = Reglas.semana(LUNES, Map.of(LUNES, 9, LUNES.plusDays(1), 90, LUNES.plusDays(2), 90),
-                    new Meta(4, 150), List.of(), HACE_RATO);
+                    Set.of(LUNES.plusDays(1), LUNES.plusDays(2)), new Meta(4, 150), List.of(), HACE_RATO);
 
             assertThat(s.dias()).isEqualTo(2);
             assertThat(s.minutos()).isEqualTo(189);
             assertThat(s.puntos()).isEqualTo(Reglas.puntos(2, 4, 129, 150));
             assertThat(s.cumplida()).isFalse();
-        }
-
-        @Test
-        @DisplayName("dos entrenos solapados se cuentan una vez; sumar dos cortos si vale")
-        void solapados() {
-            Instant t = Instant.parse("2026-03-02T23:00:00Z");
-            Map<LocalDate, Integer> m = Reglas.minutosPorDia(List.of(
-                    new Entreno(t.plusSeconds(600), t.plusSeconds(1800), LUNES, 1200, false),
-                    new Entreno(t, t.plusSeconds(1200), LUNES, 1200, false),
-                    new Entreno(t.plusSeconds(3600), t.plusSeconds(3900), LUNES, 300, true)));
-
-            assertThat(m).containsExactly(Map.entry(LUNES, 35));
-        }
-
-        @Test
-        @DisplayName("lo apuntado a mano no tiene hora real: no se come lo de la cinta ni al reves")
-        void manuales() {
-            Instant t = Instant.parse("2026-03-02T23:00:00Z");
-            Map<LocalDate, Integer> m = Reglas.minutosPorDia(List.of(
-                    new Entreno(t, t.plusSeconds(1200), LUNES, 1200, false),
-                    new Entreno(t.minusSeconds(600), t.plusSeconds(1200), LUNES, 1800, true),
-                    new Entreno(t.minusSeconds(600), t.plusSeconds(1200), LUNES, 1800, true)));
-
-            assertThat(m).containsExactly(Map.entry(LUNES, 80));
         }
     }
 

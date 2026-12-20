@@ -26,7 +26,7 @@ public interface SesionRepository extends JpaRepository<Sesion, UUID> {
 
     @Query("""
             SELECT new com.myworkoutas.entreno.motivacion.Reglas$Entreno(s.inicio, s.fin, s.diaLocal,
-                COALESCE(s.segundosActivos, s.segundos), s.manual)
+                s.segundos, s.manual, COALESCE(s.kcal, 0), COALESCE(s.pasos, 0), COALESCE(s.distanciaM, 0))
             FROM Sesion s WHERE s.usuarioId = :usuario AND s.active = TRUE AND s.diaLocal >= :desde""")
     List<Reglas.Entreno> paraReglas(Long usuario, LocalDate desde);
 

@@ -132,11 +132,11 @@ class SemanasTest extends PostgresDeVerdad {
     }
 
     @Test
-    @DisplayName("solo los minutos activos cuentan: un paseo lento no llena la semana")
-    void minutosActivos() throws Exception {
+    @DisplayName("cuenta el tiempo completo, el mismo que marca la caminadora")
+    void tiempoDeLaCaminadora() throws Exception {
         mia(ANA);
         bien(ANA, "/v1/sesion/save", entreno("2026-03-02T10:00:00Z", 40).put("segundosActivos", 600).put("pasos", 4000));
-        assertThat(mia(ANA).at("/semana/minutos").asInt()).isEqualTo(10);
+        assertThat(mia(ANA).at("/semana/minutos").asInt()).isEqualTo(40);
     }
 
     @Test
@@ -252,7 +252,8 @@ class SemanasTest extends PostgresDeVerdad {
         JsonNode r = mia(ANA).get("rachaDias");
         assertThat(r.get("dias").asInt()).isZero();
         assertThat(r.get("mejor").asInt()).isEqualTo(3);
-        assertThat(r.at("/actividad/2026-03-02").asInt()).isEqualTo(20);
+        assertThat(r.at("/actividad/2026-03-02/minutos").asInt()).isEqualTo(20);
+        assertThat(r.at("/actividad/2026-03-02/parte").asInt()).isEqualTo(100);
     }
 
     @Test
@@ -279,5 +280,58 @@ class SemanasTest extends PostgresDeVerdad {
         r = mia(ANA).get("rachaDias");
         assertThat(r.get("dias").asInt()).isEqualTo(4);
         assertThat(r.get("protectores").asInt()).isEqualTo(1);
+    }
+
+    private void ponerMetas(Map<String, ?> metas) throws Exception {
+        ObjectNode p = perfil("Ana", 3);
+        ((ObjectNode) p.get("entreno")).set("metas", json.valueToTree(metas));
+        bien(ANA, "/v1/perfil/save", p);
+    }
+
+    @Test
+    @DisplayName("el dia cuenta al cerrar los anillos: sin metas propias hay unas de partida y se pueden cambiar")
+    void anillos() throws Exception {
+        JsonNode r = mia(ANA).get("rachaDias");
+        assertThat(r.get("metasDePartida").asBoolean()).isTrue();
+        assertThat(r.at("/metas/minutos").asInt()).isEqualTo(20);
+        assertThat(r.at("/metas/km").isNull()).isTrue();
+
+        entrenar(ANA, "2026-03-02", 12);
+        r = mia(ANA).get("rachaDias");
+        assertThat(r.get("hoyHecho").asBoolean()).isFalse();
+        assertThat(r.get("dias").asInt()).isZero();
+        assertThat(r.at("/actividad/2026-03-02/parte").asInt()).isBetween(1, 99);
+
+        ponerMetas(Map.of("minutosDia", 10));
+        r = mia(ANA).get("rachaDias");
+        assertThat(r.get("metasDePartida").asBoolean()).isFalse();
+        assertThat(r.get("hoyHecho").asBoolean()).isTrue();
+        assertThat(r.get("dias").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("subir las metas hoy no borra los dias que ya se cumplieron, ni bajarlas regala los que no")
+    void metasConFecha() throws Exception {
+        ponerMetas(Map.of("minutosDia", 20));
+        cumplir(ANA, "2026-03-02");
+        assertThat(dias(ANA)).isEqualTo(1);
+        reloj.ir("2026-03-03T12:00:00Z");
+        ponerMetas(Map.of("minutosDia", 40, "kmDia", 3));
+        entrenar(ANA, "2026-03-03", 30);
+        assertThat(dias(ANA)).isEqualTo(1);
+        reloj.ir("2026-03-04T12:00:00Z");
+        ponerMetas(Map.of("minutosDia", 10));
+        assertThat(dias(ANA)).isEqualTo(1);
+        entrenar(ANA, "2026-03-04", 10);
+        assertThat(dias(ANA)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("unas metas sin sentido se ignoran y quedan las de partida")
+    void metasRaras() throws Exception {
+        ponerMetas(Map.of("minutosDia", -5, "kcalDia", "mil", "pasosDia", 0, "kmDia", 1e9));
+        JsonNode r = mia(ANA).get("rachaDias");
+        assertThat(r.get("metasDePartida").asBoolean()).isTrue();
+        assertThat(r.at("/metas/minutos").asInt()).isEqualTo(20);
     }
 }

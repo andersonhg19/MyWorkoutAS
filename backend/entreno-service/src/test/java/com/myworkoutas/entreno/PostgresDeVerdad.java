@@ -63,7 +63,7 @@ public abstract class PostgresDeVerdad {
 
     @BeforeEach
     protected void limpiarTodo() {
-        jdbc.execute("TRUNCATE mwas_medalla, mwas_protector, mwas_perfil, mwas_hogar, mwas_sesion, mwas_meta, mwas_pausa, mwas_canal, "
+        jdbc.execute("TRUNCATE mwas_meta_dia, mwas_medalla, mwas_protector, mwas_perfil, mwas_hogar, mwas_sesion, mwas_meta, mwas_pausa, mwas_canal, "
                 + "mwas_recordatorio, mwas_medida, mwas_foto, mwas_ayuno, mwas_ciclo, mwas_comida, mwas_horario_ayuno CASCADE");
         reloj.reiniciar();
     }

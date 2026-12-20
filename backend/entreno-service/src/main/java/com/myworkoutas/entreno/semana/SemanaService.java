@@ -3,6 +3,7 @@ package com.myworkoutas.entreno.semana;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.myworkoutas.entreno.enums.Message.Msj;
 import com.myworkoutas.entreno.exception.ValidationException;
+import com.myworkoutas.entreno.motivacion.Anillos;
 import com.myworkoutas.entreno.motivacion.Reglas;
 import com.myworkoutas.entreno.motivacion.Reglas.Entreno;
 import com.myworkoutas.entreno.motivacion.Reglas.Meta;
@@ -15,6 +16,7 @@ import com.myworkoutas.entreno.util.CodigoError;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,7 +24,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 @Service
@@ -39,20 +43,24 @@ public class SemanaService {
     private final PausaRepository pausas;
     private final PerfilService perfiles;
     private final ProtectorRepository protectores;
+    private final MetaDiaRepository metasDia;
     private final Clock reloj;
 
     public SemanaService(SesionRepository sesiones, MetaRepository metas, PausaRepository pausas,
-                         PerfilService perfiles, ProtectorRepository protectores, Clock reloj) {
+                         PerfilService perfiles, ProtectorRepository protectores, MetaDiaRepository metasDia,
+                         Clock reloj) {
         this.sesiones = sesiones;
         this.metas = metas;
         this.pausas = pausas;
         this.perfiles = perfiles;
         this.protectores = protectores;
+        this.metasDia = metasDia;
         this.reloj = reloj;
     }
 
     /** Todo lo de una persona, ya calculado. {@code semanas} va de la primera a la actual. */
-    record Historia(LocalDateTime ahora, Map<LocalDate, Integer> minutos, List<Semana> semanas,
+    record Historia(LocalDateTime ahora, Map<LocalDate, Anillos.Hecho> hecho, Map<LocalDate, Integer> minutos,
+                    Set<LocalDate> cumplidos, TreeMap<LocalDate, Anillos.Metas> metasDia, List<Semana> semanas,
                     List<PausaDeRacha> pausas) {
 
         Semana actual() {
@@ -66,28 +74,68 @@ public class SemanaService {
 
     @Transactional
     public MiSemanaDTO mia(Long usuario) {
-        Historia h = historia(perfiles.exigir(usuario), true);
+        Perfil p = perfiles.exigir(usuario);
+        Historia h = historia(p, true);
         Semana actual = h.actual();
         List<Integer> dias = IntStream.range(0, 7)
                 .mapToObj(d -> h.minutos().getOrDefault(actual.lunes().plusDays(d), 0)).toList();
         List<Semana> anteriores = h.semanas().subList(
                 Math.max(0, h.semanas().size() - 1 - SEMANAS_A_LA_VISTA), h.semanas().size() - 1);
         LocalDate hoy = h.ahora().toLocalDate();
-        PausaDTO pausa = h.pausas().stream().filter(p -> !p.getHasta().isBefore(hoy)).findFirst()
-                .map(p -> new PausaDTO(p.getDesde(), p.getHasta(), p.getMotivo())).orElse(null);
+        PausaDTO pausa = h.pausas().stream().filter(x -> !x.getHasta().isBefore(hoy)).findFirst()
+                .map(x -> new PausaDTO(x.getDesde(), x.getHasta(), x.getMotivo())).orElse(null);
         return new MiSemanaDTO(hoy, actual, dias, Reglas.racha(paraLaRacha(h)), pausa, anteriores,
-                rachaDias(usuario, h));
+                rachaDias(p, h));
     }
 
-    private RachaDiasDTO rachaDias(Long usuario, Historia h) {
+    private RachaDiasDTO rachaDias(Perfil p, Historia h) {
+        Long usuario = p.getUsuarioId();
         List<LocalDate> usados = protectores.usados(usuario);
-        Reglas.RachaDias r = Reglas.rachaPorDias(h.semanas(), abiertas(h), h.minutos(),
+        Reglas.RachaDias r = Reglas.rachaPorDias(h.semanas(), abiertas(h), h.cumplidos(),
                 protectores.ganados(usuario), usados);
         LocalDate hoy = h.ahora().toLocalDate();
-        Map<LocalDate, Integer> actividad = new TreeMap<>(h.minutos());
-        actividad.keySet().removeIf(d -> d.isBefore(hoy.minusDays(DIAS_DE_CALENDARIO)));
-        return new RachaDiasDTO(r.dias(), r.mejor(), r.protectores(),
-                Reglas.diaActivo(h.minutos().getOrDefault(hoy, 0)), usados.contains(hoy), actividad, usados);
+        Map<LocalDate, RachaDiasDTO.Dia> actividad = new TreeMap<>();
+        h.hecho().forEach((d, x) -> {
+            if (!d.isBefore(hoy.minusDays(DIAS_DE_CALENDARIO))) {
+                actividad.put(d, RachaDiasDTO.Dia.de(x, Anillos.parte(x, rigen(h.metasDia(), d))));
+            }
+        });
+        return new RachaDiasDTO(r.dias(), r.mejor(), r.protectores(), h.cumplidos().contains(hoy),
+                usados.contains(hoy), rigen(h.metasDia(), hoy), metasElegidas(p).ninguna(), actividad, usados);
+    }
+
+    /** null = ese dia fue antes de que las metas mandaran. */
+    private static Anillos.Metas rigen(TreeMap<LocalDate, Anillos.Metas> metas, LocalDate dia) {
+        Map.Entry<LocalDate, Anillos.Metas> e = metas.floorEntry(dia);
+        return e == null ? null : e.getValue();
+    }
+
+    /** Las del perfil desde hoy; las de los dias pasados no se tocan. */
+    private TreeMap<LocalDate, Anillos.Metas> metasDelDia(Perfil p, LocalDate hoy) {
+        TreeMap<LocalDate, Anillos.Metas> todas = metasDia.todas(p.getUsuarioId());
+        Anillos.Metas m = metasElegidas(p);
+        if (m.ninguna()) {
+            JsonNode sesion = p.getEntreno() == null ? null : p.getEntreno().path("minutos");
+            m = Anillos.porDefecto(sesion != null && sesion.isInt() ? sesion.asInt() : null, p.getPesoKg());
+        }
+        if (!m.equals(rigen(todas, hoy))) {
+            metasDia.regir(p.getUsuarioId(), hoy, m);
+            todas.put(hoy, m);
+        }
+        return todas;
+    }
+
+    /** Lo que la persona puso en "Mis metas". Un valor que no sea un numero positivo es como no ponerlo. */
+    static Anillos.Metas metasElegidas(Perfil p) {
+        JsonNode m = p.getEntreno() == null ? null : p.getEntreno().path("metas");
+        if (m == null) return new Anillos.Metas(null, null, null, null);
+        return new Anillos.Metas(entero(m.path("minutosDia")), entero(m.path("kcalDia")), entero(m.path("pasosDia")),
+                m.path("kmDia").isNumber() && m.path("kmDia").asDouble() >= 0.1 && m.path("kmDia").asDouble() < 1000
+                        ? m.path("kmDia").decimalValue().setScale(1, RoundingMode.HALF_UP) : null);
+    }
+
+    private static Integer entero(JsonNode n) {
+        return n.isInt() && n.asInt() > 0 ? n.asInt() : null;
     }
 
     /** La semana en curso y, el lunes hasta mediodia, tambien la pasada. */
@@ -145,7 +193,7 @@ public class SemanaService {
             if (!enPausa && !s.primera()) activas.add(s);
             Historia completa = historia(p, true);
             rachas.add(Reglas.racha(paraLaRacha(completa)).semanas());
-            int racha = rachaDias(p.getUsuarioId(), completa).dias();
+            int racha = rachaDias(p, completa).dias();
             if (Boolean.TRUE.equals(p.getEnTabla())) {
                 filas.add(fila(p, s, enPausa, p.getUsuarioId().equals(usuario), racha));
             }
@@ -199,16 +247,28 @@ public class SemanaService {
         List<PausaDeRacha> misPausas = pausas.findByUsuarioIdOrderByDesdeAsc(p.getUsuarioId());
         List<Pausa> reglasDePausa = misPausas.stream().map(PausaDeRacha::regla).toList();
         LocalDate lunesActual = Reglas.lunesDe(ahora.toLocalDate());
-        Map<LocalDate, Integer> todos = Reglas.minutosPorDia(entrenos);
-        TreeMap<LocalDate, Meta> porLunes = metasHasta(p, lunesActual, todos, reglasDePausa);
+        Map<LocalDate, Anillos.Hecho> todos = Anillos.porDia(entrenos);
+        TreeMap<LocalDate, Meta> porLunes = metasHasta(p, lunesActual, enMinutos(todos), reglasDePausa);
+        TreeMap<LocalDate, Anillos.Metas> delDia = metasDelDia(p, ahora.toLocalDate());
 
-        Map<LocalDate, Integer> minutos = conManuales ? todos
-                : Reglas.minutosPorDia(entrenos.stream().filter(e -> !e.manual()).toList());
+        Map<LocalDate, Anillos.Hecho> hecho = conManuales ? todos
+                : Anillos.porDia(entrenos.stream().filter(e -> !e.manual()).toList());
+        Map<LocalDate, Integer> minutos = enMinutos(hecho);
+        Set<LocalDate> cumplidos = hecho.entrySet().stream()
+                .filter(e -> Anillos.cerrados(e.getValue(), rigen(delDia, e.getKey())))
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
         List<Semana> semanas = new ArrayList<>();
         for (LocalDate l = primerLunes; !l.isAfter(lunesActual); l = l.plusWeeks(1)) {
-            semanas.add(Reglas.semana(l, minutos, porLunes.floorEntry(l).getValue(), reglasDePausa, p.getLlegada()));
+            semanas.add(Reglas.semana(l, minutos, cumplidos, porLunes.floorEntry(l).getValue(), reglasDePausa,
+                    p.getLlegada()));
         }
-        return new Historia(ahora, minutos, semanas, misPausas);
+        return new Historia(ahora, hecho, minutos, cumplidos, delDia, semanas, misPausas);
+    }
+
+    private static Map<LocalDate, Integer> enMinutos(Map<LocalDate, Anillos.Hecho> hecho) {
+        Map<LocalDate, Integer> m = new TreeMap<>();
+        hecho.forEach((d, h) -> m.put(d, h.minutos()));
+        return m;
     }
 
     /** Las metas guardadas mas las que falten: cada lunes nuevo fija la suya la primera vez que alguien mira. */

@@ -1,15 +1,13 @@
 package com.myworkoutas.entreno.motivacion;
 
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.Set;
 
 /**
  * Las reglas de constancia (documentación/motivacion-y-diseno.md §4). Codigo puro: entran entrenos, metas y
@@ -17,7 +15,6 @@ import java.util.TreeMap;
  */
 public final class Reglas {
 
-    static final int MINUTOS_DIA_ACTIVO = 10;
     static final int TOPE_MINUTOS_DIA = 60;
     static final int TOPE_MINUTOS_SEMANA = 150;
     static final int MAX_COMODINES = 2;
@@ -26,7 +23,9 @@ public final class Reglas {
 
     private Reglas() {}
 
-    public record Entreno(Instant inicio, Instant fin, LocalDate dia, int segundos, boolean manual) { }
+    /** {@code metros} y {@code pasos} en 0 = no se midieron. */
+    public record Entreno(Instant inicio, Instant fin, LocalDate dia, int segundos, boolean manual, int kcal, int pasos,
+                          int metros) { }
 
     public record Meta(int dias, int minutos) { }
 
@@ -54,35 +53,15 @@ public final class Reglas {
         return dia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    /**
-     * Minutos activos por dia. Si dos entrenos se solapan, el rato compartido se cuenta una vez. Lo apuntado a mano
-     * no trae la hora real, solo el dia: ahi no hay solape que descontar.
-     */
-    public static Map<LocalDate, Integer> minutosPorDia(List<Entreno> entrenos) {
-        Map<LocalDate, Integer> segundos = new TreeMap<>();
-        Instant ocupadoHasta = Instant.EPOCH;
-        for (Entreno e : entrenos.stream().sorted(Comparator.comparing(Entreno::inicio)).toList()) {
-            if (e.manual()) {
-                segundos.merge(e.dia(), e.segundos(), Integer::sum);
-                continue;
-            }
-            Instant comun = ocupadoHasta.isBefore(e.fin()) ? ocupadoHasta : e.fin();
-            long solape = Math.max(0, Duration.between(e.inicio(), comun).getSeconds());
-            segundos.merge(e.dia(), (int) Math.max(0, e.segundos() - solape), Integer::sum);
-            if (e.fin().isAfter(ocupadoHasta)) ocupadoHasta = e.fin();
-        }
-        segundos.replaceAll((dia, s) -> s / 60);
-        return segundos;
-    }
-
-    public static Semana semana(LocalDate lunes, Map<LocalDate, Integer> minutosPorDia, Meta meta,
-                                List<Pausa> pausas, LocalDate llegada) {
+    /** {@code cumplidos}: los dias con los anillos cerrados. */
+    public static Semana semana(LocalDate lunes, Map<LocalDate, Integer> minutosPorDia, Set<LocalDate> cumplidos,
+                                Meta meta, List<Pausa> pausas, LocalDate llegada) {
         int dias = 0;
         int minutos = 0;
         int cuentan = 0;
         for (int d = 0; d < 7; d++) {
             int delDia = minutosPorDia.getOrDefault(lunes.plusDays(d), 0);
-            if (delDia >= MINUTOS_DIA_ACTIVO) dias++;
+            if (cumplidos.contains(lunes.plusDays(d))) dias++;
             minutos += delDia;
             cuentan += Math.min(delDia, TOPE_MINUTOS_DIA);
         }
@@ -146,13 +125,13 @@ public final class Reglas {
     public record RachaDias(int dias, int mejor, int protectores) { }
 
     /**
-     * Racha por dias: suma cada dia entrenado mientras ninguna semana quede corta. Los dias de descanso (7 menos la
+     * Racha por dias: suma cada dia cumplido mientras ninguna semana quede corta. Los dias de descanso (7 menos la
      * meta) no suman ni rompen. A una semana corta la salvan tantos protectores como dias falten; si no alcanzan, la
      * racha vuelve a cero. Las semanas {@code abiertas} del final solo suman: todavia se pueden cumplir.
      *
-     * @param usados dias protegidos a mano; si al final si se entreno, el protector no se gasta
+     * @param usados dias protegidos a mano; si al final si se cumplio, el protector no se gasta
      */
-    public static RachaDias rachaPorDias(List<Semana> semanas, int abiertas, Map<LocalDate, Integer> minutosPorDia,
+    public static RachaDias rachaPorDias(List<Semana> semanas, int abiertas, Set<LocalDate> cumplidos,
                                          List<LocalDate> ganados, List<LocalDate> usados) {
         int dias = 0;
         int mejor = 0;
@@ -161,7 +140,7 @@ public final class Reglas {
             Semana s = semanas.get(i);
             LocalDate domingo = s.lunes().plusDays(6);
             int aMano = (int) usados.stream().filter(d -> !d.isBefore(s.lunes()) && !d.isAfter(domingo))
-                    .filter(d -> minutosPorDia.getOrDefault(d, 0) < MINUTOS_DIA_ACTIVO).count();
+                    .filter(d -> !cumplidos.contains(d)).count();
             gastados += aMano;
             dias += s.dias();
             mejor = Math.max(mejor, dias);
@@ -172,11 +151,6 @@ public final class Reglas {
             else dias = 0;
         }
         return new RachaDias(dias, mejor, Math.max(0, ganados.size() - gastados));
-    }
-
-    /** Ese dia ya cuenta para la racha. */
-    public static boolean diaActivo(int minutos) {
-        return minutos >= MINUTOS_DIA_ACTIVO;
     }
 
     static final int META_ELEGIDA_MIN = 60;
