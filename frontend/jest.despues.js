@@ -3,3 +3,6 @@
 import { configure } from '@testing-library/react-native'
 
 configure({ asyncUtilTimeout: 5000 })
+
+// Cada llamada a un mock guarda lo que recibió: media hora de cinta simulada dejaba más de 1,5 GB y tumbaba la corrida.
+afterEach(() => jest.clearAllMocks())
