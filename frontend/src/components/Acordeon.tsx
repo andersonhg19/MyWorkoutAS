@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import { Animated, Easing, Pressable, View } from 'react-native'
 
+import { useMenosMovimiento } from '@hooks/useMenosMovimiento'
 import { RADIO, useColores } from '@tema'
 
 import { Aparecer } from './Aparecer'
+import { Icono } from './Icono'
 import { Texto } from './Texto'
 
 interface Props {
@@ -19,16 +21,17 @@ interface Props {
 /** Lo que se usa poco va cerrado y dice en una línea lo que tiene adentro: menos ruido sin esconder nada. */
 export const Acordeon: React.FC<React.PropsWithChildren<Props>> = ({ titulo, resumen, abierto, plano, children }) => {
   const c = useColores()
+  const menos = useMenosMovimiento()
   const [si, setSi] = useState(!!abierto)
   const giro = useRef(new Animated.Value(si ? 1 : 0)).current
   useEffect(() => {
     Animated.timing(giro, {
       toValue: si ? 1 : 0,
-      duration: 200,
+      duration: menos ? 0 : 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start()
-  }, [si, giro])
+  }, [si, giro, menos])
   const cabeza = (
     <Pressable
       accessibilityRole="button"
@@ -46,7 +49,7 @@ export const Acordeon: React.FC<React.PropsWithChildren<Props>> = ({ titulo, res
       <View style={{ flex: 1, gap: 2 }}>
         <Texto peso="fuerte">{titulo}</Texto>
         {resumen && !si && (
-          <Texto tam={14} color={c.tinta2} numberOfLines={1}>
+          <Texto tam="nota" color={c.tinta2} numberOfLines={1}>
             {resumen}
           </Texto>
         )}
@@ -54,9 +57,7 @@ export const Acordeon: React.FC<React.PropsWithChildren<Props>> = ({ titulo, res
       <Animated.View
         style={{ transform: [{ rotate: giro.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] }) }] }}
       >
-        <Texto tam={22} color={c.tinta2}>
-          ›
-        </Texto>
+        <Icono nombre="chevron" color={c.tinta2} tam={22} />
       </Animated.View>
     </Pressable>
   )
@@ -83,7 +84,7 @@ export const Acordeon: React.FC<React.PropsWithChildren<Props>> = ({ titulo, res
         paddingBottom: si ? 20 : 8,
         gap: 8,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.07)',
+        borderColor: c.borde,
       }}
     >
       {cabeza}

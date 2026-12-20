@@ -20,7 +20,7 @@ export const Chips = <V extends string | number>({ rotulo, opciones, valor, alEl
   return (
     <View style={{ gap: 8 }}>
       {rotulo && (
-        <Texto tam={14} peso="fuerte" color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
+        <Texto tam="nota" peso="fuerte" color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
           {rotulo}
         </Texto>
       )}
@@ -47,7 +47,7 @@ export const Chips = <V extends string | number>({ rotulo, opciones, valor, alEl
               })}
             >
               {si && <Degradado colores={c.degradado} radio={RADIO.pastilla} />}
-              <Texto tam={15} peso="fuerte" color={si ? c.sobreAccion : c.tinta}>
+              <Texto tam="nota" peso="fuerte" color={si ? c.sobreAccion : c.tinta}>
                 {texto}
               </Texto>
             </Pressable>

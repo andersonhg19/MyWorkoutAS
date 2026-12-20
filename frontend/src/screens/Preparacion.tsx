@@ -2,17 +2,20 @@
    de pruebas cada 4 semanas para ver el avance y, para el aguante, los planes de caminadora que le sirven. */
 import React, { useState } from 'react'
 
-import { Linking, View } from 'react-native'
+import { View } from 'react-native'
 
 import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
+import { Confirmar } from '@componentes/Confirmar'
+import { Enlace } from '@componentes/Enlace'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Contador, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
-import { aFecha } from '@logica/formato'
+import { aDia, aFecha } from '@logica/formato'
 import {
   Bateria,
   IdPrueba,
@@ -26,7 +29,7 @@ import {
   resumenPrueba,
 } from '@logica/pruebas'
 import { RADIO, useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
+import { vibrar } from '@utils/dispositivo'
 
 import { PROGRAMAS, esPreparacion } from '../fuerza'
 import { TarjetaPrograma } from './Fuerza'
@@ -58,11 +61,11 @@ const ResumenPruebas: React.FC<{ lista: Bateria[]; alturaCm?: number }> = ({ lis
         return (
           <View key={d.id} style={{ padding: 12, borderRadius: RADIO.panel, backgroundColor: c.hundido, gap: 2 }}>
             <Texto peso="fuerte">{`${d.nombre}: ${valorTexto(d.id, r.ultima)}`}</Texto>
-            <Texto tam={14} color={r.mejoro === undefined ? c.tinta2 : r.mejoro ? c.accion : c.aviso}>
+            <Texto tam="nota" color={r.mejoro === undefined ? c.tinta2 : r.mejoro ? c.accion : c.aviso}>
               {`${t('pruebas.mejor', 'Tu mejor')}: ${valorTexto(d.id, r.mejor!)}${cambio}`}
             </Texto>
             {ca && (
-              <Texto tam={14} color={ca.nivel === 'sano' ? c.accion : c.aviso}>
+              <Texto tam="nota" color={ca.nivel === 'sano' ? c.accion : c.aviso}>
                 {t('pruebas.cintura_altura', 'Cintura/altura {r}: {n}', {
                   r: ca.r.toFixed(2),
                   n:
@@ -136,16 +139,12 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
   const ultimas = Object.fromEntries(PRUEBAS.map((d) => [d.id, resumenPrueba(lista, d.id).ultima ?? d.inicial]))
   const [valores, setValores] = useState<Record<IdPrueba, number>>(ultimas as Record<IdPrueba, number>)
   const [hechas, setHechas] = useState<IdPrueba[]>([])
-  const [ocupado, setOcupado] = useState(false)
-  const [falla, setFalla] = useState<string | null>(null)
-  const [seguro, setSeguro] = useState<string | null>(null)
+  const { hacer, ocupado, falla } = useAccion(t('pruebas.no_guardo', 'No se pudo guardar.'))
   /** Al guardar: cuántas de las hechas son tu mejor marca (con historia previa). */
   const [listo, setListo] = useState<{ records: string[]; total: number } | null>(null)
   const volver = { texto: t('prepa.titulo', 'Preparación física'), ir: () => ir('planes') }
   const alternar = (id: IdPrueba) => setHechas((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
   const anotar = () => {
-    setOcupado(true)
-    setFalla(null)
     const v = Object.fromEntries(hechas.map((id) => [id, valores[id]]))
     const records = hechas
       .filter((id) => {
@@ -154,10 +153,13 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
         return pruebaDe(id).mas ? valores[id] > antes : valores[id] < antes
       })
       .map((id) => pruebaDe(id).nombre)
-    guardar(anotarBateria(lista, { fecha: aFecha(), v }))
-      .then(() => setListo({ records, total: hechas.length }))
-      .catch((e: unknown) => setFalla(mensajeDe(e, t('pruebas.no_guardo', 'No se pudo guardar.'))))
-      .finally(() => setOcupado(false))
+    void hacer(
+      () => guardar(anotarBateria(lista, { fecha: aFecha(), v })),
+      () => {
+        vibrar()
+        setListo({ records, total: hechas.length })
+      },
+    )
   }
   if (listo) {
     return (
@@ -197,7 +199,7 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
         const hecha = hechas.includes(d.id)
         return (
           <Panel key={d.id} titulo={d.nombre}>
-            <Texto tam={15} color={c.tinta2}>
+            <Texto tam="nota" color={c.tinta2}>
               {d.como}
             </Texto>
             {hecha && (
@@ -220,18 +222,11 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
               clase={hecha ? 'plano' : undefined}
               alTocar={() => alternar(d.id)}
             />
-            <Texto
-              tam={13}
-              color={c.tinta2}
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(d.fuente.url)}
-            >
-              {`${t('pruebas.fuente', 'Fuente')}: ${d.fuente.cita}`}
-            </Texto>
+            <Enlace texto={`${t('pruebas.fuente', 'Fuente')}: ${d.fuente.cita}`} url={d.fuente.url} />
           </Panel>
         )
       })}
-      <Aviso texto={falla} />
+      <Aviso tipo="error" texto={falla} />
       <Boton
         texto={t('pruebas.guardar', 'Guardar {n} pruebas', { n: hechas.length })}
         clase="principal"
@@ -240,29 +235,22 @@ export const PantallaPruebas: React.FC<{ ir: (r: string) => void }> = ({ ir }) =
         alTocar={anotar}
       />
       {lista.length > 0 && (
-        <Acordeon titulo={t('pruebas.historial', 'Baterías anteriores')} plano>
+        <Acordeon titulo={t('pruebas.historial', 'Baterías anteriores')}>
           {lista.map((b) => (
             <View key={b.fecha} style={{ gap: 4, paddingVertical: 6 }}>
-              <Texto peso="fuerte">{b.fecha}</Texto>
-              <Texto tam={14} color={c.tinta2}>
+              <Texto peso="fuerte">{aDia(b.fecha)}</Texto>
+              <Texto tam="nota" color={c.tinta2}>
                 {(Object.entries(b.v) as [IdPrueba, number][])
                   .map(([id, x]) => `${pruebaDe(id).nombre}: ${valorTexto(id, x)}`)
                   .join(' · ')}
               </Texto>
-              <Boton
-                texto={
-                  seguro === b.fecha
-                    ? t('pruebas.seguro', 'Sí, borrar la del {f}', { f: b.fecha })
-                    : t('comun.borrar', 'Borrar')
-                }
-                clase="plano"
-                alTocar={() =>
-                  seguro === b.fecha
-                    ? void guardar(quitarBateria(lista, b.fecha)).catch((e: unknown) =>
-                        setFalla(mensajeDe(e, 'No se pudo borrar.')),
-                      )
-                    : setSeguro(b.fecha)
-                }
+              <Confirmar
+                texto={t('comun.borrar', 'Borrar')}
+                etiqueta={t('pruebas.borrar_la', 'Borrar la batería del {f}', { f: aDia(b.fecha) })}
+                pregunta={t('pruebas.borrar_que', 'Se borran los resultados de ese día.')}
+                confirmar={t('pruebas.seguro', 'Sí, borrar la del {f}', { f: aDia(b.fecha) })}
+                inactivo={ocupado}
+                alConfirmar={() => void hacer(() => guardar(quitarBateria(lista, b.fecha)))}
               />
             </View>
           ))}

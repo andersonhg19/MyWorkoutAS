@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
 
+import { useMenosMovimiento } from '@hooks/useMenosMovimiento'
 import { useColores } from '@tema'
 
 interface Props {
@@ -16,15 +17,14 @@ interface Props {
   children?: React.ReactNode
 }
 
-const quieto = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
 /** Anillo de progreso con degradado, como los de actividad. Se llena al aparecer. */
 export const Anillo: React.FC<Props> = ({ parte, tam = 96, grosor = 10, colores, descripcion, children }) => {
   const c = useColores()
   const id = useId().replace(/:/g, '')
+  const menos = useMenosMovimiento()
   const meta = Math.max(0, Math.min(1, parte))
   /* Empieza vacío y se llena con una transición del navegador: sin cuadros a mano ni renders extra. */
-  const [visto, setVisto] = useState(quieto() ? meta : 0)
+  const [visto, setVisto] = useState(menos ? meta : 0)
   useEffect(() => {
     const t = setTimeout(() => setVisto(meta), 30)
     return () => clearTimeout(t)
@@ -54,7 +54,7 @@ export const Anillo: React.FC<Props> = ({ parte, tam = 96, grosor = 10, colores,
           strokeDashoffset={largo * (1 - visto)}
           transform={`rotate(-90 ${tam / 2} ${tam / 2})`}
           // @ts-expect-error: en la web el estilo llega al <circle> y anima el cambio.
-          style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(.2,.8,.2,1)' }}
+          style={{ transition: menos ? 'none' : 'stroke-dashoffset 700ms cubic-bezier(.2,.8,.2,1)' }}
         />
       </Svg>
       <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>{children}</View>

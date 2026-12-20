@@ -1,23 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Linking, View } from 'react-native'
+import { View } from 'react-native'
 
-import { hayBluetooth } from '@cinta'
 import { Acordeon } from '@componentes/Acordeon'
 import { Aparecer } from '@componentes/Aparecer'
 import { TipoArte, grupoDePlan } from '@componentes/Arte'
 import { Boton } from '@componentes/Boton'
 import { Chips } from '@componentes/Chips'
 import { Confirmar } from '@componentes/Confirmar'
+import { Enlace } from '@componentes/Enlace'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Filtros, GrupoFiltro, TODOS, Valores } from '@componentes/Filtros'
 import { Aviso, Barra, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Pestanas } from '@componentes/Pestanas'
 import { Portada } from '@componentes/Portada'
 import { FilaConArte, Pastillas, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
+import { Vacio } from '@componentes/Vacio'
 import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
 import { T, useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
+import { puedeEmpezar } from '@hooks/usePuedeEmpezar'
 import { guardarImportado, leerImportados, quitarImportado } from '@logica/almacen'
 import { LIMITES_VISTA, PERSONA_MEDIA, sueltasDe } from '@logica/entrenos'
 import { aFecha } from '@logica/formato'
@@ -74,6 +78,7 @@ const NOMBRE_NIVEL: Record<NivelPlan, string> = {
 
 const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes, ir }) => {
   const { perfil, guardarPlan } = useCuenta()
+  const { hacer, ocupado, falla } = useAccion()
   const c = useColores()
   const t = useT()
   const plan = planDe(id)
@@ -88,7 +93,7 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
   const limites = limitesDeUso(ajustes, e.cinta?.limites)
   const sesiones = sesionesDeLaSemana(id, nivel, semana, persona.diasPorSemana)
   const detalle = plan.porNivel[nivel]!
-  const puede = !e.conectando && (!!e.cinta || hayBluetooth()) && (!!actual || !faltan.length)
+  const puede = puedeEmpezar(e) && (!!actual || !faltan.length)
   const tope = {
     maxMinutos: perfil ? persona.minutosPorSesion : undefined,
     topeZona: perfil ? topeDeSalud(perfil) : undefined,
@@ -98,8 +103,14 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
     actual && actual.nivel === nivel
       ? sesionRetocada(actual, semana, n, persona, limites, tope)
       : sesionDelPlan(id, nivel, semana, n, persona, limites, tope)
+  const seguir = () =>
+    void hacer(
+      () => guardarPlan(empezarPlan(id, nivel, aFecha())),
+      () => ir('planes'),
+    )
   return (
     <Pagina titulo={plan.nombre} alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}>
+      <Aviso tipo="error" texto={falla} />
       <Panel destacado>
         <Texto peso="fuerte">{plan.resumen}</Texto>
         <Pastillas
@@ -110,12 +121,12 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
           ]}
         />
         {detalle.requisito && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {detalle.requisito.texto}
           </Texto>
         )}
         {perfil && detalle.minutos[1] - persona.minutosPorSesion > RECORTE_VISIBLE && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('planes.recorte', 'Tiene sesiones de hasta {a} min. Las recortamos a tus {b} min, y avanzarás menos.', {
               a: detalle.minutos[1],
               b: persona.minutosPorSesion,
@@ -123,7 +134,7 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
           </Texto>
         )}
         {plan.aviso && (
-          <Texto tam={15} color={c.aviso}>
+          <Texto tam="nota" color={c.aviso}>
             {plan.aviso}
           </Texto>
         )}
@@ -136,7 +147,7 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
         {!actual && perfil && !faltan.length && (
           <>
             {enCurso && (
-              <Texto tam={15} color={c.tinta2}>
+              <Texto tam="nota" color={c.tinta2}>
                 {t('planes.cambia', 'Reemplaza a «{plan}» y empieza en la semana 1. Tus entrenos se conservan.', {
                   plan: planDe(enCurso.id).nombre,
                 })}
@@ -151,14 +162,16 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
                   plan: planDe(enCurso.id).nombre,
                 })}
                 confirmar={t('planes.si_cambiar', 'Sí, cambiar de plan')}
-                alConfirmar={() => void guardarPlan(empezarPlan(id, nivel, aFecha())).then(() => ir('planes'))}
+                inactivo={ocupado}
+                alConfirmar={seguir}
               />
             ) : (
               <Boton
                 texto={t('hoy.seguir_plan', 'Seguir este plan')}
                 clase="principal"
                 alto={60}
-                alTocar={() => void guardarPlan(empezarPlan(id, nivel, aFecha())).then(() => ir('planes'))}
+                inactivo={ocupado}
+                alTocar={seguir}
               />
             )}
           </>
@@ -183,7 +196,7 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
       />
       <Panel>
         {!perfil && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('planes.ejemplo', 'Ejemplo para una persona media. Con tus datos se ajusta a ti.')}
           </Texto>
         )}
@@ -207,10 +220,10 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
             <Texto peso="fuerte">{t('planes.respaldo', 'En qué se basa')}</Texto>
             <Texto>{plan.adaptacion}</Texto>
             {plan.fuentes.map((f) => (
-              <Boton key={f.url} texto={f.cita} clase="plano" alTocar={() => void Linking.openURL(f.url)} />
+              <Enlace key={f.url} texto={f.cita} url={f.url} />
             ))}
             {plan.atribucion && (
-              <Texto tam={13} color={c.tinta2}>
+              <Texto tam="mini" color={c.tinta2}>
                 {plan.atribucion}
               </Texto>
             )}
@@ -225,7 +238,13 @@ const Detalle: React.FC<Comun & { id: IdPlan }> = ({ id, entrenando: e, ajustes,
             'Dejas de seguirlo y pierdes la semana en la que vas. Tus entrenos hechos se conservan.',
           )}
           confirmar={t('planes.si_dejar', 'Sí, dejar el plan')}
-          alConfirmar={() => void guardarPlan(null).then(() => ir('planes'))}
+          inactivo={ocupado}
+          alConfirmar={() =>
+            void hacer(
+              () => guardarPlan(null),
+              () => ir('planes'),
+            )
+          }
         />
       )}
     </Pagina>
@@ -243,12 +262,6 @@ const NOMBRE_OBJETIVO_CINTA: Record<Objetivo, string> = {
   diez_k: '10 km',
   media: 'Media maratón',
 }
-const NOMBRE_NIVEL_CINTA: Record<NivelPlan, string> = {
-  principiante: 'Principiante',
-  intermedio: 'Intermedio',
-  avanzado: 'Avanzado',
-}
-
 /** Como FitShow: la persona filtra por objetivo, nivel y tipo, y elige. "Recomendado" solo si la evidencia lo respalda.
  * Los filtros van en una hoja (como Airbnb) y se recuerdan al entrar a un plan y volver. */
 const Catalogo: React.FC<Comun> = ({ ir }) => {
@@ -304,7 +317,7 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
     {
       clave: 'nivel',
       rotulo: t('planes.nivel', 'Nivel'),
-      opciones: [todos, ...NIVELES.map((n) => [n, NOMBRE_NIVEL_CINTA[n]] as const)],
+      opciones: [todos, ...NIVELES.map((n) => [n, NOMBRE_NIVEL[n]] as const)],
     },
     {
       clave: 'tipo',
@@ -321,15 +334,23 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
         contar={(v) => sugerir(v).sugerencias.filter((x) => x.plan.id !== enCurso).length}
         nombre={[t('planes.plan', 'plan'), t('planes.planes', 'planes')]}
       />
-      <Texto tam={14} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {t('planes.n_planes', '{n} planes', { n: visibles.length })}
       </Texto>
       {porque && (
-        <Texto tam={15} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {porque}
         </Texto>
       )}
-      {!visibles.length && <Texto>{t('planes.ninguno', 'Ningún plan cumple esos filtros.')}</Texto>}
+      {!visibles.length && (
+        <Vacio
+          titulo={t('planes.ninguno', 'Ningún plan cumple esos filtros.')}
+          accion={{
+            texto: t('filtros.quitar_todos', 'Quitar los filtros'),
+            alTocar: () => setValores({ objetivo: TODOS, nivel: TODOS, tipo: TODOS }),
+          }}
+        />
+      )}
       {visibles.map(({ plan, faltan, recomendado, motivo }) => {
         const detalle = recomendado
           ? t('planes.recomendado', 'Recomendado')
@@ -363,12 +384,12 @@ const Catalogo: React.FC<Comun> = ({ ir }) => {
               />
             )}
             {motivo && (
-              <Texto tam={14} color={c.tinta2}>
+              <Texto tam="nota" color={c.tinta2}>
                 {motivo}
               </Texto>
             )}
             {faltan.length > 0 && (
-              <Texto tam={15} color={c.aviso}>
+              <Texto tam="nota" color={c.aviso}>
                 {faltan.join('; ')}
               </Texto>
             )}
@@ -401,7 +422,7 @@ const Sueltos: React.FC<Comun> = ({ entrenando: e, ajustes }) => {
       setError(mensajeDe(x, 'No pudimos leer ese archivo'))
     }
   }
-  const puede = !e.conectando && (!!e.cinta || hayBluetooth())
+  const puede = puedeEmpezar(e)
   const fila = (x: Entreno, alQuitar?: () => void) => (
     <FilaEntreno
       key={x.id}
@@ -428,7 +449,7 @@ const Sueltos: React.FC<Comun> = ({ entrenando: e, ajustes }) => {
         {tipos.length > 0 && <Opciones valor={tipo} opciones={tipos} alElegir={setTipo} />}
         {sueltas.filter((x) => x.tipo === tipo).map((x) => fila(x.entreno))}
         {conConsejos() && tipos.length < nombres.length && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('sueltas.faltan', 'Hay más según tus datos: si corres y cuánto te mueves.')}
           </Texto>
         )}
@@ -439,7 +460,7 @@ const Sueltos: React.FC<Comun> = ({ entrenando: e, ajustes }) => {
         </Panel>
       )}
       <Boton texto={t('planes.importar', 'Importar de Zwift o QZ')} clase="plano" alTocar={() => void importar()} />
-      <Aviso texto={error} />
+      <Aviso tipo="error" texto={error} />
     </>
   )
 }
@@ -463,7 +484,7 @@ const TuPlan: React.FC<Comun> = ({ entrenando: e, ajustes, ir }) => {
   const semana = sesionesDeLaSemana(mi.id, mi.nivel, mi.semana, persona.diasPorSemana).filter((x) => !x.opcional)
   const hechasSemana = semana.filter((x) => mi.hechas.some((h) => h.sesion === x.sesion)).length
   const x = propuestaDe(perfil, ajustes, e.cinta?.limites, aFecha())
-  const puede = !e.conectando && (!!e.cinta || hayBluetooth())
+  const puede = puedeEmpezar(e)
   const toca = sesionQueToca(mi, persona.diasPorSemana)
   const sesionN = Math.min(semana.length, hechasSemana + 1)
   return (
@@ -548,14 +569,14 @@ export const Planes: React.FC<Comun & { id?: string }> = (p) => {
   return (
     <Pagina titulo={t('menu.planes', 'Planes')}>
       {miPlan && <TuPlan {...p} />}
-      <Chips
-        rotulo={miPlan ? t('planes.explorar', 'Explorar') : undefined}
-        valor={disciplina}
-        opciones={disciplinas}
-        alElegir={setDisciplina}
-      />
+      {miPlan && (
+        <Texto tam="destacado" peso="fuerte" nivel={2}>
+          {t('planes.explorar', 'Explorar')}
+        </Texto>
+      )}
+      <Pestanas valor={disciplina} opciones={disciplinas} alElegir={setDisciplina} />
       <Aparecer key={disciplina} desde={10} dura={240} style={{ gap: 16 }}>
-        {disciplina === 'cinta' && <Chips valor={vista} opciones={vistas} alElegir={setVista} />}
+        {disciplina === 'cinta' && <Pestanas nivel={2} valor={vista} opciones={vistas} alElegir={setVista} />}
         {disciplina === 'cinta' && vista === 'planes' && <Catalogo {...p} />}
         {disciplina === 'cinta' && vista === 'series' && <ListaSeries ir={ir} trota={trota} />}
         {disciplina === 'cinta' && vista === 'sueltos' && <Sueltos {...p} />}

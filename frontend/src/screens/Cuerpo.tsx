@@ -4,18 +4,23 @@ import { Image, View } from 'react-native'
 
 import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
-import { Chips } from '@componentes/Chips'
+import { Cargando } from '@componentes/Cargando'
 import { Confirmar } from '@componentes/Confirmar'
+import { Dato } from '@componentes/Dato'
 import { FiguraCuerpo, Marca } from '@componentes/FiguraCuerpo'
+import { FilaEditable } from '@componentes/FilaEditable'
 import { Grafica } from '@componentes/Grafica'
 import { Mascota } from '@componentes/Mascota'
 import { Aviso, Barra, Campo, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Pestanas } from '@componentes/Pestanas'
 import { Texto } from '@componentes/Texto'
+import { Vacio } from '@componentes/Vacio'
 import { conConsejos } from '@config'
 import { useCuenta } from '@contextos/Cuenta'
+import { useDeshacer } from '@contextos/Deshacer'
 import { T, useT } from '@contextos/Idioma'
+import { useAccion, useCambioPerfil } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
-import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
 import {
   ClaveMedida,
   MEDIDAS,
@@ -38,9 +43,10 @@ import {
   uno,
 } from '@logica/cuerpo'
 import { aDia, aFecha } from '@logica/formato'
+import { useRecordado } from '@logica/recordar'
 import type { Foto, PoseFoto } from '@servicios/casa'
-import { useColores } from '@tema'
-import { elegirFoto } from '@utils/dispositivo'
+import { RADIO, useColores } from '@tema'
+import { elegirFoto, vibrar } from '@utils/dispositivo'
 import { mensajeDe } from '@utils/errores'
 
 import { PantallaAyuno, TarjetaAyuno } from './Ayuno'
@@ -76,28 +82,17 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
   const [hace, setHace] = useState(0)
   const [peso, setPeso] = useState('')
   const [medidas, setMedidas] = useState<Partial<Record<ClaveMedida, string>>>({})
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { hacer, ocupado: guardando, falla } = useAccion()
   const [verMedidas, setVerMedidas] = useState(false)
   const pesoN = leerNumero(peso)
   const algo = pesoN !== null || Object.values(medidas).some((x) => x && leerNumero(x) !== null)
-  const guardar = async () => {
-    setError(null)
-    setGuardando(true)
+  const guardar = () => {
     const m: Medida = { fecha: haceDias(hace), pesoKg: pesoN === null ? null : pesoDesde(pesoN, u) }
     for (const k of MEDIDAS) {
       const v = leerNumero(medidas[k] ?? '')
       m[k] = v === null ? null : largoDesde(v, u)
     }
-    try {
-      await alGuardar(m)
-      setPeso('')
-      setMedidas({})
-    } catch (e) {
-      setError(mensajeDe(e))
-    } finally {
-      setGuardando(false)
-    }
+    void hacer(() => alGuardar(m))
   }
   return (
     <View style={{ gap: 14 }}>
@@ -119,7 +114,7 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
         maxLength={6}
       />
       {conConsejos() && (
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t('cuerpo.consejo', 'Consejo: pésate en ayunas, después del baño y con poca ropa, siempre igual.')}
         </Texto>
       )}
@@ -144,12 +139,12 @@ const Anotar: React.FC<{ u: Unidades; alGuardar: (m: Medida) => Promise<void> }>
           alTocar={() => setVerMedidas(true)}
         />
       )}
-      <Aviso texto={error} />
+      <Aviso tipo="error" texto={falla} />
       <Boton
         texto={guardando ? t('comun.guardando', 'Guardando…') : t('comun.guardar', 'Guardar')}
         clase="principal"
         inactivo={!algo || guardando}
-        alTocar={() => void guardar()}
+        alTocar={guardar}
       />
     </View>
   )
@@ -161,15 +156,12 @@ const Fotos: React.FC = () => {
   const { api } = useCuenta()
   const t = useT()
   const c = useColores()
-  const [lista, setLista] = useState<Foto[] | null>(null)
+  const { dato: lista, cargando, error, recargar } = useDatos('fotos', (a) => a.fotos())
   const [vistas, setVistas] = useState<Record<string, string>>({})
   const [pose, setPose] = useState<PoseFoto>('frente')
-  const [error, setError] = useState<string | null>(null)
-  const [subiendo, setSubiendo] = useState(false)
+  const [falloVer, setFalloVer] = useState<string | null>(null)
+  const { hacer, ocupado: subiendo, falla } = useAccion()
   const [abiertas, setAbiertas] = useState(false)
-  const falla = (e: unknown) => setError(mensajeDe(e))
-  const cargar = useCallback(() => void api?.fotos().then(setLista, falla), [api])
-  useEffect(cargar, [cargar])
 
   const deEsta = (lista ?? []).filter((f) => f.pose === pose)
   const antes = deEsta[0]
@@ -177,7 +169,10 @@ const Fotos: React.FC = () => {
   const ver = useCallback(
     (f?: Foto) => {
       if (!f || vistas[f.id] || !api) return
-      void api.foto(f.id).then((x) => setVistas((v) => ({ ...v, [f.id]: `data:${x.tipo};base64,${x.datos}` })), falla)
+      void api.foto(f.id).then(
+        (x) => setVistas((v) => ({ ...v, [f.id]: `data:${x.tipo};base64,${x.datos}` })),
+        (e: unknown) => setFalloVer(mensajeDe(e)),
+      )
     },
     [api, vistas],
   )
@@ -187,21 +182,15 @@ const Fotos: React.FC = () => {
     ver(despues)
   }, [abiertas, antes, despues, ver])
 
-  const subir = async () => {
-    setError(null)
-    try {
+  const subir = () =>
+    void hacer(async () => {
       const datos = await elegirFoto()
       if (!datos || !api) return
-      setSubiendo(true)
       await api.subirFoto({ fecha: aFecha(), pose, tipo: 'image/jpeg', datos })
-      cargar()
+      vibrar()
+      await recargar()
       setAbiertas(true)
-    } catch (e) {
-      falla(e)
-    } finally {
-      setSubiendo(false)
-    }
-  }
+    })
   const nombresPose: Record<PoseFoto, string> = {
     frente: t('cuerpo.frente', 'Frente'),
     lado: t('cuerpo.lado', 'Lado'),
@@ -213,7 +202,7 @@ const Fotos: React.FC = () => {
       <View
         style={{
           aspectRatio: 3 / 4,
-          borderRadius: 16,
+          borderRadius: RADIO.control,
           overflow: 'hidden',
           backgroundColor: c.hundido,
           alignItems: 'center',
@@ -238,14 +227,14 @@ const Fotos: React.FC = () => {
           pregunta={t('cuerpo.foto_seguro', 'La foto se borra para siempre.')}
           confirmar={t('cuerpo.si_borrar', 'Sí, borrar')}
           alto={44}
-          alConfirmar={() => void api?.borrarFoto(f.id).then(cargar, falla)}
+          alConfirmar={() => void hacer(() => api?.borrarFoto(f.id), recargar)}
         />
       )}
     </View>
   )
   return (
     <View style={{ gap: 14 }}>
-      <Texto tam={15} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {t(
           'cuerpo.fotos_nota',
           'Solo tú las ves. Se guardan en el servidor de tu casa, reducidas y sin la ubicación de la cámara.',
@@ -258,44 +247,37 @@ const Fotos: React.FC = () => {
           {marco(despues, t('cuerpo.despues', 'Después'))}
         </View>
       ) : (
-        lista !== null &&
-        lista.length > 0 && (
+        !!lista?.length && (
           <Boton
             texto={t('cuerpo.ver_fotos', 'Ver mis fotos ({n})', { n: lista.length })}
             alTocar={() => setAbiertas(true)}
           />
         )
       )}
-      <Aviso texto={error} />
+      {cargando && <Cargando filas={0} />}
+      <Aviso tipo="error" texto={falla ?? falloVer ?? error} />
       <Boton
+        icono={subiendo ? undefined : 'arriba'}
         texto={subiendo ? t('cuerpo.subiendo', 'Subiendo…') : t('cuerpo.subir', 'Subir foto de hoy')}
         clase="principal"
         inactivo={subiendo}
-        alTocar={() => void subir()}
+        alTocar={subir}
       />
     </View>
   )
 }
 
 const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg }) => {
-  const { perfil, api } = useCuenta()
-  const guardarPerfil = useGuardarPerfil()
+  const { perfil } = useCuenta()
   const t = useT()
   const [texto, setTexto] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const { cambiar, error } = useCambioPerfil()
   if (!perfil) return null
   const metaKg = perfil.entreno.metaPesoKg
   const sano = pesoSano(perfil.alturaCm)
   const guardar = async () => {
     const v = leerNumero(texto)
-    if (v === null || !api) return
-    setError(null)
-    try {
-      await guardarPerfil({ entreno: { metaPesoKg: pesoDesde(v, u) } })
-      setTexto('')
-    } catch (e) {
-      setError(mensajeDe(e))
-    }
+    if (v !== null && (await cambiar({ entreno: { metaPesoKg: pesoDesde(v, u) } }))) setTexto('')
   }
   const falta = metaKg && actualKg ? actualKg - metaKg : null
   return (
@@ -340,7 +322,7 @@ const MetaDePeso: React.FC<{ u: Unidades; actualKg?: number }> = ({ u, actualKg 
           alTocar={() => void guardar()}
         />
       </View>
-      <Aviso texto={error} />
+      <Aviso tipo="error" texto={error} />
     </Acordeon>
   )
 }
@@ -352,15 +334,13 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const t = useT()
   const c = useColores()
   const u = ajustes.unidades ?? 'metrico'
-  const [medidas, setMedidas] = useState<Medida[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { dato: medidas, error, recargar, cargando, poner } = useDatos('medidas', (a) => a.medidas())
   const [historial, setHistorial] = useState(false)
   const [anotar, setAnotar] = useState(false)
-  const [seccion, setSeccion] = useState<Seccion>('medidas')
-  const falla = (e: unknown) => setError(mensajeDe(e))
-  const cargar = useCallback(() => void api?.medidas().then(setMedidas, falla), [api])
+  const [guardado, setGuardado] = useState(false)
+  const [seccion, setSeccion] = useRecordado<Seccion>('cuerpo.seccion', 'medidas')
+  const deshacer = useDeshacer()
   const ayunos = useDatos('ayunos', (a) => a.ayunos())
-  useEffect(cargar, [cargar])
 
   const nombres = nombreMedida(t)
   const peso = useMemo(() => (medidas ? primeraYUltima(medidas, 'pesoKg') : null), [medidas])
@@ -386,7 +366,9 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const guardar = async (m: Medida) => {
     if (!api) return
     await api.guardarMedida(m)
-    cargar()
+    vibrar()
+    setGuardado(true)
+    await recargar()
     if (m.pesoKg) await sincronizar()
   }
 
@@ -406,13 +388,18 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
   const secciones: [Seccion, string][] = [
     ['medidas', t('cuerpo.medidas', 'Mis medidas')],
     ['fotos', t('cuerpo.fotos', 'Antes y después')],
+    ['registro', t('cuerpo.registro', 'Registro')],
   ]
-  if (medidas?.length) secciones.push(['registro', t('cuerpo.registro', 'Registro')])
 
   return (
     <Pagina titulo={t('menu.cuerpo', 'Mi cuerpo')}>
-      <Aviso texto={error} />
+      <Aviso
+        tipo="error"
+        texto={error}
+        accion={{ texto: t('comun.reintentar', 'Reintentar'), alTocar: () => void recargar() }}
+      />
       <Panel destacado>
+        {cargando && <Cargando filas={1} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
             <Dato
@@ -423,14 +410,14 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
               <Dato
                 rotulo={t('cuerpo.desde', 'Desde el {d}', { d: aDia(peso.desde) })}
                 valor={`${conSigno(pesoA(peso.ultima - peso.primera, u))} ${unidadPeso(u)}`}
-                color={peso.ultima <= peso.primera ? c.recuperar : c.accion}
+                color={peso.ultima <= peso.primera ? c.accion : c.tinta2}
               />
             )}
             {ritmo !== null && (
               <Dato
                 rotulo={t('cuerpo.ritmo', 'Por semana')}
                 valor={`${conSigno(pesoA(ritmo, u))} ${unidadPeso(u)}`}
-                color={ritmo <= 0 ? c.recuperar : c.accion}
+                color={ritmo <= 0 ? c.accion : c.tinta2}
               />
             )}
             {indice !== null && <Dato rotulo={t('cuerpo.imc', 'IMC')} valor={indice.toFixed(1)} />}
@@ -438,7 +425,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
           {bajo && peso && <Mascota pose="celebra" tam={72} />}
         </View>
         {bajo && peso && (
-          <Texto peso="fuerte" color={c.recuperar}>
+          <Texto peso="fuerte" color={c.accion}>
             {t('coco.bajaste', '¡Has bajado {k} {u}! Cada paso cuenta.', {
               k: uno(pesoA(peso.primera - peso.ultima, u)),
               u: unidadPeso(u),
@@ -463,7 +450,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
           />
         )}
         {conConsejos() && indice !== null && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('cuerpo.imc_nota', 'IMC de {imc}: {tramo}. Es una guía: no distingue grasa de músculo.', {
               imc: indice.toFixed(1),
               tramo: nombreImc(t)[tramoImc(indice)],
@@ -471,7 +458,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
           </Texto>
         )}
         {conConsejos() && ritmo !== null && ritmo < -1.2 && (
-          <Texto tam={15} color={c.aviso}>
+          <Texto tam="nota" color={c.aviso}>
             {t(
               'cuerpo.muy_rapido',
               'Estás bajando más de 1 kg por semana. Más lento se mantiene mejor: come suficiente proteína.',
@@ -479,7 +466,7 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
           </Texto>
         )}
         {conConsejos() && cintura && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('cuerpo.cintura_nota', 'Cintura entre estatura: {r}. Por debajo de 0,5 es la zona de menor riesgo.', {
               r: cinturaEstatura(cintura.ultima, perfil.alturaCm).toFixed(2),
             })}
@@ -494,48 +481,56 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
             }}
           />
         ) : (
-          <Boton
-            texto={t('cuerpo.anotar', 'Anotar peso y medidas')}
-            clase="principal"
-            alto={56}
-            alTocar={() => setAnotar(true)}
-          />
+          <>
+            <Aviso tipo="exito" texto={guardado ? t('comun.guardado', 'Guardado') : null} />
+            <Boton
+              texto={t('cuerpo.anotar', 'Anotar peso y medidas')}
+              clase="principal"
+              alto={56}
+              alTocar={() => {
+                setGuardado(false)
+                setAnotar(true)
+              }}
+            />
+          </>
         )}
       </Panel>
       {api && <TarjetaAyuno ir={ir} activo={ayunos.dato?.activo} alto={132} />}
       {api && usaCiclo(perfil.sexo) && <TarjetaCiclo ir={ir} />}
-      <Chips valor={seccion} opciones={secciones} alElegir={setSeccion} />
+      <Pestanas valor={seccion} opciones={secciones} alElegir={setSeccion} />
       <Panel>
+        {seccion === 'registro' && !medidas?.length && (
+          <Vacio
+            titulo={t('cuerpo.vacio', 'Aquí verás cada registro')}
+            texto={t('cuerpo.vacio_texto', 'Anota tu peso hoy y en una semana ya se ve hacia dónde va.')}
+          />
+        )}
         {seccion === 'medidas' && (
           <FiguraCuerpo marcas={marcas} descripcion={t('cuerpo.figura', 'Figura con tus medidas y su cambio')} />
         )}
         {seccion === 'fotos' && <Fotos />}
-        {seccion === 'registro' && medidas && (
+        {seccion === 'registro' && !!medidas?.length && (
           <>
             {(historial ? [...medidas].reverse() : [...medidas].reverse().slice(0, 5)).map((m) => (
-              <View key={m.fecha} style={{ gap: 4, paddingVertical: 4 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
-                  <Texto peso="fuerte" style={{ flex: 1 }}>
-                    {aDia(m.fecha)}
-                  </Texto>
-                  <Texto color={c.tinta2}>
-                    {[
-                      m.pesoKg ? `${uno(pesoA(m.pesoKg, u))} ${unidadPeso(u)}` : null,
-                      m.cinturaCm ? `${t('cuerpo.cintura', 'Cintura')} ${uno(largoA(m.cinturaCm, u))}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Texto>
-                </View>
-                <Confirmar
-                  texto={t('comun.borrar', 'Borrar')}
-                  etiqueta={t('cuerpo.borrar_dia', 'Borrar el {d}', { d: aDia(m.fecha) })}
-                  pregunta={t('cuerpo.medida_seguro', 'Se borran las medidas de ese día.')}
-                  confirmar={t('cuerpo.si_borrar', 'Sí, borrar')}
-                  alto={40}
-                  alConfirmar={() => void api?.borrarMedida(m.fecha).then(cargar, falla)}
-                />
-              </View>
+              <FilaEditable
+                key={m.fecha}
+                texto={aDia(m.fecha)}
+                detalle={[
+                  m.pesoKg ? `${uno(pesoA(m.pesoKg, u))} ${unidadPeso(u)}` : null,
+                  m.cinturaCm ? `${t('cuerpo.cintura', 'Cintura')} ${uno(largoA(m.cinturaCm, u))}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                borrar={t('cuerpo.borrar_dia', 'Borrar el {d}', { d: aDia(m.fecha) })}
+                alBorrar={() => {
+                  poner(medidas.filter((x) => x.fecha !== m.fecha))
+                  deshacer({
+                    texto: t('cuerpo.dia_borrado', 'Registro del {d} borrado', { d: aDia(m.fecha) }),
+                    hacer: () => api?.borrarMedida(m.fecha),
+                    volver: () => void recargar(),
+                  })
+                }}
+              />
             ))}
             {!historial && medidas.length > 5 && (
               <Boton texto={t('cuerpo.ver_todo', 'Ver todo')} clase="plano" alTocar={() => setHistorial(true)} />
@@ -555,20 +550,6 @@ const CuerpoInicio: React.FC<Comun> = ({ ajustes, alAjustar, ir }) => {
         />
       </Acordeon>
     </Pagina>
-  )
-}
-
-const Dato: React.FC<{ rotulo: string; valor: string; color?: string }> = ({ rotulo, valor, color }) => {
-  const c = useColores()
-  return (
-    <View style={{ minWidth: 120, gap: 2 }}>
-      <Texto tam={14} color={c.tinta2}>
-        {rotulo}
-      </Texto>
-      <Texto tam={28} peso="cifra" color={color ?? c.tinta}>
-        {valor}
-      </Texto>
-    </View>
   )
 }
 

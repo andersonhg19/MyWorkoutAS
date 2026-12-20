@@ -6,20 +6,12 @@ import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 import { useSexo } from '@contextos/Cuenta'
+import { PALETAS } from '@tema'
 
 export type TipoArte = 'caminar' | 'cuesta' | 'correr' | 'tabata' | 'fuerza' | 'movilidad' | 'cardio' | 'meta'
 
 /** Pares de color de cada tipo: siempre con texto blanco encima y una capa oscura abajo. */
-export const COLORES_ARTE: Record<TipoArte, [string, string]> = {
-  caminar: ['#7CFF4F', '#16C784'],
-  cuesta: ['#2EC7E6', '#16C784'],
-  correr: ['#B8FF2E', '#16C784'],
-  tabata: ['#FF5A36', '#FFB020'],
-  fuerza: ['#2EC7E6', '#3B82F6'],
-  movilidad: ['#8B7CFF', '#2EC7E6'],
-  cardio: ['#FFB020', '#FF5A36'],
-  meta: ['#16C784', '#2EC7E6'],
-}
+export const COLORES_ARTE: Record<TipoArte, [string, string]> = PALETAS.arte
 
 /* Fotos reales (CC0 de StockSnap, ver assets/fotos/CREDITOS.md). Varias por tipo: cada plan elige la suya
    por su nombre, así dos tarjetas seguidas no repiten imagen. */

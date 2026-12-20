@@ -1,6 +1,6 @@
 import type { SesionServidor } from '@servicios/casa'
 
-import { corto, logrosDe, medallasDe, valoresDe } from '../logros'
+import { corto, logrosDe, medallasDe, medallasNuevas, proxima, valoresDe } from '../logros'
 
 const s = (km: number, kcal: number) => ({ distanciaM: km * 1000, kcal }) as SesionServidor
 
@@ -28,6 +28,15 @@ describe('logros', () => {
     expect(medallasDe(l)).toBe(2 + 2 + 1)
     const todo = logrosDe({ sesiones: Array.from({ length: 250 }, () => s(3, 300)) })
     expect(todo[0]).toMatchObject({ logrado: 200, siguiente: null, parte: 1 })
+  })
+
+  it('sabe cuáles son nuevas y cuál está más cerca', () => {
+    const con = (n: number) => ({ sesiones: Array.from({ length: n }, () => s(1, 10)) })
+    expect(medallasNuevas(con(9), con(9))).toEqual([])
+    expect(medallasNuevas(con(9), con(10)).map((l) => [l.familia.id, l.logrado])).toContainEqual(['entrenos', 10])
+    expect(proxima({ sesiones: [] })).toBeUndefined()
+    const p = proxima(con(9))!
+    expect(p.parte).toBe(Math.max(...logrosDe(con(9)).map((l) => (l.siguiente === null ? 0 : l.parte))))
   })
 
   it('acorta los miles', () => {

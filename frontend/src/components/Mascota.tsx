@@ -11,9 +11,10 @@ import React, { useMemo } from 'react'
 
 import { Image, View } from 'react-native'
 
+import { useMascotaCallada } from '@contextos/Mascota'
+import { useMenosMovimiento } from '@hooks/useMenosMovimiento'
 import { RADIO, useColores } from '@tema'
 
-import { useMenosMovimiento } from './Movimiento'
 import { Texto } from './Texto'
 
 export type Pose = 'hola' | 'corre' | 'celebra' | 'pesa' | 'descansa' | 'come' | 'piensa' | 'anima'
@@ -459,14 +460,9 @@ interface Props {
   quieto?: boolean
 }
 
-/* La persona puede callarla en Perfil: la raíz lo fija en cada render. */
-let callada = false
-export const callarMascota = (si: boolean) => {
-  callada = si
-}
-
 export const Mascota: React.FC<Props> = ({ pose = 'hola', tam = 120, dice, ritmo = 1, quieto }) => {
   const c = useColores()
+  const callada = useMascotaCallada()
   const menos = useMenosMovimiento()
   const parado = !!quieto || menos
   /* Pasos de 0,25 para no rehacer el dibujo con cada décima de km/h. */

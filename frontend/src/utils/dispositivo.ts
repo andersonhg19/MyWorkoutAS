@@ -53,6 +53,45 @@ export const pitar = (agudo = false) => {
   }
 }
 
+/** Un toque corto en la mano al lograr algo. En iPhone no existe y no pasa nada. */
+export const vibrar = (ms = 15) => {
+  try {
+    navigator.vibrate?.(ms)
+  } catch {
+    /* sin vibración */
+  }
+}
+
+/** Guarda un texto como archivo. false si el navegador no deja descargar. */
+export const descargar = (nombre: string, texto: string): boolean => {
+  try {
+    const url = URL.createObjectURL(new Blob([texto], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = nombre
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** El menú de compartir del teléfono; si no existe, copia. */
+export const compartir = async (texto: string): Promise<'compartido' | 'copiado' | 'no'> => {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ text: texto })
+      return 'compartido'
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return 'no'
+    }
+  }
+  return (await copiar(texto)) ? 'copiado' : 'no'
+}
+
 export const copiar = async (texto: string): Promise<boolean> => {
   try {
     await navigator.clipboard.writeText(texto)

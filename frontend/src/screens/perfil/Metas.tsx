@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 
 import { View } from 'react-native'
 
@@ -8,10 +8,9 @@ import { Aviso, Contador, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
-import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
+import { useCambioPerfil } from '@hooks/useAccion'
 import { CLAVE, Metas, Metrica, NOMBRE_METRICA, RANGOS, Rango, acotar, avisoDe } from '@logica/metas'
 import { useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -59,7 +58,7 @@ const UnaMeta: React.FC<{
           />
         </>
       )}
-      <Texto tam={14} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {nota}
       </Texto>
     </View>
@@ -68,19 +67,15 @@ const UnaMeta: React.FC<{
 
 export const PantallaMetas: React.FC<Volver> = ({ volver }) => {
   const { perfil, api } = useCuenta()
-  const guardarPerfil = useGuardarPerfil()
+  const { cambiar: guardarPerfil, error } = useCambioPerfil()
   const t = useT()
-  const [error, setError] = useState<string | null>(null)
   if (!perfil || !api) return null
   const metas: Metas = perfil.entreno.metas ?? {}
 
   const guardar = (cambio: Partial<Metas>, dias?: 2 | 3 | 4 | 5) => {
     const nuevas: Metas = { ...metas, ...cambio }
     for (const k of Object.keys(nuevas) as (keyof Metas)[]) if (nuevas[k] === undefined) delete nuevas[k]
-    setError(null)
-    guardarPerfil({ campos: { diasSemana: dias ?? perfil.diasSemana }, entreno: { metas: nuevas } }).catch(
-      (e: unknown) => setError(mensajeDe(e)),
-    )
+    void guardarPerfil({ campos: { diasSemana: dias ?? perfil.diasSemana }, entreno: { metas: nuevas } })
   }
 
   const notas: Record<Metrica, string> = {
@@ -95,7 +90,7 @@ export const PantallaMetas: React.FC<Volver> = ({ volver }) => {
 
   return (
     <Pagina titulo={t('perfil.metas', 'Mis metas')} alVolver={volver}>
-      <Aviso texto={error} />
+      <Aviso tipo="error" texto={error} />
       <Panel destacado>
         <Mascota
           pose="hola"

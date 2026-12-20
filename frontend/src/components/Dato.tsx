@@ -2,7 +2,7 @@ import React from 'react'
 
 import { View } from 'react-native'
 
-import { RADIO, useColores } from '@tema'
+import { RADIO, Tam, useColores } from '@tema'
 
 import { Texto } from './Texto'
 
@@ -10,27 +10,37 @@ interface Props {
   rotulo: string
   valor: string
   unidad?: string
-  tam: number
-  tamRotulo: number
+  tam?: Tam
+  tamRotulo?: Tam
   /** Centrado, para ir dentro de un anillo. */
   centro?: boolean
+  color?: string
   /** En una ficha con fondo, para las filas de datos. */
   ficha?: boolean
 }
 
-export const Dato: React.FC<Props> = ({ rotulo, valor, unidad, tam, tamRotulo, centro, ficha }) => {
+export const Dato: React.FC<Props> = ({
+  rotulo,
+  valor,
+  unidad,
+  tam = 'cifraS',
+  tamRotulo = 'mini',
+  centro,
+  color,
+  ficha,
+}) => {
   const c = useColores()
   return (
     <View
       style={[
-        centro ? { alignItems: 'center' } : { flex: 1 },
+        centro ? { alignItems: 'center' } : { flexGrow: 1, flexShrink: 1, flexBasis: ficha ? '30%' : 0 },
         ficha && {
-          backgroundColor: c.superficie,
+          backgroundColor: c.hundido,
           borderRadius: RADIO.control,
           paddingVertical: 10,
           paddingHorizontal: 12,
           borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.07)',
+          borderColor: c.borde,
         },
       ]}
     >
@@ -38,7 +48,7 @@ export const Dato: React.FC<Props> = ({ rotulo, valor, unidad, tam, tamRotulo, c
         {rotulo}
       </Texto>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <Texto tam={tam} peso="cifra">
+        <Texto tam={tam} peso="cifra" color={color}>
           {valor}
         </Texto>
         {unidad !== undefined && (

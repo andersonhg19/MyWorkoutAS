@@ -5,6 +5,7 @@ import { Pressable, PressableStateCallbackType, ScrollView, StyleProp, View, Vie
 import { RADIO, useColores } from '@tema'
 
 import { Arte, GrupoFoto } from './Arte'
+import { Icono } from './Icono'
 import { Mascota, Pose } from './Mascota'
 import { Texto } from './Texto'
 
@@ -29,6 +30,7 @@ interface Props {
 
 /** Tarjeta con portada ilustrada, al estilo de las rutinas de FitShow. */
 export const Tarjeta: React.FC<Props> = (p) => {
+  const c = useColores()
   const contenido = (
     <>
       <Arte tipo={p.tipo} radio={RADIO.panel} semilla={p.titulo} />
@@ -41,13 +43,13 @@ export const Tarjeta: React.FC<Props> = (p) => {
         <View
           style={{
             alignSelf: 'flex-start',
-            backgroundColor: 'rgba(10,10,18,0.55)',
+            backgroundColor: c.pastillaFoto,
             borderRadius: RADIO.pastilla,
             paddingHorizontal: 12,
             paddingVertical: 4,
           }}
         >
-          <Texto tam={13} peso="fuerte" color="#FFFFFF" style={{ letterSpacing: 1, textTransform: 'uppercase' }}>
+          <Texto tam="mini" peso="fuerte" color={c.sobreFoto} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>
             {p.marca}
           </Texto>
         </View>
@@ -55,16 +57,16 @@ export const Tarjeta: React.FC<Props> = (p) => {
       <View style={{ flex: 1 }} />
       <View style={{ gap: 4, paddingRight: p.pose ? 96 : 0 }}>
         <Texto
-          tam={26}
+          tam="titulo"
           peso="cifra"
-          color="#FFFFFF"
+          color={c.sobreFoto}
           style={{ textTransform: 'uppercase', lineHeight: 28 }}
           numberOfLines={2}
         >
           {p.titulo}
         </Texto>
         {p.sub && (
-          <Texto tam={15} color="rgba(255,255,255,0.85)" numberOfLines={2}>
+          <Texto tam="nota" color={c.sobreFoto2} numberOfLines={2}>
             {p.sub}
           </Texto>
         )}
@@ -74,13 +76,13 @@ export const Tarjeta: React.FC<Props> = (p) => {
               <View
                 key={d}
                 style={{
-                  backgroundColor: 'rgba(255,255,255,0.18)',
+                  backgroundColor: c.veloFoto,
                   borderRadius: RADIO.pastilla,
                   paddingHorizontal: 10,
                   paddingVertical: 3,
                 }}
               >
-                <Texto tam={13} peso="fuerte" color="#FFFFFF">
+                <Texto tam="mini" peso="fuerte" color={c.sobreFoto}>
                   {d}
                 </Texto>
               </View>
@@ -149,7 +151,7 @@ export const Pastillas: React.FC<{ datos: string[] }> = ({ datos }) => {
             paddingVertical: 4,
           }}
         >
-          <Texto tam={14} peso="fuerte">
+          <Texto tam="nota" peso="fuerte">
             {d}
           </Texto>
         </View>
@@ -183,22 +185,20 @@ export const FilaConArte: React.FC<PropsFila> = ({ tipo, titulo, sub, etiqueta, 
         transform: [{ scale: pressed ? 0.98 : 1 }],
       })}
     >
-      <View style={{ width: 60, height: 60, borderRadius: 16, overflow: 'hidden' }}>
-        <Arte tipo={tipo} radio={16} sombra={false} semilla={titulo} />
+      <View style={{ width: 60, height: 60, borderRadius: RADIO.control, overflow: 'hidden' }}>
+        <Arte tipo={tipo} radio={RADIO.control} sombra={false} semilla={titulo} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Texto peso="fuerte" numberOfLines={1}>
           {titulo}
         </Texto>
         {sub && (
-          <Texto tam={14} color={c.tinta2} numberOfLines={2}>
+          <Texto tam="nota" color={c.tinta2} numberOfLines={2}>
             {sub}
           </Texto>
         )}
       </View>
-      <Texto tam={22} color={c.tinta2}>
-        ›
-      </Texto>
+      <Icono nombre="chevron" color={c.tinta2} tam={20} />
     </Pressable>
   )
 }

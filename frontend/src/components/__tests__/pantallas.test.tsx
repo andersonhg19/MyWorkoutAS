@@ -46,6 +46,9 @@ describe.each<[string, Colores]>([
     [c.accion, c.superficie],
     [c.sobreAccion, c.accion],
     [c.sobreStop, c.stop],
+    [c.error, c.superficie],
+    [c.aviso, c.fondo],
+    [c.recuperar, c.superficie],
   ])('%s sobre %s', (texto, fondo) => expect(contraste(texto, fondo)).toBeGreaterThanOrEqual(4.5))
 })
 

@@ -5,9 +5,9 @@ import { Aviso, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import { aDia, aFecha } from '@logica/formato'
-import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -20,14 +20,10 @@ export const Pausar: React.FC<Volver> = ({ volver }) => {
   const [hace, setHace] = useState(0)
   const [dias, setDias] = useState(7)
   const [motivo, setMotivo] = useState<string>('descanso')
-  const [falla, setFalla] = useState<string | null>(null)
-  const hacer = (f: Promise<unknown> | undefined) => {
-    setFalla(null)
-    f?.then(recargar).catch((e: unknown) => setFalla(mensajeDe(e)))
-  }
+  const { hacer, ocupado, falla } = useAccion()
   return (
     <Pagina titulo={t('perfil.pausa', 'Pausar mi racha')} alVolver={volver}>
-      <Aviso texto={falla ?? error} />
+      <Aviso tipo="error" texto={falla ?? error} />
       {dato?.pausa ? (
         <Panel>
           <Texto>
@@ -39,7 +35,8 @@ export const Pausar: React.FC<Volver> = ({ volver }) => {
           <Boton
             texto={t('pausa.terminar', 'Terminar la pausa')}
             clase="principal"
-            alTocar={() => hacer(api?.terminarPausa())}
+            inactivo={ocupado}
+            alTocar={() => void hacer(() => api?.terminarPausa(), recargar)}
           />
         </Panel>
       ) : (
@@ -84,7 +81,10 @@ export const Pausar: React.FC<Volver> = ({ volver }) => {
           <Boton
             texto={t('pausa.pausar', 'Pausar')}
             clase="principal"
-            alTocar={() => hacer(api?.pausar({ desde: masDias(-hace), hasta: masDias(dias), motivo }))}
+            inactivo={ocupado}
+            alTocar={() =>
+              void hacer(() => api?.pausar({ desde: masDias(-hace), hasta: masDias(dias), motivo }), recargar)
+            }
           />
         </Panel>
       )}

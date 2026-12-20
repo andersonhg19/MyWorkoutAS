@@ -14,12 +14,35 @@ export const aFecha = (d = new Date()): string => {
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`
 }
 
+/* El idioma elegido decide cómo se ven horas, días y miles. Lo fija la raíz al abrir y al cambiarlo. */
+let local = 'es-CO'
+export const usarIdioma = (idioma: string | undefined) => {
+  local = idioma === 'en' ? 'en-US' : 'es-CO'
+}
+
+/** «7:30 p. m.» */
+export const aHoraCorta = (instante: number | string): string =>
+  new Date(instante).toLocaleTimeString(local, { hour: 'numeric', minute: '2-digit' })
+/** «mié, 18 dic» */
+export const aDiaCorto = (instante: number | string): string =>
+  new Date(instante).toLocaleDateString(local, { weekday: 'short', day: 'numeric', month: 'short' })
+/** «miércoles, 18 de diciembre» */
+export const aDiaLargo = (d = new Date()): string =>
+  d.toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long' })
+/** «diciembre de 2026» */
+export const aMes = (d: Date): string => d.toLocaleDateString(local, { month: 'long', year: 'numeric' })
+/** «4.500» */
+export const aMiles = (n: number): string => Math.round(n).toLocaleString(local)
+
 /** `AAAA-MM-DD` o un instante, como "18 mar". */
-export const aDia = (fecha: string, idioma = 'es'): string =>
-  new Date(fecha.length === 10 ? `${fecha}T12:00:00` : fecha).toLocaleDateString(idioma === 'en' ? 'en' : 'es-CO', {
-    day: 'numeric',
-    month: 'short',
-  })
+export const aDia = (fecha: string, idioma?: string): string =>
+  new Date(fecha.length === 10 ? `${fecha}T12:00:00` : fecha).toLocaleDateString(
+    idioma ? (idioma === 'en' ? 'en-US' : 'es-CO') : local,
+    {
+      day: 'numeric',
+      month: 'short',
+    },
+  )
 
 export const aHora = (instante: string): string => {
   const d = new Date(instante)

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 import { escribir, leer } from '@logica/almacen'
+import { usarIdioma } from '@logica/formato'
 import { pedir } from '@servicios/api'
 
 export type T = (clave: string, porDefecto: string, datos?: Record<string, string | number>) => string
@@ -12,6 +13,8 @@ const Contexto = createContext<T>((_, porDefecto, datos) => poner(porDefecto, da
 
 /** La web trae el español puesto: el servidor solo aporta traducciones y cambios, y sin red todo se sigue leyendo. */
 export const ProveedorIdioma: React.FC<React.PropsWithChildren<{ idioma: string }>> = ({ idioma, children }) => {
+  /* Horas, fechas y miles salen en el idioma elegido. Repetirlo no cambia nada. */
+  usarIdioma(idioma)
   const [textos, setTextos] = useState<Record<string, string>>({})
   useEffect(() => {
     let vigente = true

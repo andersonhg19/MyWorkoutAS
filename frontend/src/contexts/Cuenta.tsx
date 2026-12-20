@@ -8,6 +8,7 @@ import {
   leerCuentas,
   leerSesiones,
   olvidarCopias,
+  olvidarTodoDe,
 } from '@logica/almacen'
 import { subirPendientes } from '@logica/cola'
 import { MiPlan, miPlanValido } from '@logica/miPlan'
@@ -38,6 +39,10 @@ interface ValorCuenta {
   entrar: (usuario: string, clave: string) => Promise<void>
   elegir: (userId: number | null) => void
   salir: () => Promise<void>
+  /** Cierra la sesión en todos los equipos, este incluido. */
+  salirDeTodo: () => Promise<void>
+  /** Borra la cuenta y todo lo suyo, aquí y en el servidor. Lanza si la clave no es. */
+  borrarCuenta: (clave: string) => Promise<void>
   ponerPerfil: (p: Perfil) => void
   guardarPlan: (plan: MiPlan | null) => Promise<void>
   sincronizar: () => Promise<void>
@@ -47,6 +52,8 @@ interface ValorCuenta {
 
 const CLAVE_ACTIVA = 'mwas.activa'
 const REINTENTO_MS = 60000
+/** El servidor entendió y dijo que no: 102 no existe, 120 dato inválido. Reintentar da lo mismo. */
+const RECHAZO = new Set([102, 120, 400])
 /** Un plan guardado que ya no existe en el catálogo (P1…P20) se trata como «sin plan». */
 const conPlanValido = (p: Perfil): Perfil => ({ ...p, plan: miPlanValido(p.plan) })
 const clavePerfil = (id: number) => `mwas.cache.${id}.perfil`
@@ -181,7 +188,12 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
     try {
       const avance = await leer<{ plan: MiPlan | null }>(clavePlan(activaId))
       if (avance) {
-        await api.guardarPlan(avance.plan)
+        try {
+          await api.guardarPlan(avance.plan)
+        } catch (e) {
+          /* Un avance que el servidor no acepta fallaría siempre y no dejaría subir nada más: se suelta. */
+          if (!(e instanceof ErrorApi) || !RECHAZO.has(e.codigo)) throw e
+        }
         await escribir(clavePlan(activaId), null)
       }
       const p = await api.perfil()
@@ -244,11 +256,37 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
     [activar, guardar],
   )
 
+  /** Quita la cuenta de este equipo. */
+  const quitarDeAqui = useCallback(
+    async (olvidar: (id: number) => Promise<void>) => {
+      guardar((await leerCuentas()).filter((x) => x.userId !== activaId))
+      if (activaId !== null) await olvidar(activaId).catch(() => undefined)
+      activar(null)
+    },
+    [activaId, activar, guardar],
+  )
+
   const salir = useCallback(async () => {
-    guardar((await leerCuentas()).filter((x) => x.userId !== activaId))
-    if (activaId !== null) await olvidarCopias(activaId).catch(() => undefined)
-    activar(null)
-  }, [activaId, activar, guardar])
+    const token = activaId === null ? undefined : tokens.current.get(activaId)
+    /* El servidor deja de aceptar este token. Sin red se sale igual de aquí. */
+    if (token) void pedir('AUTH-SERVICE', '/auth/salir', {}, token).catch(() => undefined)
+    await quitarDeAqui(olvidarCopias)
+  }, [activaId, quitarDeAqui])
+
+  const salirDeTodo = useCallback(async () => {
+    if (activaId === null) return
+    await renovar(activaId).catch(() => undefined)
+    await pedir('AUTH-SERVICE', '/auth/salir-de-todo', {}, tokens.current.get(activaId))
+    await quitarDeAqui(olvidarCopias)
+  }, [activaId, renovar, quitarDeAqui])
+
+  const borrarCuenta = useCallback(
+    async (clave: string) => {
+      await api?.borrarCuenta(clave)
+      await quitarDeAqui(olvidarTodoDe)
+    },
+    [api, quitarDeAqui],
+  )
 
   const valor = useMemo<ValorCuenta>(
     () => ({
@@ -264,6 +302,8 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
       entrar,
       elegir: activar,
       salir,
+      salirDeTodo,
+      borrarCuenta,
       ponerPerfil,
       guardarPlan,
       sincronizar,
@@ -282,6 +322,8 @@ export const ProveedorCuenta: React.FC<React.PropsWithChildren> = ({ children })
       entrar,
       activar,
       salir,
+      salirDeTodo,
+      borrarCuenta,
       ponerPerfil,
       guardarPlan,
       sincronizar,

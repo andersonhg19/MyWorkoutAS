@@ -137,3 +137,15 @@ export const medallasDe = (l: readonly Logro[]): number =>
 /** "1 k" para los miles, para que quepa dentro de la medalla. */
 export const corto = (n: number): string =>
   n >= 1000 ? `${n / 1000 >= 10 ? Math.round(n / 1000) : Math.round(n / 100) / 10} k` : String(n)
+
+/** Las que se ganaron entre dos miradas: lo que se celebra al terminar un entreno. */
+export const medallasNuevas = (antes: Datos, ahora: Datos): Logro[] => {
+  const previo = new Map(logrosDe(antes).map((l) => [l.familia.id, l.logrado ?? 0]))
+  return logrosDe(ahora).filter((l) => (l.logrado ?? 0) > (previo.get(l.familia.id) ?? 0))
+}
+
+/** La que está más cerca: un empujón, no una lista. */
+export const proxima = (d: Datos): Logro | undefined =>
+  logrosDe(d)
+    .filter((l) => l.siguiente !== null && l.parte > 0)
+    .sort((a, b) => b.parte - a.parte)[0]

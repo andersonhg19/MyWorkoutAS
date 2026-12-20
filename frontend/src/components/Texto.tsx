@@ -2,18 +2,24 @@ import React from 'react'
 
 import { Text, TextProps } from 'react-native'
 
-import { FUENTE, useColores } from '@tema'
+import { FUENTE, Tam, aTam, useColores } from '@tema'
 
 interface Props extends TextProps {
-  tam?: number
+  /** De la escala común; un número solo para dibujos que calculan su tamaño. */
+  tam?: Tam
   peso?: keyof typeof FUENTE
   color?: string
+  /** Es un título: 1 la pantalla, 2 un panel, 3 algo dentro. El lector de pantalla salta entre ellos. */
+  nivel?: 1 | 2 | 3
 }
 
-export const Texto: React.FC<Props> = ({ tam = 17, peso = 'texto', color, style, ...resto }) => {
+export const Texto: React.FC<Props> = ({ tam: pedido = 'texto', peso = 'texto', color, nivel, style, ...resto }) => {
   const c = useColores()
+  const tam = aTam(pedido)
+  const titulo = nivel ? { role: 'heading' as const, 'aria-level': nivel } : null
   return (
     <Text
+      {...titulo}
       {...resto}
       style={[
         {

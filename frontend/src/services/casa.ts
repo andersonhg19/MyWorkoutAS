@@ -234,6 +234,9 @@ export const aServidor = (s: SesionGuardada) => {
   }
 }
 
+/** Lo que una pantalla puede pedirle al servidor. */
+export type Api = ApiCasa
+
 export const crearCasa = (pedir: Pedir) => {
   const e = <T>(ruta: string, cuerpo?: unknown) => pedir<T>('ENTRENO-SERVICE', ruta, cuerpo)
   const a = <T>(ruta: string, cuerpo?: unknown) => pedir<T>('ADMINISTRATION-SERVICE', ruta, cuerpo)
@@ -296,6 +299,8 @@ export const crearCasa = (pedir: Pedir) => {
     borrarFoto: (id: string) => e<boolean>(`/cuerpo/foto/delete/${id}`),
     recordatorio: () => e<Recordatorio | null>('/recordatorio/mio'),
     guardarRecordatorio: (r: Recordatorio) => e<Recordatorio>('/recordatorio/save', r),
+    exportarCuenta: () => e<Record<string, unknown>>('/cuenta/exportar'),
+    borrarCuenta: (clave: string) => e<unknown>('/cuenta/borrar', { clave }),
     cuentas: () => a<{ list: CuentaAdmin[] }>('/admin/users/all', { page: 0, size: 100 }),
     crearCuenta: (c: { name: string; email: string; alias: string; password: string }) =>
       a<CuentaAdmin>('/admin/users/save', c),

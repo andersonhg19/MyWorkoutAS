@@ -5,9 +5,10 @@ import { Aviso, Campo, Contador, Opciones, Pagina, Panel } from '@componentes/Pa
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import type { Recordatorio } from '@servicios/casa'
-import { mensajeDe } from '@utils/errores'
+import { vibrar } from '@utils/dispositivo'
 
 import type { Volver } from './CintaYPulso'
 
@@ -25,7 +26,8 @@ export const Recordar: React.FC<Volver> = ({ volver }) => {
   const { dato, poner, error } = useDatos('recordatorio', (a) => a.recordatorio())
   const { dato: reloj } = useDatos('reloj', (a) => a.reloj())
   const [r, setR] = useState<Recordatorio>(NUEVO)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [guardado, setGuardado] = useState(false)
+  const { hacer, ocupado, falla } = useAccion()
   useEffect(() => {
     if (dato) setR(dato)
   }, [dato])
@@ -34,15 +36,14 @@ export const Recordar: React.FC<Volver> = ({ volver }) => {
     setR({ ...r, hora: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` })
   const letras = t('semana.letras', 'L M X J V S D').split(' ')
   const guardar = () => {
-    setAviso(null)
+    setGuardado(false)
     const { apagadoSolo: _, ...enviar } = r
-    api?.guardarRecordatorio(enviar).then(
-      (x) => {
-        poner(x)
-        setAviso(t('comun.guardado', 'Guardado'))
-      },
-      (e: unknown) => setAviso(mensajeDe(e)),
-    )
+    void hacer(async () => {
+      if (!api) return
+      poner(await api.guardarRecordatorio(enviar))
+      vibrar()
+      setGuardado(true)
+    })
   }
   return (
     <Pagina titulo={t('perfil.recordatorio', 'Recordatorio')} alVolver={volver}>
@@ -107,10 +108,11 @@ export const Recordar: React.FC<Volver> = ({ volver }) => {
         <Boton
           texto={t('comun.guardar', 'Guardar')}
           clase="principal"
-          inactivo={!r.dias.length || !r.que.trim() || !r.planB.trim()}
+          inactivo={ocupado || !r.dias.length || !r.que.trim() || !r.planB.trim()}
           alTocar={guardar}
         />
-        <Aviso texto={aviso ?? error} />
+        <Aviso tipo="error" texto={falla ?? error} />
+        <Aviso tipo="exito" texto={guardado ? t('comun.guardado', 'Guardado') : null} />
       </Panel>
     </Pagina>
   )

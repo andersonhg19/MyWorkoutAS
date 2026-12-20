@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react'
 
 import { Animated, Easing, StyleProp, ViewStyle } from 'react-native'
 
-import { useMenosMovimiento } from './Movimiento'
+import { useMenosMovimiento } from '@hooks/useMenosMovimiento'
 
 interface Props {
   /** Retraso en ms, para entradas escalonadas. */

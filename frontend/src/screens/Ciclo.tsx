@@ -5,18 +5,22 @@ import React, { useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { Boton } from '@componentes/Boton'
+import { Cargando } from '@componentes/Cargando'
+import { FilaEditable } from '@componentes/FilaEditable'
 import { Mascota } from '@componentes/Mascota'
-import { Aviso, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
+import { Aviso, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
+import { useDeshacer } from '@contextos/Deshacer'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import { NOMBRE_SINTOMA, pideSuave, resumenDelCiclo } from '@logica/ciclo'
 import { aDia, aFecha } from '@logica/formato'
 import type { DiaDeCiclo, Sintoma } from '@servicios/casa'
 import { RADIO, useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
+import { vibrar } from '@utils/dispositivo'
 
 import type { Comun } from './comun'
 
@@ -91,20 +95,19 @@ const SuaveSiHaceFalta: React.FC<{ ir: (r: string) => void }> = ({ ir }) => {
   )
 }
 
-export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
+export const PantallaCiclo: React.FC<Comun> = ({ ir }) => {
   const t = useT()
   const c = useColores()
   const { api } = useCuenta()
-  const { dato, recargar } = useDatos('ciclo', (a) => a.diasDeCiclo())
+  const { dato, recargar, poner, cargando, error } = useDatos('ciclo', (a) => a.diasDeCiclo())
   const hoy = aFecha()
   const deHoy = dato?.find((d) => d.fecha === hoy)
   const [regla, setRegla] = useState<DiaDeCiclo['regla']>(0)
   const [sintomas, setSintomas] = useState<Sintoma[]>([])
   const [energia, setEnergia] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)
-  const [ocupado, setOcupado] = useState(false)
-  const [aBorrar, setABorrar] = useState<string | null>(null)
+  const { hacer, ocupado, falla } = useAccion()
+  const deshacer = useDeshacer()
 
   useEffect(() => {
     if (!deHoy) return
@@ -117,35 +120,15 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
   if (!api) return null
   const r = resumenDelCiclo(dato ?? [], hoy)
 
-  const guardar = async () => {
-    if (ocupado) return
-    setError(null)
-    setOcupado(true)
-    try {
-      await api.guardarDiaDeCiclo({
-        fecha: hoy,
-        regla,
-        sintomas,
-        energia: energia as DiaDeCiclo['energia'],
-      })
-      setGuardado(true)
-      recargar()
-    } catch (e) {
-      setError(mensajeDe(e))
-    } finally {
-      setOcupado(false)
-    }
-  }
-  const borrar = async (fecha: string) => {
-    setError(null)
-    try {
-      await api.borrarDiaDeCiclo(fecha)
-      setABorrar(null)
-      recargar()
-    } catch (e) {
-      setError(mensajeDe(e))
-    }
-  }
+  const guardar = () =>
+    void hacer(
+      () => api.guardarDiaDeCiclo({ fecha: hoy, regla, sintomas, energia: energia as DiaDeCiclo['energia'] }),
+      async () => {
+        vibrar()
+        setGuardado(true)
+        await recargar()
+      },
+    )
   const alternar = (s: Sintoma) => {
     setGuardado(false)
     setSintomas((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]))
@@ -153,7 +136,8 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
 
   return (
     <Pagina titulo={t('ciclo.titulo', 'Mi ciclo')} alVolver={volver}>
-      <Aviso texto={error} />
+      <Aviso tipo="error" texto={falla ?? error} />
+      {cargando && <Cargando />}
       <Panel destacado>
         <Mascota
           pose="hola"
@@ -173,7 +157,7 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
       {r.avisos.map((a) => (
         <Aviso key={a} texto={a} />
       ))}
-      <Panel titulo={t('ciclo.hoy', 'Hoy, {d}', { d: aDia(hoy, ajustes.idioma) })}>
+      <Panel titulo={t('ciclo.hoy', 'Hoy, {d}', { d: aDia(hoy) })}>
         <Opciones
           rotulo={t('ciclo.regla', '¿Tienes la regla?')}
           valor={regla}
@@ -201,10 +185,11 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
         <Boton
           texto={guardado ? t('ciclo.guardado', 'Guardado') : t('ciclo.guardar', 'Guardar hoy')}
           clase="principal"
+          icono={guardado ? 'check' : undefined}
           inactivo={ocupado}
-          alTocar={() => void guardar()}
+          alTocar={guardar}
         />
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t(
             'ciclo.nota',
             'Los estudios no muestran que haya que entrenar distinto según la fase. Lo que importa es cómo te sientes: si un día duele o no hay energía, algo suave también cuenta.',
@@ -217,9 +202,9 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
             .reverse()
             .slice(0, 30)
             .map((d) => (
-              <Fila
+              <FilaEditable
                 key={d.fecha}
-                texto={aDia(d.fecha, ajustes.idioma)}
+                texto={aDia(d.fecha)}
                 detalle={[
                   d.regla ? REGLA[d.regla][1] : null,
                   ...d.sintomas.map((s) => NOMBRE_SINTOMA[s]),
@@ -227,22 +212,17 @@ export const PantallaCiclo: React.FC<Comun> = ({ ir, ajustes }) => {
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-                alTocar={() => setABorrar(d.fecha)}
+                borrar={t('ciclo.borrar_dia', 'Borrar el {d}', { d: aDia(d.fecha) })}
+                alBorrar={() => {
+                  poner(dato.filter((x) => x.fecha !== d.fecha))
+                  deshacer({
+                    texto: t('ciclo.dia_borrado', 'Día {d} borrado', { d: aDia(d.fecha) }),
+                    hacer: () => api.borrarDiaDeCiclo(d.fecha),
+                    volver: () => void recargar(),
+                  })
+                }}
               />
             ))}
-          {aBorrar ? (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Boton
-                texto={t('ciclo.borrar_dia', 'Borrar el {d}', { d: aDia(aBorrar, ajustes.idioma) })}
-                alTocar={() => void borrar(aBorrar)}
-              />
-              <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={() => setABorrar(null)} />
-            </View>
-          ) : (
-            <Texto tam={13} color={c.tinta2}>
-              {t('ciclo.borrar_nota', 'Toca un día si quieres borrarlo.')}
-            </Texto>
-          )}
         </Panel>
       )}
     </Pagina>

@@ -7,9 +7,9 @@ import { View } from 'react-native'
 import { useT } from '@contextos/Idioma'
 import { useDatos } from '@hooks/useDatos'
 import { CLAVE, Metas, Metrica, NOMBRE_METRICA, RANGOS, formatear, parteDeMeta, totalesDelDia } from '@logica/metas'
-import { RADIO, useColores } from '@tema'
+import { PALETAS, RADIO, useColores } from '@tema'
 
-import { Anillos, COLORES_ANILLOS, UnAnillo } from './Anillos'
+import { Anillos, UnAnillo } from './Anillos'
 import { Boton } from './Boton'
 import { Mascota } from './Mascota'
 import { Texto } from './Texto'
@@ -33,7 +33,7 @@ export const AnillosDelDia: React.FC<{ metas: Metas | undefined; hoy: string; al
       nombre: t(`metas.${m}`, NOMBRE_METRICA[m]),
       texto: `${r.estimada ? '≈ ' : ''}${formatear(m, totales[m])} / ${formatear(m, meta)} ${r.unidad}`,
       parte: parteDeMeta(metas, m, totales) ?? 0,
-      colores: COLORES_ANILLOS[ORDEN.indexOf(m)],
+      colores: PALETAS.anillos[ORDEN.indexOf(m)],
     }
   })
   /* Sin culpa: si la última sesión fue hace 7 días o más, la bienvenida es alegre y propone poco. */
@@ -44,11 +44,11 @@ export const AnillosDelDia: React.FC<{ metas: Metas | undefined; hoy: string; al
   return (
     <View style={{ borderRadius: RADIO.panel, padding: 16, gap: 12, backgroundColor: c.superficie }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Texto tam={18} peso="cifra" role="heading" style={{ flex: 1, textTransform: 'uppercase' }}>
+        <Texto tam="destacado" peso="cifra" nivel={2} style={{ flex: 1, textTransform: 'uppercase' }}>
           {t('hoy.tu_dia', 'Tu día')}
         </Texto>
         {conMeta.length > 0 && (
-          <Texto tam={14} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('hoy.cumplidas', '{n} de {m} metas', { n: cumplidas, m: conMeta.length })}
           </Texto>
         )}
@@ -67,7 +67,7 @@ export const AnillosDelDia: React.FC<{ metas: Metas | undefined; hoy: string; al
         <Anillos anillos={anillos} tam={132} leyenda="lado" />
       ) : (
         <>
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t(
               'hoy.sin_metas',
               'Hoy llevas {min} min activos y {km} km. Pon tus metas del día y te muestro los anillos.',

@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
-import { Pressable, View, useWindowDimensions } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { useFonts } from 'expo-font'
 import { StatusBar } from 'expo-status-bar'
 
 import { Icono, NombreIcono } from '@componentes/Icono'
-import { callarMascota } from '@componentes/Mascota'
 import { Texto } from '@componentes/Texto'
 import { ProveedorCuenta, useCuenta } from '@contextos/Cuenta'
+import { ProveedorDeshacer } from '@contextos/Deshacer'
 import { ProveedorIdioma, useT } from '@contextos/Idioma'
+import { MascotaCallada } from '@contextos/Mascota'
 import { useActualizar } from '@hooks/useActualizar'
+import { useAncha } from '@hooks/useAncha'
 import { useEntreno } from '@hooks/useEntreno'
 import { useRuta } from '@hooks/useRuta'
 import { AJUSTES_INICIALES, Ajustes, cambiarSesion, guardarAjustes, leerAjustes } from '@logica/almacen'
@@ -33,8 +35,6 @@ import Barlow_500Medium from '@tema/fuentes/Barlow_500Medium.woff2'
 import Barlow_700Bold from '@tema/fuentes/Barlow_700Bold.woff2'
 
 import type { SesionDePlan } from './src/planes'
-
-const ANCHA = 900
 
 const Pestanas: React.FC<{ actual: string; ir: (r: string) => void; lateral: boolean }> = ({ actual, ir, lateral }) => {
   const c = useColores()
@@ -76,7 +76,7 @@ const Pestanas: React.FC<{ actual: string; ir: (r: string) => void; lateral: boo
             }}
           >
             <Icono nombre={ruta} color={aqui ? c.accion : c.tinta2} />
-            <Texto tam={13} peso={aqui ? 'fuerte' : 'texto'} color={aqui ? c.tinta : c.tinta2}>
+            <Texto tam="mini" peso={aqui ? 'fuerte' : 'texto'} color={aqui ? c.tinta : c.tinta2}>
               {nombre}
             </Texto>
           </Pressable>
@@ -127,7 +127,7 @@ const usePlanTrasEntreno = (terminado: ReturnType<typeof useEntreno>['terminado'
 const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ ajustes: delEquipo, alAjustar }) => {
   const { listo, activa, perfil, vencida } = useCuenta()
   const c = useColores()
-  const lateral = useWindowDimensions().width >= ANCHA
+  const lateral = useAncha()
   const [[ruta, sub, id], ir] = useRuta('hoy')
   const [sinCuenta, setSinCuenta] = useState(false)
   /* Entrar, elegir o cambiar de persona deja atrás el "sin cuenta". */
@@ -195,7 +195,6 @@ const Casa: React.FC<{ ajustes: Ajustes; alAjustar: Comun['alAjustar'] }> = ({ a
       />
     )
   }
-  callarMascota(ajustes.mascota === false)
   const comun: Comun = { entrenando, ajustes, alAjustar, ir }
   const pantalla =
     ruta === 'planes' ? (
@@ -240,7 +239,11 @@ export default function App() {
       {(fuentes || errorFuentes) && (
         <ProveedorIdioma idioma={ajustes.idioma}>
           <ProveedorCuenta>
-            <Casa ajustes={ajustes} alAjustar={ajustar} />
+            <MascotaCallada value={ajustes.mascota === false}>
+              <ProveedorDeshacer>
+                <Casa ajustes={ajustes} alAjustar={ajustar} />
+              </ProveedorDeshacer>
+            </MascotaCallada>
           </ProveedorCuenta>
         </ProveedorIdioma>
       )}

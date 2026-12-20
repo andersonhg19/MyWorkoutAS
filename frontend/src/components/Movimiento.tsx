@@ -1,25 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 
-import { AccessibilityInfo, Image } from 'react-native'
+import { Image } from 'react-native'
 
+import { useT } from '@contextos/Idioma'
+import { useMenosMovimiento } from '@hooks/useMenosMovimiento'
 import { IdMovimiento, movimientoDe, svgMovimiento } from '@logica/movimiento'
-
-/** Si la persona pidió menos movimiento en su teléfono, las animaciones quedan quietas. */
-export const useMenosMovimiento = () => {
-  const [menos, setMenos] = useState(false)
-  useEffect(() => {
-    let vivo = true
-    void AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((x) => vivo && setMenos(!!x))
-      .catch(() => undefined)
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (x: boolean) => setMenos(x))
-    return () => {
-      vivo = false
-      sub?.remove?.()
-    }
-  }, [])
-  return menos
-}
 
 interface Props {
   /** El ejercicio por su nombre, o el movimiento ya elegido. */
@@ -31,6 +16,7 @@ interface Props {
 
 /** Figura animada que repite el ejercicio en bucle. */
 export const Movimiento: React.FC<Props> = ({ nombre = '', id, tam = 200, quieto }) => {
+  const t = useT()
   const menos = useMenosMovimiento()
   const mov = id ?? movimientoDe(nombre)
   const parado = quieto || menos
@@ -41,7 +27,7 @@ export const Movimiento: React.FC<Props> = ({ nombre = '', id, tam = 200, quieto
   return (
     <Image
       source={{ uri }}
-      accessibilityLabel={nombre ? `Cómo se hace: ${nombre}` : mov}
+      accessibilityLabel={nombre ? t('fuerza.como_n', 'Cómo se hace: {n}', { n: nombre }) : mov}
       style={{ width: tam, height: (tam * 180) / 200 }}
       resizeMode="contain"
     />

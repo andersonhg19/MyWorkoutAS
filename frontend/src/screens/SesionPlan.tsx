@@ -5,16 +5,19 @@ import React, { useMemo, useState } from 'react'
 
 import { Pressable, View } from 'react-native'
 
-import { hayBluetooth } from '@cinta'
 import { Boton } from '@componentes/Boton'
+import { Dato } from '@componentes/Dato'
+import { Icono } from '@componentes/Icono'
 import { Aviso, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { PerfilTramos } from '@componentes/PerfilTramos'
 import { Silueta, escalonesDe } from '@componentes/Silueta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
+import { puedeEmpezar } from '@hooks/usePuedeEmpezar'
 import { LIMITES_VISTA, PERSONA_MEDIA } from '@logica/entrenos'
-import { aFecha } from '@logica/formato'
+import { aFecha, aReloj as reloj } from '@logica/formato'
 import { MiPlan, empezarPlan, perfilDeEntreno, sesionQueToca, sesionRetocada } from '@logica/miPlan'
 import { limitesDeUso, topeDeSalud } from '@logica/propuesta'
 import {
@@ -30,8 +33,10 @@ import {
 } from '@logica/retoques'
 import { Paso, Tramo, aplanar, duracionDe } from '@sesion'
 import { RADIO, useColores } from '@tema'
+import { vibrar } from '@utils/dispositivo'
 
 import { IdPlan, NivelPlan, PLANES, planDe } from '../planes'
+import { nombresDe } from './Consola'
 import type { Comun } from './comun'
 
 export const rutaSesion = (id: IdPlan, nivel: NivelPlan, semana: number, sesion: number) =>
@@ -51,16 +56,7 @@ const menor = (...n: (number | undefined)[]) => {
   const hay = n.filter((x): x is number => x !== undefined)
   return hay.length ? Math.min(...hay) : undefined
 }
-const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 const coma = (x: number, d = 1) => x.toFixed(d).replace('.', ',')
-
-const NOMBRE_INTENCION: Record<string, string> = {
-  calentar: 'Calentar',
-  caminar: 'Caminar',
-  correr: 'Correr',
-  recuperar: 'Recuperar',
-  enfriar: 'Enfriar',
-}
 
 /** Lo que importa antes de subirse: tiempo, distancia, desnivel y la cuesta media. */
 export const totalesDe = (tramos: Tramo[]) => {
@@ -122,7 +118,7 @@ const FilaPaso: React.FC<FilaProps> = ({ paso, ruta, editable, abierta, hermanos
   const t = useT()
   const v = paso.type === 'steady' ? paso.speed : paso.to.speed
   const i = paso.type === 'steady' ? (paso.incline ?? 0) : (paso.to.incline ?? 0)
-  const nombre = NOMBRE_INTENCION[paso.intent] ?? paso.intent
+  const nombre = nombresDe(t)[paso.intent] ?? paso.intent
   const detalle =
     paso.type === 'steady'
       ? `${reloj(paso.duration)} · ${coma(v)} km/h · ${coma(i, i % 1 ? 1 : 0)} %`
@@ -144,15 +140,11 @@ const FilaPaso: React.FC<FilaProps> = ({ paso, ruta, editable, abierta, hermanos
         />
         <View style={{ flex: 1 }}>
           <Texto peso="fuerte">{nombre}</Texto>
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {detalle}
           </Texto>
         </View>
-        {editable && (
-          <Texto color={c.accion} tam={15}>
-            {abierta ? t('comun.cerrar', 'Cerrar') : '✎'}
-          </Texto>
-        )}
+        {editable && <Icono nombre={abierta ? 'cerrar' : 'editar'} color={c.accion} tam={20} />}
       </Pressable>
       {abierta && (
         <View style={{ gap: 8, padding: 10, paddingTop: 0 }}>
@@ -185,7 +177,8 @@ const FilaPaso: React.FC<FilaProps> = ({ paso, ruta, editable, abierta, hermanos
               alTocar={() => alCambiar({ p: ruta, dup: 1 })}
             />
             <Boton
-              texto="↑"
+              texto=""
+              icono="arriba"
               etiqueta={t('sesion.subir_x', 'Mover {x} antes', { x: nombre })}
               clase="plano"
               alto={44}
@@ -193,7 +186,8 @@ const FilaPaso: React.FC<FilaProps> = ({ paso, ruta, editable, abierta, hermanos
               alTocar={() => alCambiar({ p: ruta, mv: -1 })}
             />
             <Boton
-              texto="↓"
+              texto=""
+              icono="abajo"
               etiqueta={t('sesion.bajar_x', 'Mover {x} después', { x: nombre })}
               clase="plano"
               alto={44}
@@ -230,6 +224,7 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
   const [editando, setEditando] = useState(false)
   const [abierta, setAbierta] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { hacer, ocupado, falla } = useAccion()
   const [minCorto, setMinCorto] = useState(mio?.retoques?.hoy?.min ?? 20)
   if (!datos) {
     return (
@@ -269,7 +264,7 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
   const tot = totalesDe(tramos)
   const sucio = JSON.stringify(borrador) !== JSON.stringify(guardados)
   const rapido = esHoy ? rapidoDeHoy(mio?.retoques, hoy) : undefined
-  const puede = !e.conectando && (!!e.cinta || hayBluetooth())
+  const puede = puedeEmpezar(e)
 
   const cambiar = (x: Cambio) => {
     setError(null)
@@ -283,16 +278,21 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
       setError(t('sesion.demasiados', 'Son demasiados cambios. Vuelve al original en alguna sesión y prueba de nuevo.'))
       return
     }
-    await guardarPlan({ ...mio, retoques: r })
-    setBorrador(cambios)
-    setEditando(false)
-    setAbierta(null)
+    await hacer(
+      () => guardarPlan({ ...mio, retoques: r }),
+      () => {
+        vibrar()
+        setBorrador(cambios)
+        setEditando(false)
+        setAbierta(null)
+      },
+    )
   }
   const ponerRapido = (k: Rapido | 'normal', min = minCorto) => {
     if (!mio) return
     const { hoy: _, ...resto } = mio.retoques ?? {}
     const retoques = k === 'normal' ? resto : { ...resto, hoy: { f: hoy, k, ...(k === 'corto' && { min }) } }
-    void guardarPlan({ ...mio, retoques })
+    void hacer(() => guardarPlan({ ...mio, retoques }))
   }
 
   const filas = (pasos: Paso[], prefijo = ''): React.ReactNode[] =>
@@ -368,7 +368,7 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
       alVolver={{ texto: plan.nombre, ir: () => ir(`planes/${plan.id}`) }}
     >
       <Panel destacado>
-        <Texto tam={15} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {plan.nombre}
         </Texto>
         <PerfilTramos tramos={tramos} descripcion={t('sesion.perfil', 'Velocidad e inclinación de cada tramo')} />
@@ -385,27 +385,11 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
             [t('sesion.subida', 'Subida'), `≈ ${tot.subida} m`],
             [t('sesion.incl_media', 'Cuesta media'), `${coma(tot.inclMedia)} %`],
           ].map(([r, v]) => (
-            <View
-              key={r}
-              style={{
-                flexGrow: 1,
-                minWidth: 120,
-                padding: 10,
-                borderRadius: RADIO.control,
-                backgroundColor: c.hundido,
-              }}
-            >
-              <Texto tam={13} color={c.tinta2}>
-                {r}
-              </Texto>
-              <Texto peso="fuerte" tam={20}>
-                {v}
-              </Texto>
-            </View>
+            <Dato key={r} ficha rotulo={r} valor={v} />
           ))}
         </View>
         {recortado && (
-          <Texto tam={15} color={c.aviso}>
+          <Texto tam="nota" color={c.aviso}>
             {t(
               'entreno.ajustado_largo',
               'Algún tramo pide más de lo que permiten tus límites o la cinta: se hará con el máximo permitido.',
@@ -449,7 +433,7 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
               }}
             />
           )}
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {rapido?.k === 'cansado'
               ? t('sesion.cansado_txt', 'Hoy va un 10 % más suave, más corta y con 2 puntos menos de cuesta. Solo hoy.')
               : rapido?.k === 'corto'
@@ -467,18 +451,18 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
       <Panel titulo={t('sesion.tramos', 'Tramos')}>
         {guardados.length > 0 && !editando && (
           <View style={{ gap: 4 }}>
-            <Texto tam={15} color={c.accion}>
+            <Texto tam="nota" color={c.accion}>
               {t('sesion.tu_version', 'Tu versión de esta sesión · {n} cambios', { n: guardados.length })}
             </Texto>
             {(sesion.retoque?.descartados ?? 0) > 0 && (
-              <Texto tam={15} color={c.aviso}>
+              <Texto tam="nota" color={c.aviso}>
                 {t('sesion.no_aplica', 'Algún cambio ya no encaja con el plan y no se aplicó.')}
               </Texto>
             )}
           </View>
         )}
         {(sesion.retoque?.topados ?? 0) > 0 && (
-          <Texto tam={15} color={c.aviso}>
+          <Texto tam="nota" color={c.aviso}>
             {t('sesion.topado', 'Bajamos la velocidad de {n} tramos para no pasar el esfuerzo máximo de tu nivel.', {
               n: sesion.retoque?.topados ?? 0,
             })}
@@ -486,18 +470,18 @@ export const SesionPlan: React.FC<Comun & { sub: string }> = ({ sub, entrenando:
         )}
         {filas(sesion.steps)}
         {!mio && (
-          <Texto tam={15} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t('sesion.solo_ver', 'Para cambiar las sesiones, primero sigue este plan.')}
           </Texto>
         )}
-        <Aviso texto={error} />
+        <Aviso tipo="error" texto={error ?? falla} />
         {mio && !editando && <Boton texto={t('sesion.editar', 'Editar tramos')} alTocar={() => setEditando(true)} />}
         {mio && editando && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Boton
               texto={t('sesion.guardar', 'Guardar mis cambios')}
               clase="principal"
-              inactivo={!sucio}
+              inactivo={!sucio || ocupado}
               style={{ flexGrow: 1 }}
               alTocar={() => void guardar(borrador)}
             />

@@ -86,6 +86,18 @@ export const olvidarCopias = async (userId: number) => {
   const suyas = claves.filter((k) => k.startsWith(`mwas.cache.${userId}.`) && !k.endsWith('.plan'))
   await Promise.all(suyas.map((k) => AsyncStorage.removeItem(k)))
 }
+/** Cuenta borrada: aquí tampoco queda nada suyo, ni lo pendiente ni los entrenos guardados. */
+export const olvidarTodoDe = async (userId: number) => {
+  const claves = await AsyncStorage.getAllKeys()
+  await Promise.all(claves.filter((k) => k.startsWith(`mwas.cache.${userId}.`)).map((k) => AsyncStorage.removeItem(k)))
+  await enFila(async () => {
+    for (const clave of [CLAVE_SESIONES, CLAVE_BORRADORES])
+      await escribir(
+        clave,
+        (await leerLista<SesionGuardada>(clave)).filter((x) => x.usuario !== userId),
+      )
+  })
+}
 const leerLista = async <T>(clave: string): Promise<T[]> => {
   const l = await leer<T[]>(clave)
   return Array.isArray(l) ? l : []

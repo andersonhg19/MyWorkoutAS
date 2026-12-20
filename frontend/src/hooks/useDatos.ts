@@ -11,6 +11,8 @@ interface Copia<D> {
 }
 export interface Datos<D> {
   dato: D | undefined
+  /** Aún no hay nada que mostrar: ni copia ni respuesta ni error. */
+  cargando: boolean
   /** Hora de la copia, si lo que se ve no es de ahora. */
   deAntes: string | null
   error: string | null
@@ -19,7 +21,8 @@ export interface Datos<D> {
 }
 
 /** Muestra al instante lo último que se vio y lo cambia cuando responde el servidor. */
-export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>): Datos<D> => {
+/** `vale`: ms en que la copia sirve sin volver a pedirla; para lo que cuesta traer y casi no cambia. */
+export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>, vale = 0): Datos<D> => {
   const { api, activa, version } = useCuenta()
   const clave = `mwas.cache.${activa?.userId ?? 0}.${nombre}`
   const [estado, setEstado] = useState<{ clave: string; dato?: D; deAntes: string | null; error: string | null }>({
@@ -30,6 +33,7 @@ export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>)
   const pedirlo = useRef(traer)
   pedirlo.current = traer
   const vigente = useRef(clave)
+  const alAbrir = useRef(version)
   vigente.current = clave
 
   const poner = useCallback(
@@ -62,16 +66,20 @@ export const useDatos = <D>(nombre: string, traer: (api: ApiCasa) => Promise<D>)
             : { clave, dato: copia.dato, deAntes: copia.cuando, error: null },
         )
       }
-      await recargar()
+      const fresca = copia && version === alAbrir.current && Date.now() - Date.parse(copia.cuando) < vale
+      if (!fresca) await recargar()
     }
     void abrir()
-  }, [clave, recargar, version])
+  }, [clave, recargar, version, vale])
 
   const mio = estado.clave === clave
+  const dato = mio ? estado.dato : undefined
+  const error = mio ? estado.error : null
   return {
-    dato: mio ? estado.dato : undefined,
+    dato,
+    cargando: !!api && dato === undefined && error === null,
     deAntes: mio ? estado.deAntes : null,
-    error: mio ? estado.error : null,
+    error,
     recargar,
     poner,
   }

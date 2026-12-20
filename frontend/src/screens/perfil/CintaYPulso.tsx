@@ -1,13 +1,12 @@
-import React, { useState } from 'react'
+import React from 'react'
 
 import { Boton } from '@componentes/Boton'
 import { Aviso, Contador, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
-import { useGuardarPerfil } from '@hooks/useGuardarPerfil'
+import { useCambioPerfil } from '@hooks/useAccion'
 import { useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
 
 import type { Comun } from '../comun'
 
@@ -18,22 +17,20 @@ export interface Volver {
 
 export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entrenando, volver }) => {
   const { perfil, api } = useCuenta()
-  const guardarPerfil = useGuardarPerfil()
+  const { cambiar: guardarPerfil, error } = useCambioPerfil()
   const c = useColores()
   const t = useT()
-  const [error, setError] = useState<string | null>(null)
   const { cinta, diagnostico } = entrenando
   const lim = cinta?.limites
 
   /* Con cuenta, los límites son de la persona; sin cuenta, del dispositivo. */
   const cambiar = (x: { velMax?: number; inclMax?: number; pesoKg?: number }) => {
     if (!perfil || !api) return alAjustar(x)
-    setError(null)
-    guardarPerfil({ campos: x }).catch((e: unknown) => setError(mensajeDe(e)))
+    void guardarPerfil({ campos: x })
   }
   return (
     <Pagina titulo={t('perfil.cinta', 'Cinta y límites')} alVolver={volver}>
-      <Aviso texto={error} />
+      <Aviso tipo="error" texto={error} />
       <Panel titulo={t('cinta.limites', 'Tus límites')}>
         <Contador
           rotulo={t('datos.velmax', 'Velocidad máxima')}
@@ -88,11 +85,11 @@ export const CintaYPulso: React.FC<Comun & Volver> = ({ ajustes, alAjustar, entr
           alElegir={(protocolo) => alAjustar({ protocolo })}
         />
         {cinta && lim && (
-          <Texto tam={15} color={c.tinta2} selectable>
+          <Texto tam="nota" color={c.tinta2} selectable>
             {`En uso: ${PROTOCOLOS[cinta.protocolo]}. Límites ${lim.confirmados ? 'informados por la cinta' : 'supuestos'}: ${lim.velMin} a ${lim.velMax} km/h, ${lim.inclMin} a ${lim.inclMax} %.`}
           </Texto>
         )}
-        <Texto tam={14} color={c.tinta2} selectable>
+        <Texto tam="nota" color={c.tinta2} selectable>
           {diagnostico.length ? diagnostico.join('\n') : t('cinta.sin_avisos', 'Sin avisos')}
         </Texto>
         {cinta && (

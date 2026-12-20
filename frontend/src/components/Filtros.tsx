@@ -7,6 +7,7 @@ import { RADIO, useColores } from '@tema'
 
 import { Boton } from './Boton'
 import { Degradado } from './Degradado'
+import { Icono } from './Icono'
 import { Texto } from './Texto'
 
 /** 'todos' = ese filtro no está puesto. */
@@ -96,14 +97,13 @@ export const Filtros: React.FC<Props> = ({ grupos, valores, alCambiar, contar, n
             alignItems: 'center',
             gap: 8,
             borderWidth: 1.5,
-            borderColor: n ? c.accion : c.linea,
+            borderColor: n ? c.accion : c.bordeCampo,
             backgroundColor: c.superficie,
             transform: [{ scale: pressed ? 0.95 : 1 }],
           })}
         >
-          <Texto tam={16} peso="fuerte">
-            {`☰  ${t('filtros.titulo', 'Filtros')}`}
-          </Texto>
+          <Icono nombre="filtros" color={c.tinta} tam={20} />
+          <Texto peso="fuerte">{t('filtros.titulo', 'Filtros')}</Texto>
           {n > 0 && (
             <View
               style={{
@@ -138,12 +138,10 @@ export const Filtros: React.FC<Props> = ({ grupos, valores, alCambiar, contar, n
               backgroundColor: c.hundido,
             }}
           >
-            <Texto tam={14} peso="fuerte">
+            <Texto tam="nota" peso="fuerte">
               {texto}
             </Texto>
-            <Texto tam={14} color={c.tinta2}>
-              ✕
-            </Texto>
+            <Icono nombre="cerrar" color={c.tinta2} tam={16} />
           </Pressable>
         ))}
       </View>
@@ -153,7 +151,7 @@ export const Filtros: React.FC<Props> = ({ grupos, valores, alCambiar, contar, n
             accessibilityRole="button"
             accessibilityLabel={t('filtros.cerrar', 'Cerrar filtros')}
             onPress={() => setAbierta(false)}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' }}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.telon }}
           />
           <View
             accessibilityViewIsModal
@@ -170,7 +168,7 @@ export const Filtros: React.FC<Props> = ({ grupos, valores, alCambiar, contar, n
           >
             <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: c.linea }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
-              <Texto tam={22} peso="fuerte" style={{ flex: 1 }} accessibilityRole="header">
+              <Texto tam="titulo" peso="fuerte" style={{ flex: 1 }} nivel={2}>
                 {t('filtros.titulo', 'Filtros')}
               </Texto>
               <Boton texto={t('filtros.listo', 'Cerrar')} clase="plano" alto={44} alTocar={() => setAbierta(false)} />
@@ -179,7 +177,7 @@ export const Filtros: React.FC<Props> = ({ grupos, valores, alCambiar, contar, n
               {grupos.map((g) => (
                 <View key={g.clave} style={{ gap: 10 }}>
                   <Texto
-                    tam={14}
+                    tam="nota"
                     peso="fuerte"
                     color={c.tinta2}
                     style={{ textTransform: 'uppercase', letterSpacing: 1 }}

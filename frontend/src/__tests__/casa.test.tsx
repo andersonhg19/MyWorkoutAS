@@ -90,6 +90,8 @@ beforeEach(() => {
   conRed = true
   jest.mocked(AsyncStorage.getItem).mockImplementation(async (k) => memoria.get(k) ?? null)
   jest.mocked(AsyncStorage.setItem).mockImplementation(async (k, v) => void memoria.set(k, v))
+  jest.mocked(AsyncStorage.removeItem).mockImplementation(async (k) => void memoria.delete(k))
+  jest.mocked(AsyncStorage.getAllKeys).mockImplementation(async () => [...memoria.keys()])
   let perfil: Record<string, unknown> | null = null
   medidas = [
     { fecha: '2026-02-01', pesoKg: 80, cinturaCm: 100, brazoCm: 35 },
@@ -251,6 +253,10 @@ beforeEach(() => {
       return hecho
     },
     '/ayuno/descartar': () => ((ayunoAbierto = null), true),
+    '/cuenta/exportar': { sesiones: [{ id: 's0' }], fotos: [{ id: 'f1', fecha: '2026-02-01', pose: 'frente' }] },
+    '/cuenta/borrar': (c: Record<string, unknown>) => (c.clave === 'buena' ? true : new Fallo(101)),
+    '/auth/salir': true,
+    '/auth/salir-de-todo': true,
     '/cuerpo/foto/get/f1': { id: 'f1', fecha: '2026-02-01', pose: 'frente', tipo: 'image/jpeg', datos: 'AAAA' },
     '/cuerpo/foto/get/f2': { id: 'f2', fecha: '2026-03-04', pose: 'frente', tipo: 'image/jpeg', datos: 'BBBB' },
     '/cuerpo/foto/delete/f2': () => ((fotos = fotos.filter((f) => f.id !== 'f2')), true),
@@ -289,11 +295,14 @@ afterEach(() => {
 
 const avanzar = (ms = 100) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)))
 const tocar = async (nombre: string | RegExp) => {
-  fireEvent.press(screen.getAllByRole('button', { name: nombre })[0])
+  /* Un botón o, dentro de una pantalla, una pestaña: a la persona le da igual. */
+  const boton = screen.queryAllByRole('button', { name: nombre })[0]
+  fireEvent.press(boton ?? screen.getAllByRole('tab', { name: nombre })[0])
   await avanzar()
 }
 const pestana = async (nombre: string) => {
-  fireEvent.press(screen.getByRole('tab', { name: nombre }))
+  /* La del menú principal, que va al final: «Planes» también es una pestaña dentro de Planes. */
+  fireEvent.press(screen.getAllByRole('tab', { name: nombre }).pop()!)
   await avanzar()
 }
 /** Abre la hoja de filtros, toca cada opción y aplica, como lo haría la persona. */
@@ -465,7 +474,7 @@ it('historial: ver más, abrir y borrar con confirmación', async () => {
   await tocar('Logros')
   expect(screen.getByText('Kilómetros')).toBeTruthy()
   expect(screen.getByLabelText('1 entrenos')).toBeTruthy()
-  await tocar('‹ Perfil')
+  await tocar('Volver a Perfil')
   const antes = de('/sesion/all').length
   await tocar('Historial')
   await tocar('Ver más')
@@ -515,7 +524,7 @@ it('planes: filtra, abre, cambia de semana, lo sigue y lo deja', async () => {
   await filtrar('Tipo: Caminar')
   await tocar(/^Primeros pasos/)
   /* Al volver, los filtros siguen puestos. */
-  await tocar('‹ Planes')
+  await tocar('Volver a Planes')
   expect(screen.getByRole('button', { name: 'Quitar filtro Caminar' })).toBeTruthy()
   await tocar(/^Primeros pasos/)
   await tocar('Semana: 3')
@@ -606,20 +615,20 @@ it('perfil: pausa, recordatorio, límites, idioma y cambio de persona', async ()
   await tocar('Terminar la pausa')
   await avanzar()
   expect(screen.getByRole('button', { name: 'Pausar' })).toBeTruthy()
-  await tocar(/‹ Perfil/)
+  await tocar(/Volver a Perfil/)
 
   await tocar('Recordatorio')
   await tocar('Días: M')
   await tocar('Subir hora')
   await tocar('Guardar')
   expect(de('/recordatorio/save')[0].cuerpo).toMatchObject({ dias: [1, 2, 3, 5], hora: '20:30' })
-  await tocar(/‹ Perfil/)
+  await tocar(/Volver a Perfil/)
 
   await tocar(/^Cinta y límites/)
   await tocar('Subir velocidad máxima')
   expect(de('/perfil/save')[1].cuerpo).toMatchObject({ velMax: 9 })
   await tocar('FitShow')
-  await tocar(/‹ Perfil/)
+  await tocar(/Volver a Perfil/)
   await tocar('Idioma: Español')
   expect(screen.getByRole('tab', { name: 'Today' })).toBeTruthy()
   await tocar('Cambiar de persona')
@@ -687,6 +696,7 @@ it('reloj: vincula, copia enlaces de inicio y fin, prueba en vivo y la variante 
   await tocar('Sí, crear enlaces nuevos')
   expect(screen.getByText('https://mio/fin')).toBeTruthy()
   await tocar('Desvincular')
+  await tocar('Sí, desvincular')
   expect(screen.getByText('Vincular mi reloj')).toBeTruthy()
 })
 
@@ -772,7 +782,7 @@ it('un guardado lento de una persona no aparece en la pantalla de otra', async (
       : (normal as unknown as (u: string, o: never) => unknown)(url, op),
   ) as unknown as typeof fetch
   await tocar('Subir velocidad máxima')
-  await tocar(/‹ Perfil/)
+  await tocar(/Volver a Perfil/)
   await tocar('Cambiar de persona')
   await tocar('Otra persona')
   servidor['/auth/login'] = { token: 'b1', userId: 2, name: 'Beto', alias: 'beto', roles: ['USER'] }
@@ -854,10 +864,14 @@ it('mi cuerpo: ve cuánto bajó, anota peso y medidas, cambia unidades, pone met
   expect(screen.getAllByText('Sin foto')).toHaveLength(2)
 
   await tocar('Registro')
-  /* Tocar la fila ya no borra: el botón pide confirmar. */
+  /* Se quita al instante, pero durante 5 s se puede deshacer y el servidor no se entera. */
   await tocar(/^Borrar el 15.*feb/)
+  expect(screen.queryByRole('button', { name: /^Borrar el 15.*feb/ })).toBeNull()
+  await tocar('Deshacer')
+  await avanzar(6000)
   expect(llamadas.filter((l) => l.ruta === '/cuerpo/medida/delete/2026-02-15')).toHaveLength(0)
-  await tocar('Sí, borrar')
+  await tocar(/^Borrar el 15.*feb/)
+  await avanzar(6000)
   expect(llamadas.filter((l) => l.ruta === '/cuerpo/medida/delete/2026-02-15')).toHaveLength(1)
 })
 
@@ -890,7 +904,7 @@ it('rutina en casa: cuenta, habla, salta, termina y queda como entreno a mano', 
   expect(screen.getByText('Sin cinta: en casa')).toBeTruthy()
 })
 
-it('mi ciclo: solo con sexo F o X; anotar, ver lo suave en Hoy y borrar con confirmación', async () => {
+it('mi ciclo: solo con sexo F o X; anotar, ver lo suave en Hoy y borrar con deshacer', async () => {
   let dias: Record<string, unknown>[] = []
   servidor['/ciclo/dia/all'] = () => dias
   servidor['/ciclo/dia/save'] = (c: Record<string, unknown>) => (
@@ -920,8 +934,10 @@ it('mi ciclo: solo con sexo F o X; anotar, ver lo suave en Hoy y borrar con conf
   expect(screen.queryByText(/Hoy anotaste cólicos/)).toBeNull()
   await pestana('Cuerpo')
   await tocar('Mi ciclo')
-  await tocar(/Media · Cólicos/)
+  expect(screen.getByText(/Media · Cólicos/)).toBeTruthy()
   await tocar(/^Borrar el/)
+  expect(de(`/ciclo/dia/delete/${hoy}`)).toHaveLength(0)
+  await avanzar(6000)
   expect(de(`/ciclo/dia/delete/${hoy}`)).toHaveLength(1)
 })
 
@@ -1059,7 +1075,7 @@ it('series con niveles: elige nivel, entrena, cuenta la sensación y sugiere el 
   expect(screen.getByText(/Pirámide de inclinación/)).toBeTruthy()
   await tocar('Elige el nivel: 3')
   expect(screen.getByText('Cuestas · nivel 3')).toBeTruthy()
-  await tocar('‹ Planes')
+  await tocar('Volver a Planes')
   await tocar('Paseo base, nivel 1')
   await tocar('Empezar nivel 1')
   await avanzar(1000)
@@ -1137,7 +1153,7 @@ it('preparación física: su propia sección, sin mezclarse con fuerza, y la bat
   await tocar('Fuerza')
   await tocar('Fuerza en casa o en el gimnasio')
   expect(screen.queryByText(/Base de preparación física/)).toBeNull()
-  await tocar('‹ Planes')
+  await tocar('Volver a Planes')
   await tocar('Preparación física')
   expect(screen.getByText(/Base de preparación física/)).toBeTruthy()
   expect(screen.getByText(/Rumbo a la prueba física/)).toBeTruthy()
@@ -1185,7 +1201,7 @@ it('ayuno: aviso de salud, empieza 16:8 a mano desde hace 2 h, corre el inicio, 
   await tocar('Lo empecé por error')
   await tocar('Sí, descartar')
   expect(de('/ayuno/descartar')).toHaveLength(1)
-  await tocar('‹ Cuerpo')
+  await tocar('Volver a Cuerpo')
   expect(screen.getByText('Ayuno intermitente')).toBeTruthy()
 })
 
@@ -1200,9 +1216,9 @@ it('ayuno: Voy a comer corta el ayuno, Terminé empieza otro, deshacer lo devuel
   await conPerfil()
   await pestana('Hoy')
   expect(screen.getByText(/^Ayunando: 15 h/)).toBeTruthy()
-  await tocar('🍽 Voy a comer')
+  await tocar('Voy a comer')
   expect(de('/ayuno/comer/empezar')).toHaveLength(1)
-  expect(screen.getByText(/^🍽 Comiendo desde las/)).toBeTruthy()
+  expect(screen.getByText(/^Comiendo desde las/)).toBeTruthy()
 
   await tocar('Ayuno intermitente')
   expect(screen.getByText(/^Empezaste a comer a las/)).toBeTruthy()
@@ -1213,10 +1229,10 @@ it('ayuno: Voy a comer corta el ayuno, Terminé empieza otro, deshacer lo devuel
   expect(screen.getByText(/todo quedó como antes/)).toBeTruthy()
   expect(screen.getByText('15 h 00 min')).toBeTruthy()
 
-  await tocar('🍽 Voy a comer')
+  await tocar('Voy a comer')
   await avanzar(40 * 60_000)
   expect(screen.getByText('40 min')).toBeTruthy()
-  await tocar('¿Qué fue?: 🥨 Snack')
+  await tocar('¿Qué fue?: Snack')
   await tocar('Terminé de comer')
   expect(de('/ayuno/comer/terminar')[0].cuerpo).toMatchObject({ tipo: 'snack' })
   expect(screen.getByText(/tu ayuno ya cuenta/)).toBeTruthy()
@@ -1231,7 +1247,7 @@ it('ayuno: Voy a comer corta el ayuno, Terminé empieza otro, deshacer lo devuel
   expect(sinVoy.empezo).toBeTruthy()
   expect(sinVoy.momento).toBeNull()
 
-  await tocar('☕ Tomé algo sin calorías')
+  await tocar('Tomé algo sin calorías')
   expect(de('/ayuno/comida/crear')[0].cuerpo).toMatchObject({ tipo: 'sin_calorias' })
 })
 
@@ -1283,4 +1299,97 @@ it('hoy: lo demás va en una fila; libre se abre y se cierra, y perfil lleva a l
   expect(screen.getByText('Semanas cumplidas')).toBeTruthy()
   await tocar('Ícono en tu pantalla')
   expect(screen.getByText('Ícono en tu pantalla')).toBeTruthy()
+})
+
+it('mi cuenta: descarga todo con las fotos, y borrar pide la clave correcta', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar('Mis datos guardados y mi cuenta')
+  await tocar('Descargar mis datos')
+  expect(de('/cuenta/exportar')).toHaveLength(1)
+  expect(de('/cuerpo/foto/get/f1')).toHaveLength(1)
+
+  await tocar(/^Borrar mi cuenta: Para siempre/)
+  expect(screen.getByRole('button', { name: 'Borrar mi cuenta ahora' })).toBeDisabled()
+  escribir('Escribe tu clave para confirmar', 'mala')
+  await tocar('Borrar mi cuenta ahora')
+  await tocar('Sí, borrar todo')
+  expect(de('/cuenta/borrar')[0].cuerpo).toEqual({ clave: 'mala' })
+  /* Con la clave mala no pasa nada: sigue dentro. */
+  expect(screen.getByText('Llévate tus datos')).toBeTruthy()
+
+  escribir('Escribe tu clave para confirmar', 'buena')
+  await tocar('Borrar mi cuenta ahora')
+  await tocar('Sí, borrar todo')
+  await avanzar(500)
+  expect(screen.queryByText('Llévate tus datos')).toBeNull()
+  expect([...memoria.keys()].filter((k) => k.startsWith('mwas.cache.1'))).toEqual([])
+})
+
+it('mi cuenta: cerrar sesión en todos lo dice al servidor y sale de aquí', async () => {
+  await conPerfil()
+  await pestana('Perfil')
+  await tocar('Mis datos guardados y mi cuenta')
+  await tocar('Cerrar sesión en todos')
+  expect(de('/auth/salir-de-todo')).toHaveLength(0)
+  await tocar('Sí, cerrar en todos')
+  expect(de('/auth/salir-de-todo')).toHaveLength(1)
+  expect(screen.queryByText('Llévate tus datos')).toBeNull()
+})
+
+it('ayuno: el mes se llena, cambia de mes, muestra el peso y borrar una fila se puede deshacer', async () => {
+  const hace = (dias: number, h = 0) => new Date(Date.now() - (dias * 24 + h) * 3_600_000).toISOString()
+  ayunosHechos = [
+    { id: 'h1', protocolo: '14:10', metaHoras: 14, inicio: hace(0, 16), fin: hace(0, 1) },
+    { id: 'h2', protocolo: '14:10', metaHoras: 14, inicio: hace(1, 10), fin: hace(1, 4) },
+  ]
+  medidas = [
+    { fecha: aFecha(new Date(Date.now() - 20 * 864e5)), pesoKg: 80 },
+    { fecha: aFecha(new Date(Date.now() - 2 * 864e5)), pesoKg: 79 },
+  ]
+  servidor['/ayuno/delete/h2'] = () => ((ayunosHechos = ayunosHechos.filter((x) => x.id !== 'h2')), true)
+  await conPerfil()
+  await pestana('Cuerpo')
+  await tocar('Ayuno intermitente')
+  await tocar('Historial')
+  expect(screen.getByText('Tu mes')).toBeTruthy()
+  expect(screen.getByLabelText(/15 h 00 min, meta cumplida$/)).toBeTruthy()
+  expect(screen.getByText('Tu peso en estos 30 días')).toBeTruthy()
+  await tocar('Mes anterior')
+  await tocar('Mes siguiente')
+  const filas = () => screen.queryAllByRole('button', { name: /^Borrar el ayuno del/ })
+  expect(filas()).toHaveLength(2)
+  fireEvent.press(filas()[1])
+  await avanzar()
+  expect(filas()).toHaveLength(1)
+  await tocar('Deshacer')
+  expect(filas()).toHaveLength(2)
+})
+
+it('hoy: si pasó una semana sin pesarse, se anota ahí mismo; con «Hoy no» no insiste', async () => {
+  await conPerfil()
+  expect(screen.getByText('¿Te pesaste hoy?')).toBeTruthy()
+  await tocar(/^¿Te pesaste hoy\?/)
+  escribir('Peso (kg)', '77')
+  await tocar('Guardar')
+  expect(de('/cuerpo/medida/save')[0].cuerpo).toMatchObject({ fecha: aFecha(), pesoKg: 77 })
+  expect(screen.getByText(/Peso anotado/)).toBeTruthy()
+  medidas = [{ fecha: '2026-02-01', pesoKg: 80 }]
+  await pestana('Perfil')
+  await pestana('Hoy')
+  await tocar('Hoy no')
+  expect(screen.queryByText('¿Te pesaste hoy?')).toBeNull()
+})
+
+it('amigos: invitar copia o comparte un mensaje con el código', async () => {
+  servidor['/semana/casa'] = CASA
+  await conPerfil()
+  await pestana('Amigos')
+  await tocar('Invitar')
+  expect(screen.getByText('ABCD2345')).toBeTruthy()
+  const share = jest.fn(async (_: { text: string }) => undefined)
+  Object.assign(navigator, { share })
+  await tocar('Enviar invitación')
+  expect(share.mock.calls[0][0].text).toContain('ABCD2345')
+  delete (navigator as { share?: unknown }).share
 })

@@ -18,6 +18,8 @@ interface Props {
   sub?: string
   boton?: string
   inactivo?: boolean
+  /** Por qué no se puede tocar el botón todavía. */
+  porque?: string | null
   alTocar?: () => void
   alto?: number
   children?: React.ReactNode
@@ -26,7 +28,6 @@ interface Props {
 /** La tarjeta grande del día, al estilo de FitShow: una foto que ocupa todo, el día en grande y un solo botón. */
 export const Portada: React.FC<Props> = (p) => {
   const c = useColores()
-  const blanco = '#FFFFFF'
   return (
     <View
       style={{
@@ -46,28 +47,28 @@ export const Portada: React.FC<Props> = (p) => {
             position: 'absolute',
             top: 16,
             left: 16,
-            backgroundColor: 'rgba(5,6,7,0.55)',
+            backgroundColor: c.pastillaFoto,
             borderRadius: RADIO.pastilla,
             paddingHorizontal: 12,
             paddingVertical: 5,
           }}
         >
-          <Texto tam={13} peso="fuerte" color={blanco} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>
+          <Texto tam="mini" peso="fuerte" color={c.sobreFoto} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>
             {p.encima}
           </Texto>
         </View>
       )}
       <Texto
-        tam={40}
+        tam="cifraM"
         peso="cifra"
-        color={blanco}
-        role="heading"
+        color={c.sobreFoto}
+        nivel={2}
         style={{ textAlign: 'center', textTransform: 'uppercase', lineHeight: 42 }}
       >
         {p.titulo}
       </Texto>
       {p.sub && (
-        <Texto tam={16} color="rgba(255,255,255,0.9)" style={{ textAlign: 'center' }}>
+        <Texto tam={16} color={c.sobreFoto2} style={{ textAlign: 'center' }}>
           {p.sub}
         </Texto>
       )}
@@ -83,7 +84,7 @@ export const Portada: React.FC<Props> = (p) => {
             marginTop: 8,
             minHeight: 56,
             borderRadius: RADIO.control,
-            backgroundColor: blanco,
+            backgroundColor: c.sobreFoto,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: p.inactivo ? 0.5 : 1,
@@ -94,6 +95,11 @@ export const Portada: React.FC<Props> = (p) => {
             {p.boton}
           </Texto>
         </Pressable>
+      )}
+      {p.boton && p.inactivo && p.porque && (
+        <Texto tam="nota" color={c.sobreFoto2} style={{ textAlign: 'center' }}>
+          {p.porque}
+        </Texto>
       )}
     </View>
   )

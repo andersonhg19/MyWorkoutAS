@@ -15,14 +15,6 @@ export interface UnAnillo {
   colores: [string, string]
 }
 
-/** Colores de los anillos, como los de actividad del reloj; el cuarto es para la distancia. */
-export const COLORES_ANILLOS: [string, string][] = [
-  ['#FA114F', '#FF5C8A'],
-  ['#8BE42B', '#C6FF3D'],
-  ['#1EC8EF', '#5CF5F5'],
-  ['#FF9F0A', '#FFD60A'],
-]
-
 /** Anillos concéntricos, uno por meta, con lo de adentro en el centro y la leyenda al lado o debajo. */
 export const Anillos: React.FC<{
   anillos: UnAnillo[]
@@ -64,10 +56,10 @@ export const Anillos: React.FC<{
           <View key={a.nombre} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: a.colores[0] }} />
             <View>
-              <Texto tam={13} color={c.tinta2}>
+              <Texto tam="mini" color={c.tinta2}>
                 {a.nombre}
               </Texto>
-              <Texto tam={17} peso="fuerte" color={a.colores[0]}>
+              <Texto peso="fuerte" color={a.colores[0]}>
                 {a.texto}
               </Texto>
             </View>

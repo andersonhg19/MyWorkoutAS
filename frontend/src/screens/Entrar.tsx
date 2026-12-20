@@ -3,12 +3,13 @@ import React, { useState } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Boton } from '@componentes/Boton'
+import { Mascota } from '@componentes/Mascota'
 import { Aviso, Campo, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { RADIO, useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
 
 const CARA = 160
 
@@ -30,11 +31,11 @@ const Cara: React.FC<{ nombre: string; alTocar: () => void }> = ({ nombre, alToc
           justifyContent: 'center',
         }}
       >
-        <Texto tam={72} peso="cifra" color={c.accion}>
+        <Texto tam="cifraXL" peso="cifra" color={c.accion}>
           {nombre.slice(0, 1).toUpperCase()}
         </Texto>
       </View>
-      <Texto tam={20} peso="fuerte" numberOfLines={1} style={{ textAlign: 'center' }}>
+      <Texto tam="destacado" peso="fuerte" numberOfLines={1} style={{ textAlign: 'center' }}>
         {nombre}
       </Texto>
     </Pressable>
@@ -53,20 +54,12 @@ export const Entrar: React.FC<Props> = ({ usuario = '', alSinCuenta }) => {
   const [otra, setOtra] = useState(!!usuario)
   const [quien, setQuien] = useState(usuario)
   const [clave, setClave] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [entrando, setEntrando] = useState(false)
-
-  const enviar = () => {
-    setError(null)
-    setEntrando(true)
-    entrar(quien, clave)
-      .catch((e: unknown) => setError(mensajeDe(e)))
-      .finally(() => setEntrando(false))
-  }
+  const { hacer, ocupado: entrando, falla } = useAccion()
+  const enviar = () => void hacer(() => entrar(quien, clave))
 
   if (cuentas.length > 0 && !otra) {
     return (
-      <Pagina titulo={t('entrar.quien', '¿Quién entrena?')} ancho={900}>
+      <Pagina titulo={t('entrar.quien', '¿Quién entrena?')} ancho={900} pose="hola">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
           {cuentas.map((x) => (
             <Cara key={x.userId} nombre={x.nombre} alTocar={() => elegir(x.userId)} />
@@ -81,6 +74,15 @@ export const Entrar: React.FC<Props> = ({ usuario = '', alSinCuenta }) => {
   }
   return (
     <Pagina titulo="MyWorkoutAS" ancho={480}>
+      <Mascota
+        pose="hola"
+        tam={120}
+        dice={
+          usuario
+            ? t('entrar.chada_otra', 'Hace rato no entrabas: escribe tu clave y seguimos donde íbamos.')
+            : t('entrar.chada', '¡Hola! Soy Chadacami. Entra y vemos qué toca hoy.')
+        }
+      />
       <Panel titulo={t('entrar.titulo', 'Entra a tu cuenta')}>
         <Campo
           rotulo={t('entrar.usuario', 'Usuario')}
@@ -98,7 +100,7 @@ export const Entrar: React.FC<Props> = ({ usuario = '', alSinCuenta }) => {
           autoComplete="current-password"
           onSubmitEditing={enviar}
         />
-        <Aviso texto={error} />
+        <Aviso tipo="error" texto={falla} />
         <Boton
           texto={entrando ? t('entrar.entrando', 'Entrando…') : t('entrar.entrar', 'Entrar')}
           clase="principal"

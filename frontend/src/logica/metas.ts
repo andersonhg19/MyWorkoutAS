@@ -4,6 +4,8 @@
    Rangos: OMS 2020 / ACSM (150-300 min por semana; más para bajar de peso), con un máximo absoluto por seguridad. */
 import type { SesionServidor } from '@servicios/casa'
 
+import { aMiles } from './formato'
+
 export type Metrica = 'minutos' | 'kcal' | 'pasos' | 'km'
 
 export interface Metas {
@@ -79,4 +81,4 @@ export const parteDeMeta = (metas: Metas | undefined, m: Metrica, t: Totales): n
 }
 
 export const formatear = (m: Metrica, v: number): string =>
-  m === 'pasos' ? Math.round(v).toLocaleString('es-CO') : m === 'km' ? String(Math.round(v * 10) / 10) : String(v)
+  m === 'pasos' ? aMiles(v) : m === 'km' ? String(Math.round(v * 10) / 10) : String(v)

@@ -2,6 +2,8 @@
 import type { Muestra } from '@sesion'
 import { cadenciaDe } from '@sesion/acsm'
 
+import { aMiles } from './formato'
+
 export type TipoMeta = 'min' | 'km' | 'kcal' | 'pasos'
 export interface Meta {
   tipo: TipoMeta
@@ -42,5 +44,4 @@ export const parteDe = (meta: Meta, a: Avance): number => Math.min(1, Math.max(0
 
 export const UNIDAD_META: Record<TipoMeta, string> = { min: 'min', km: 'km', kcal: 'kcal', pasos: 'pasos' }
 
-export const textoMeta = (m: Meta): string =>
-  `${m.tipo === 'pasos' ? m.valor.toLocaleString('es-CO') : m.valor} ${UNIDAD_META[m.tipo]}`
+export const textoMeta = (m: Meta): string => `${m.tipo === 'pasos' ? aMiles(m.valor) : m.valor} ${UNIDAD_META[m.tipo]}`

@@ -19,12 +19,13 @@ export const Copiable: React.FC<{ rotulo: string; valor: string }> = ({ rotulo, 
   return (
     <View style={{ gap: 6 }}>
       <View style={{ backgroundColor: c.hundido, borderRadius: RADIO.control, padding: 10 }}>
-        <Texto tam={13} color={c.tinta2} selectable numberOfLines={2}>
+        <Texto tam="mini" color={c.tinta2} selectable numberOfLines={2}>
           {valor}
         </Texto>
       </View>
       <Boton
-        texto={copiado ? `✓ ${t('comun.copiado', 'Copiado')}` : rotulo}
+        texto={copiado ? t('comun.copiado', 'Copiado') : rotulo}
+        icono={copiado ? 'check' : undefined}
         clase={copiado ? 'normal' : 'principal'}
         alTocar={() => void copiar(valor).then(setCopiado)}
       />
@@ -49,7 +50,7 @@ export const Toque: React.FC<{ texto: string; fuerte?: boolean }> = ({ texto, fu
       }}
     >
       {fuerte && <Degradado colores={c.degradado} radio={RADIO.pastilla} />}
-      <Texto tam={14} peso="fuerte" color={fuerte ? c.sobreAccion : c.tinta}>
+      <Texto tam="nota" peso="fuerte" color={fuerte ? c.sobreAccion : c.tinta}>
         {texto}
       </Texto>
     </View>
@@ -78,7 +79,7 @@ export const PasoGuia: React.FC<React.PropsWithChildren<{ n: number; titulo: str
           }}
         >
           <Degradado colores={c.degradado} radio={15} />
-          <Texto tam={15} peso="cifra" color={c.sobreAccion}>
+          <Texto tam="nota" peso="cifra" color={c.sobreAccion}>
             {String(n)}
           </Texto>
         </View>

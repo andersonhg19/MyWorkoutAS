@@ -4,7 +4,9 @@ import { View } from 'react-native'
 
 import { useColores } from '@tema'
 
+import { Aparecer } from './Aparecer'
 import { Degradado } from './Degradado'
+import { Icono } from './Icono'
 import { Texto } from './Texto'
 
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -23,7 +25,9 @@ export const SemanaPuntos: React.FC<{ minutos: number[]; hoy: number }> = ({ min
             style={{ alignItems: 'center', gap: 4 }}
             accessibilityLabel={`${d}: ${hecho ? `${minutos[n]} min` : 'sin entreno'}`}
           >
-            <View
+            <Aparecer
+              tras={n * 60}
+              desde={hecho ? 10 : 0}
               style={{
                 width: 38,
                 height: 38,
@@ -31,18 +35,22 @@ export const SemanaPuntos: React.FC<{ minutos: number[]; hoy: number }> = ({ min
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
-                backgroundColor: hecho ? 'transparent' : 'rgba(255,255,255,0.12)',
+                backgroundColor: hecho ? 'transparent' : c.hundido,
                 borderWidth: esHoy ? 2 : 0,
-                borderColor: '#FFFFFF',
+                borderColor: c.tinta,
               }}
             >
-              {hecho && <Degradado colores={['#C6FF3D', '#22D88B']} radio={19} />}
-              <Texto tam={hecho ? 18 : 14} peso="fuerte" color={hecho ? '#24130A' : 'rgba(255,255,255,0.75)'}>
-                {hecho ? '✓' : d}
-              </Texto>
-            </View>
+              {hecho && <Degradado colores={c.degradado} radio={19} />}
+              {hecho ? (
+                <Icono nombre="check" color={c.sobreAccion} tam={20} />
+              ) : (
+                <Texto tam="nota" peso="fuerte" color={c.tinta2}>
+                  {d}
+                </Texto>
+              )}
+            </Aparecer>
             {hecho && (
-              <Texto tam={11} color={c.tinta}>
+              <Texto tam="mini" color={c.tinta}>
                 {`${minutos[n]}′`}
               </Texto>
             )}

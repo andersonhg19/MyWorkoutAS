@@ -2,16 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react'
 
 import { View } from 'react-native'
 
-import { hayBluetooth } from '@cinta'
 import { Arte } from '@componentes/Arte'
 import { Chips } from '@componentes/Chips'
+import { Dato } from '@componentes/Dato'
 import { FilaEntreno } from '@componentes/FilaEntreno'
 import { Aviso, Pagina, Panel } from '@componentes/Panel'
 import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { puedeEmpezar } from '@hooks/usePuedeEmpezar'
 import { leerSesiones } from '@logica/almacen'
+import { aDia } from '@logica/formato'
 import { limitesDeUso } from '@logica/propuesta'
 import {
   NIVELES,
@@ -72,7 +74,7 @@ export const ListaSeries: React.FC<{ ir: (r: string) => void; trota: boolean }> 
   const veces = useVecesPorSerie()
   return (
     <Panel titulo={t('series.titulo', 'Series con niveles')}>
-      <Texto tam={15} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {t('series.nota', 'Como los programas de la cinta: cada serie tiene 10 niveles y la app te dice cuándo subir.')}
       </Texto>
       <Carrusel>
@@ -98,29 +100,6 @@ export const ListaSeries: React.FC<{ ir: (r: string) => void; trota: boolean }> 
   )
 }
 
-const Dato: React.FC<{ rotulo: string; valor: string }> = ({ rotulo, valor }) => {
-  const c = useColores()
-  return (
-    <View
-      style={{
-        flexGrow: 1,
-        flexBasis: '30%',
-        backgroundColor: c.hundido,
-        borderRadius: RADIO.control,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-      }}
-    >
-      <Texto tam={13} color={c.tinta2}>
-        {rotulo}
-      </Texto>
-      <Texto tam={24} peso="cifra">
-        {valor}
-      </Texto>
-    </View>
-  )
-}
-
 const Detalle: React.FC<Comun & { serie: Serie }> = ({ serie, entrenando: e, ajustes, ir }) => {
   const t = useT()
   const c = useColores()
@@ -131,31 +110,34 @@ const Detalle: React.FC<Comun & { serie: Serie }> = ({ serie, entrenando: e, aju
   const limites = limitesDeUso(ajustes, e.cinta?.limites)
   const entreno = useMemo(() => entrenoDeSerie(serie, elegido, limites), [serie, elegido, limites])
   const f = fichaDe(entreno, ajustes.pesoKg, serie.trota)
-  const puede = !e.conectando && (!!e.cinta || hayBluetooth())
+  const puede = puedeEmpezar(e)
   const ultimas = [...veces].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5)
   return (
     <Pagina titulo={serie.nombre} alVolver={{ texto: t('menu.planes', 'Planes'), ir: () => ir('planes') }}>
       <View style={{ borderRadius: RADIO.panel, overflow: 'hidden', padding: 18, minHeight: 120, gap: 8 }}>
         <Arte tipo={serie.arte} />
         <View style={{ flex: 1 }} />
-        <Texto tam={16} color="#FFFFFF">
+        <Texto tam="nota" color={c.sobreFoto}>
           {serie.idea}
         </Texto>
       </View>
-      <Aviso texto={veces.length ? sugerencia.porque : null} />
+      <Aviso tipo="info" texto={veces.length ? sugerencia.porque : null} />
       <Panel>
         <Chips
           rotulo={t('series.elige', 'Elige el nivel')}
           valor={elegido}
-          opciones={NIVELES.map((n) => [n, n === sugerencia.nivel ? `${n} ★` : String(n)] as const)}
+          opciones={NIVELES.map((n) => [n, n === sugerencia.nivel ? `${n} ●` : String(n)] as const)}
           alElegir={setNivel}
         />
+        <Texto tam="nota" color={c.tinta2}>
+          {t('series.punto', '● es el nivel que te sugerimos hoy.')}
+        </Texto>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Dato rotulo={t('series.dura', 'Dura')} valor={`${f.minutos} min`} />
-          <Dato rotulo={t('series.kcal', 'Gasto aprox.')} valor={`${f.kcal} kcal`} />
-          <Dato rotulo={t('series.pico', 'Esfuerzo pico')} valor={`${f.metPico} MET`} />
-          <Dato rotulo={t('series.vel', 'Velocidad máx.')} valor={`${f.velMax} km/h`} />
-          <Dato rotulo={t('series.incl', 'Inclinación máx.')} valor={`${f.inclMax} %`} />
+          <Dato ficha rotulo={t('series.dura', 'Dura')} valor={`${f.minutos} min`} />
+          <Dato ficha rotulo={t('series.kcal', 'Gasto aprox.')} valor={`${f.kcal} kcal`} />
+          <Dato ficha rotulo={t('series.pico', 'Esfuerzo pico')} valor={`${f.metPico} MET`} />
+          <Dato ficha rotulo={t('series.vel', 'Velocidad máx.')} valor={`${f.velMax} km/h`} />
+          <Dato ficha rotulo={t('series.incl', 'Inclinación máx.')} valor={`${f.inclMax} %`} />
         </View>
         <FilaEntreno
           entreno={entreno}
@@ -167,7 +149,7 @@ const Detalle: React.FC<Comun & { serie: Serie }> = ({ serie, entrenando: e, aju
           inactivo={!puede}
           alTocar={() => void e.empezar(entreno)}
         />
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t(
             'series.kcal_nota',
             'Las kcal se calculan con tu peso y las ecuaciones del ACSM; son una guía, no una medida.',
@@ -178,7 +160,7 @@ const Detalle: React.FC<Comun & { serie: Serie }> = ({ serie, entrenando: e, aju
         <Panel titulo={t('series.historia', 'Tus últimas veces')}>
           {ultimas.map((v) => (
             <View key={v.fecha} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-              <Texto>{new Date(v.fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}</Texto>
+              <Texto>{aDia(v.fecha)}</Texto>
               <Texto color={c.tinta2}>
                 {`${t('series.nivel', 'Nivel {n}', { n: v.nivel })} · ${v.completada ? t('series.completa', 'completa') : t('series.incompleta', 'incompleta')}${v.sensacion ? ` · ${t(`resumen.${v.sensacion}`, SENSACION[v.sensacion])}` : ''}`}
               </Texto>
@@ -187,8 +169,8 @@ const Detalle: React.FC<Comun & { serie: Serie }> = ({ serie, entrenando: e, aju
         </Panel>
       )}
       <Panel titulo={t('series.base', 'En qué se basa')}>
-        <Texto tam={15}>{serie.fundamento}</Texto>
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota">{serie.fundamento}</Texto>
+        <Texto tam="nota" color={c.tinta2}>
           {t(
             'series.seguridad',
             'Topes de seguridad: caminando hasta 6,5 km/h, inclinación hasta 10 % (12 % en los niveles 9 y 10), nunca más de 8 % por encima de 5,5 km/h, y cambios suaves con rampa.',

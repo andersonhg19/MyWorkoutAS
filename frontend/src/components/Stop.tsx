@@ -2,6 +2,7 @@ import React from 'react'
 
 import { Pressable } from 'react-native'
 
+import { useT } from '@contextos/Idioma'
 import { RADIO, useColores } from '@tema'
 
 import { Texto } from './Texto'
@@ -16,10 +17,11 @@ interface Props {
 /** Actúa al PRESIONAR (no al soltar), sin confirmar y sin animación. Nunca se deshabilita: repetirlo es seguro. */
 export const Stop: React.FC<Props> = ({ alParar, deteniendo, quieta, alto }) => {
   const c = useColores()
+  const t = useT()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="STOP: detener la banda"
+      accessibilityLabel={t('consola.stop', 'STOP: detener la banda')}
       onPressIn={alParar}
       onPress={alParar}
       style={{
@@ -33,7 +35,11 @@ export const Stop: React.FC<Props> = ({ alParar, deteniendo, quieta, alto }) => 
       }}
     >
       <Texto tam={deteniendo || quieta ? 30 : 44} peso="fuerte" color={c.sobreStop}>
-        {deteniendo ? 'Deteniendo…' : quieta ? 'Banda detenida' : 'STOP'}
+        {deteniendo
+          ? t('consola.deteniendo', 'Deteniendo…')
+          : quieta
+            ? t('consola.detenida', 'Banda detenida')
+            : 'STOP'}
       </Texto>
     </Pressable>
   )

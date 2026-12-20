@@ -2,17 +2,20 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import { Linking, View } from 'react-native'
 
+import { Acordeon } from '@componentes/Acordeon'
 import { Boton } from '@componentes/Boton'
+import { Confirmar } from '@componentes/Confirmar'
 import { Copiable, PasoGuia, Toque } from '@componentes/Guia'
+import { Icono } from '@componentes/Icono'
 import { Aviso, Pagina, Panel } from '@componentes/Panel'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
+import { useAccion } from '@hooks/useAccion'
 import { useDatos } from '@hooks/useDatos'
 import { aDia, aHora } from '@logica/formato'
 import type { Reloj as Estado } from '@servicios/casa'
 import { useColores } from '@tema'
-import { mensajeDe } from '@utils/errores'
 
 import type { Volver } from './CintaYPulso'
 
@@ -95,11 +98,7 @@ const useEnVivo = (alCambiar: () => Promise<void>) => {
 
 const Flecha = () => {
   const c = useColores()
-  return (
-    <Texto tam={14} color={c.tinta2}>
-      ↓
-    </Texto>
-  )
+  return <Icono nombre="abajo" color={c.tinta2} tam={18} />
 }
 
 /** Cómo se arma la automatización de un evento (empieza o termina): los mismos pasos, cambia la palabra y el enlace. */
@@ -117,7 +116,7 @@ const Automatizacion: React.FC<{ cuando: string; enlace?: string; rotuloCopiar: 
       <Toque texto={t('reloj.g_watch', 'Entreno del Apple Watch')} />
       <Flecha />
       <Toque texto={cuando} fuerte />
-      <Texto tam={13} color={c.tinta2}>
+      <Texto tam="mini" color={c.tinta2}>
         {t(
           'reloj.g_tipos',
           'En "Entreno" elige Caminata en interior y Carrera en interior. Marca "Ejecutar inmediatamente" y apaga "Notificar al ejecutar".',
@@ -127,13 +126,13 @@ const Automatizacion: React.FC<{ cuando: string; enlace?: string; rotuloCopiar: 
       <Toque texto={t('reloj.g_vacia', 'Nueva automatización en blanco')} />
       <Flecha />
       <Toque texto={t('reloj.g_url', 'Añadir acción: Obtener contenido de URL')} />
-      <Texto tam={13} color={c.tinta2}>
+      <Texto tam="mini" color={c.tinta2}>
         {t('reloj.g_pegar', 'Toca "URL" dentro de la acción y pega este enlace. No cambies nada más.')}
       </Texto>
       {enlace ? (
         <Copiable rotulo={rotuloCopiar} valor={enlace} />
       ) : (
-        <Texto tam={13} color={c.aviso}>
+        <Texto tam="mini" color={c.aviso}>
           {t('reloj.sin_enlace', 'Crea tus enlaces arriba para poder copiarlo.')}
         </Texto>
       )}
@@ -156,9 +155,7 @@ const EstadoVivo: React.FC<{ paso: Paso; segundos: number }> = ({ paso, segundos
           backgroundColor: hecho ? c.recuperar : activo ? c.accion : c.hundido,
         }}
       >
-        <Texto tam={14} peso="fuerte" color={hecho || activo ? c.sobreAccion : c.tinta2}>
-          {hecho ? '✓' : activo ? '…' : '·'}
-        </Texto>
+        {hecho && <Icono nombre="check" color={c.sobreAccion} tam={16} />}
       </View>
       <Texto peso={activo ? 'fuerte' : undefined} color={hecho || activo ? c.tinta : c.tinta2} style={{ flex: 1 }}>
         {texto}
@@ -178,7 +175,7 @@ const EstadoVivo: React.FC<{ paso: Paso; segundos: number }> = ({ paso, segundos
         t('reloj.v_fin', 'Ahora termínalo en el reloj (desliza y toca Finalizar)'),
       )}
       {(paso === 'inicio' || paso === 'fin') && (
-        <Texto tam={13} color={c.tinta2} role="status">
+        <Texto tam="mini" color={c.tinta2} role="status">
           {t('reloj.v_esperando', 'Esperando a tu reloj… {s} s', { s: segundos })}
         </Texto>
       )}
@@ -206,21 +203,19 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
   const { dato, poner, recargar, error } = useDatos('reloj', (a) => a.reloj())
   /* El enlace solo sale al vincular: el servidor guarda su huella, no el enlace. */
   const [nuevo, setNuevo] = useState<Estado | null>(null)
-  const [falla, setFalla] = useState<string | null>(null)
+  const { hacer, ocupado, falla } = useAccion()
   const [avanzado, setAvanzado] = useState(false)
   const [renovar, setRenovar] = useState(false)
   const { prueba, comprobar } = useComprobar(recargar)
   const vivo = useEnVivo(recargar)
   const vincular = () => {
-    setFalla(null)
     setRenovar(false)
-    api?.vincularReloj().then(
-      (x) => {
-        setNuevo(x)
-        poner({ ...x, enlace: null })
-      },
-      (e: unknown) => setFalla(mensajeDe(e)),
-    )
+    void hacer(async () => {
+      const x = await api?.vincularReloj()
+      if (!x) return
+      setNuevo(x)
+      poner({ ...x, enlace: null })
+    })
   }
   const textoPrueba = {
     no: null,
@@ -233,9 +228,9 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
   const funciona = !!dato?.ultimoArranque && !!dato?.ultimoFin
   return (
     <Pagina titulo={t('perfil.reloj', 'Mi reloj y mis avisos')} alVolver={volver}>
-      <Aviso texto={falla ?? error} />
+      <Aviso tipo="error" texto={falla ?? error} />
       <Panel destacado>
-        <Texto tam={22} peso="cifra">
+        <Texto tam="destacado" peso="cifra">
           {t('reloj.titulo', 'Empieza en tu Apple Watch y la cinta arranca sola')}
         </Texto>
         <Texto color={c.tinta2}>
@@ -245,7 +240,7 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
           )}
         </Texto>
         {dato?.vinculado && (
-          <Texto tam={14} color={funciona ? c.recuperar : c.tinta2}>
+          <Texto tam="nota" color={funciona ? c.recuperar : c.tinta2}>
             {funciona
               ? t('reloj.ya', '✓ Tu reloj ya avisó: último inicio {d}, {h}', {
                   d: aDia(dato.ultimoArranque!),
@@ -262,16 +257,16 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
               texto={t('reloj.vincular', 'Vincular mi reloj')}
               clase="principal"
               alto={56}
-              inactivo={!dato}
+              inactivo={!dato || ocupado}
               alTocar={vincular}
             />
           ) : enlace ? (
-            <Texto tam={14} color={c.recuperar}>
+            <Texto tam="nota" color={c.recuperar}>
               {t('reloj.enlaces_listos', '✓ Listos. Cópialos en los pasos 3 y 4. Solo se muestran ahora.')}
             </Texto>
           ) : renovar ? (
             <>
-              <Texto tam={14} color={c.aviso}>
+              <Texto tam="nota" color={c.aviso}>
                 {t(
                   'reloj.renovar_ojo',
                   'Los enlaces viejos dejan de funcionar: tendrás que pegar los nuevos en tus automatizaciones.',
@@ -282,7 +277,7 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
             </>
           ) : (
             <>
-              <Texto tam={14} color={c.tinta2}>
+              <Texto tam="nota" color={c.tinta2}>
                 {t(
                   'reloj.enlaces_ocultos',
                   'Por seguridad, los enlaces solo se ven al crearlos. Si ya los pegaste, sigue al paso 5.',
@@ -297,7 +292,7 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
           )}
         </PasoGuia>
         <PasoGuia n={2} titulo={t('reloj.p_tailscale', 'Tailscale encendido en el iPhone')}>
-          <Texto tam={14} color={c.tinta2}>
+          <Texto tam="nota" color={c.tinta2}>
             {t(
               'reloj.tailscale',
               'Es la misma conexión con la que abres esta app. En la app de Tailscale activa "VPN On Demand" para que el aviso salga aunque el iPhone esté bloqueado.',
@@ -338,7 +333,7 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
       </Panel>
       <Panel>
         <Texto peso="fuerte">{t('reloj.uso', 'Cómo se usa cada día')}</Texto>
-        <Texto tam={14} color={c.tinta2}>
+        <Texto tam="nota" color={c.tinta2}>
           {t(
             'reloj.uso_texto',
             '1. Abre la app en la tablet o el iPhone y conecta la cinta. 2. Súbete y empieza "Caminata en interior" en el reloj: la cinta arranca a los pocos segundos con el plan de Hoy. 3. Termina en el reloj: la cinta para y se guarda.',
@@ -356,7 +351,7 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
           ) : (
             <>
               <Texto peso="fuerte">{t('reloj.avanzado', 'Al revés: la tablet arranca el reloj')}</Texto>
-              <Texto tam={14} color={c.tinta2}>
+              <Texto tam="nota" color={c.tinta2}>
                 {t(
                   'reloj.paso1_texto',
                   'Necesita iOS 27: instala la app gratuita ntfy, suscríbete a tu canal y crea una automatización "Al recibir una notificación" de ntfy con el texto MWAS-CAMINAR que inicie el entreno. Es experimental.',
@@ -379,13 +374,32 @@ export const Reloj: React.FC<Volver> = ({ volver }) => {
           )}
         </Panel>
       )}
+      <Acordeon
+        titulo={t('reloj.xiaomi', '¿Tu pulsera es una Xiaomi Band?')}
+        resumen={t('reloj.xiaomi_resumen', 'Pulso en vivo en la app')}
+      >
+        <Texto>
+          {t(
+            'reloj.xiaomi_texto',
+            'No puede arrancar la cinta, pero algunos modelos (como la Band 10) sí pueden compartir tu pulso por Bluetooth, igual que una banda de pecho.',
+          )}
+        </Texto>
+        <Texto tam="nota" color={c.tinta2}>
+          {t(
+            'reloj.xiaomi_pasos',
+            'En la pulsera busca «Compartir frecuencia cardiaca» en los ajustes o al empezar un entreno, enciéndelo y en la app toca «Conectar pulso» durante el entreno. El menú cambia según el modelo y la versión; si no aparece, tu pulsera no lo trae.',
+          )}
+        </Texto>
+      </Acordeon>
       {dato?.vinculado && (
-        <Boton
+        <Confirmar
           texto={t('reloj.desvincular', 'Desvincular')}
-          clase="plano"
-          alTocar={() => {
+          pregunta={t('reloj.desvincular_que', 'Tu reloj dejará de mover la cinta y los enlaces ya no servirán.')}
+          confirmar={t('reloj.si_desvincular', 'Sí, desvincular')}
+          inactivo={ocupado}
+          alConfirmar={() => {
             setNuevo(null)
-            void api?.desvincularReloj().then(recargar, (e: unknown) => setFalla(String(e)))
+            void hacer(() => api?.desvincularReloj(), recargar)
           }}
         />
       )}

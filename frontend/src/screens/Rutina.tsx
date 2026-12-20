@@ -7,17 +7,18 @@ import { Categoria, RUTINAS, Rutina, duracionRutina, kcalRutina, pasoEn } from '
 import { Anillo } from '@componentes/Anillo'
 import { Aparecer } from '@componentes/Aparecer'
 import { Boton } from '@componentes/Boton'
+import { Dato } from '@componentes/Dato'
 import { Degradado } from '@componentes/Degradado'
 import { LineaPasos } from '@componentes/LineaPasos'
-import { Mascota } from '@componentes/Mascota'
 import { Movimiento } from '@componentes/Movimiento'
 import { Pagina, Panel } from '@componentes/Panel'
+import { FinDeEntreno, Hecha, PreguntaHecha } from '@componentes/PreguntaHecha'
 import { Carrusel, Tarjeta } from '@componentes/Tarjeta'
 import { Texto } from '@componentes/Texto'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
-import { guardarSesion } from '@logica/almacen'
 import { aReloj, uuid } from '@logica/formato'
+import { guardarManual } from '@logica/manual'
 import { RADIO, useColores } from '@tema'
 import { decir, mantenerPantalla, pitar } from '@utils/dispositivo'
 
@@ -38,7 +39,7 @@ export const ListaRutinas: React.FC<{ ir: (r: string) => void; pesoKg?: number }
   const c = useColores()
   return (
     <Panel titulo={t('rutinas.titulo', 'Sin cinta: en casa')}>
-      <Texto tam={15} color={c.tinta2}>
+      <Texto tam="nota" color={c.tinta2}>
         {t(
           'rutinas.nota',
           'Sin saltos y con lo que hay en casa: una silla, la pared y una toalla. Cuentan para tu racha.',
@@ -89,17 +90,18 @@ export const EnCurso: React.FC<{
   pesoKg: number
   alSalir: () => void
   /** Para programas: se llama con lo que la persona dijo, después de guardar. */
-  alConfirmar?: (hecha: 'si' | 'parte' | 'no') => void
+  alConfirmar?: (hecha: Hecha) => void
 }> = ({ rutina: r, voz, pesoKg, alSalir, alConfirmar }) => {
   const { activa, subir } = useCuenta()
   const t = useT()
   const c = useColores()
   const { width } = useWindowDimensions()
+  const grande = width >= 700
   const total = duracionRutina(r)
   const [s, setS] = useState(0)
   const [corriendo, setCorriendo] = useState(false)
   /* Al acabar no se guarda nada hasta que la persona diga si la hizo: la app no puede medirlo. */
-  const [fin, setFin] = useState<{ segundos: number; kcal: number; hecha?: 'si' | 'parte' | 'no' } | null>(null)
+  const [fin, setFin] = useState<{ segundos: number; kcal: number; hecha?: Hecha } | null>(null)
   const inicio = useRef<Date | null>(null)
   /* Lo saltado no se hizo: no cuenta como minutos ni calorías. */
   const saltado = useRef(0)
@@ -113,7 +115,7 @@ export const EnCurso: React.FC<{
   const paso = ahora ? r.pasos[ahora.n] : undefined
   const siguiente = ahora ? r.pasos[ahora.n + 1] : undefined
 
-  const terminar = async (hasta: number) => {
+  const terminar = (hasta: number) => {
     setCorriendo(false)
     const segundos = Math.max(0, Math.round(hasta - saltado.current))
     const kcal = kcalRutina(r, pesoKg, segundos)
@@ -121,7 +123,7 @@ export const EnCurso: React.FC<{
     if (voz) decir(t('rutinas.fin_voz', '¡Terminaste! ¿La hiciste?'))
   }
 
-  const confirmar = async (hecha: 'si' | 'parte' | 'no') => {
+  const confirmar = async (hecha: Hecha) => {
     if (!fin) return
     /* "Una parte" cuenta la mitad: mejor quedarse corto que inflar minutos que no se hicieron. */
     const parte = hecha === 'si' ? 1 : hecha === 'parte' ? 0.5 : 0
@@ -130,20 +132,15 @@ export const EnCurso: React.FC<{
     setFin({ segundos, kcal, hecha })
     alConfirmar?.(segundos < MINIMO_S ? 'no' : hecha)
     if (hecha === 'no' || segundos < MINIMO_S || !inicio.current) return
-    await guardarSesion({
+    await guardarManual({
       id: uuid(),
-      inicio: inicio.current.toISOString(),
-      fin: new Date().toISOString(),
+      inicio: inicio.current,
+      fin: new Date(),
       nombre: r.nombre,
       segundos,
-      distanciaM: 0,
-      desnivelM: 0,
       kcal,
-      muestras: [],
       planRef: r.id,
-      manual: true,
       usuario: activa?.userId,
-      estado: activa ? 'pendiente' : undefined,
     }).catch(() => undefined)
     if (activa) void subir().catch(() => undefined)
   }
@@ -167,61 +164,48 @@ export const EnCurso: React.FC<{
   }, [ahora, paso, siguiente, corriendo, voz])
 
   useEffect(() => {
-    if (s >= total && !fin) void terminar(total)
+    if (s >= total && !fin) terminar(total)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s, total, fin])
 
+  const volver = { texto: t('comun.volver', 'Volver'), ir: alSalir }
   if (fin && !fin.hecha && fin.segundos >= MINIMO_S) {
     return (
-      <Pagina titulo={r.nombre} alVolver={{ texto: t('comun.volver', 'Volver'), ir: alSalir }}>
-        <Panel destacado>
-          <Mascota
-            pose="hola"
-            tam={130}
-            dice={t('rutinas.pregunta', 'Yo no te puedo ver desde aquí: ¿hiciste la rutina?')}
-          />
-        </Panel>
-        <Boton
-          texto={t('rutinas.si', 'Sí, completa')}
-          clase="principal"
-          alto={60}
-          alTocar={() => void confirmar('si')}
-        />
-        <Boton texto={t('rutinas.parte', 'Hice una parte')} alto={56} alTocar={() => void confirmar('parte')} />
-        <Boton texto={t('rutinas.no', 'No la hice')} clase="plano" alTocar={() => void confirmar('no')} />
-      </Pagina>
+      <PreguntaHecha
+        titulo={r.nombre}
+        volver={volver}
+        dice={t('rutinas.pregunta', 'Yo no te puedo ver desde aquí: ¿hiciste la rutina?')}
+        alResponder={(h) => void confirmar(h)}
+      />
     )
   }
 
   if (fin) {
     const guardada = fin.hecha !== 'no' && fin.segundos >= MINIMO_S
     return (
-      <Pagina titulo={r.nombre} alVolver={{ texto: t('comun.volver', 'Volver'), ir: alSalir }}>
-        <Panel destacado>
-          <Mascota
-            pose={guardada ? 'celebra' : 'hola'}
-            tam={140}
-            dice={
-              guardada
-                ? t('rutinas.bien', '¡Lo hiciste! {m} min y unas {k} kcal. Ya cuenta para tu racha.', {
-                    m: Math.round(fin.segundos / 60),
-                    k: fin.kcal,
-                  })
-                : fin.hecha === 'no'
-                  ? t('rutinas.no_hecha', 'Sin problema, no la guardo. Otro día la hacemos juntos.')
-                  : t('rutinas.corto', 'Muy corto para guardarlo. ¡La próxima vamos completos!')
-            }
-          />
-        </Panel>
-        <Boton texto={t('comun.listo', 'Listo')} clase="principal" alto={60} alTocar={alSalir} />
-      </Pagina>
+      <FinDeEntreno
+        titulo={r.nombre}
+        volver={volver}
+        guardada={guardada}
+        dice={
+          guardada
+            ? t('rutinas.bien', '¡Lo hiciste! {m} min y unas {k} kcal. Ya cuenta para tu racha.', {
+                m: Math.round(fin.segundos / 60),
+                k: fin.kcal,
+              })
+            : fin.hecha === 'no'
+              ? t('rutinas.no_hecha', 'Sin problema, no la guardo. Otro día la hacemos juntos.')
+              : t('rutinas.corto', 'Muy corto para guardarlo. ¡La próxima vamos completos!')
+        }
+        alSalir={alSalir}
+      />
     )
   }
 
   const trabajo = paso?.tipo === 'trabajo'
   const color = paso?.tipo === 'pausa' ? c.recuperar : trabajo ? c.accion : c.degradado2[1]
   const ancho = Math.min(width, 720)
-  const figura = Math.min(ancho - 64, width >= 700 ? 340 : 280)
+  const figura = Math.min(ancho - 64, grande ? 340 : 280)
   const resta = Math.ceil(ahora?.resta ?? 0)
   const largo = paso?.seg ?? 1
   const etapa: Record<string, string> = {
@@ -233,16 +217,6 @@ export const EnCurso: React.FC<{
   const n = ahora?.n ?? 0
   const ejercicios = r.pasos.filter((x) => x.tipo === 'trabajo').length
   const hechos = r.pasos.slice(0, n).filter((x) => x.tipo === 'trabajo').length + (trabajo ? 1 : 0)
-  const Cifra = ({ valor, rotulo }: { valor: string; rotulo: string }) => (
-    <View style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`${rotulo}: ${valor}`}>
-      <Texto tam={22} peso="cifra">
-        {valor}
-      </Texto>
-      <Texto tam={12} color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
-        {rotulo}
-      </Texto>
-    </View>
-  )
   return (
     <Pagina titulo={r.nombre} alVolver={{ texto: t('comun.salir', 'Salir'), ir: alSalir }}>
       <LineaPasos tramos={r.pasos} segundos={s} />
@@ -268,12 +242,12 @@ export const EnCurso: React.FC<{
               backgroundColor: c.hundido,
             }}
           >
-            <Texto tam={15} peso="fuerte" color={color}>
+            <Texto tam="nota" peso="fuerte" color={color}>
               {paso ? etapa[paso.tipo] : ''}
             </Texto>
           </View>
           {ejercicios > 0 && (
-            <Texto tam={15} color={c.tinta2}>
+            <Texto tam="nota" color={c.tinta2}>
               {t('rutinas.ejercicio_n', 'Ejercicio {a} de {b}', { a: Math.max(1, hechos), b: ejercicios })}
             </Texto>
           )}
@@ -284,20 +258,20 @@ export const EnCurso: React.FC<{
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, alignSelf: 'stretch' }}>
           <Anillo
             parte={ahora ? 1 - ahora.resta / largo : 0}
-            tam={width >= 700 ? 150 : 118}
+            tam={grande ? 150 : 118}
             grosor={12}
             colores={trabajo ? c.degradado : paso?.tipo === 'pausa' ? [c.recuperar, c.recuperar] : c.degradado2}
             descripcion={t('rutinas.quedan', 'Quedan {s} segundos', { s: resta })}
           >
-            <Texto tam={width >= 700 ? 44 : 36} peso="cifra" role="timer">
+            <Texto tam={grande ? 'cifraM' : 'pagina'} peso="cifra" role="timer">
               {aReloj(resta)}
             </Texto>
           </Anillo>
           <Aparecer key={`t${n}`} tras={60} style={{ flex: 1, gap: 4 }}>
-            <Texto tam={width >= 700 ? 30 : 24} peso="fuerte">
+            <Texto tam={grande ? 'cifraS' : 'titulo'} peso="fuerte">
               {paso?.nombre}
             </Texto>
-            <Texto tam={16} color={c.tinta2}>
+            <Texto tam="nota" color={c.tinta2}>
               {paso?.como}
             </Texto>
           </Aparecer>
@@ -319,21 +293,27 @@ export const EnCurso: React.FC<{
           >
             <Movimiento nombre={siguiente.tipo === 'pausa' ? '' : siguiente.nombre} tam={64} quieto />
             <View style={{ flex: 1 }}>
-              <Texto tam={12} color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
+              <Texto tam="mini" color={c.tinta2} style={{ textTransform: 'uppercase', letterSpacing: 1 }}>
                 {t('rutinas.siguiente', 'Siguiente')}
               </Texto>
               <Texto peso="fuerte">{t('rutinas.sigue', 'Sigue: {n}', { n: siguiente.nombre })}</Texto>
             </View>
-            <Texto tam={18} peso="cifra" color={c.tinta2}>
+            <Texto tam="destacado" peso="cifra" color={c.tinta2}>
               {aReloj(siguiente.seg)}
             </Texto>
           </View>
         </Aparecer>
       )}
       <View style={{ flexDirection: 'row', paddingVertical: 4 }}>
-        <Cifra valor={aReloj(s)} rotulo={t('rutinas.llevas', 'Llevas')} />
-        <Cifra valor={aReloj(Math.max(0, total - s))} rotulo={t('rutinas.faltan', 'Faltan')} />
-        <Cifra valor={String(Math.round(kcalRutina(r, pesoKg, s)))} rotulo="kcal" />
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Dato centro valor={aReloj(s)} rotulo={t('rutinas.llevas', 'Llevas')} />
+        </View>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Dato centro valor={aReloj(Math.max(0, total - s))} rotulo={t('rutinas.faltan', 'Faltan')} />
+        </View>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Dato centro valor={String(Math.round(kcalRutina(r, pesoKg, s)))} rotulo="kcal" />
+        </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Boton
@@ -366,9 +346,7 @@ export const EnCurso: React.FC<{
           }}
         />
       </View>
-      {s > 0 && (
-        <Boton texto={t('rutinas.terminar', 'Terminar y guardar')} clase="plano" alTocar={() => void terminar(s)} />
-      )}
+      {s > 0 && <Boton texto={t('rutinas.terminar', 'Terminar y guardar')} clase="plano" alTocar={() => terminar(s)} />}
     </Pagina>
   )
 }

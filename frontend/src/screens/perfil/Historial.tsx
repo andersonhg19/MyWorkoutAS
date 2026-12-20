@@ -3,13 +3,18 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
 
 import { Boton } from '@componentes/Boton'
+import { Cargando } from '@componentes/Cargando'
+import { Confirmar } from '@componentes/Confirmar'
 import { Aviso, Contador, Fila, Opciones, Pagina, Panel } from '@componentes/Panel'
 import { Silueta } from '@componentes/Silueta'
 import { Texto } from '@componentes/Texto'
+import { Vacio } from '@componentes/Vacio'
 import { useCuenta } from '@contextos/Cuenta'
 import { useT } from '@contextos/Idioma'
-import { SesionGuardada, guardarSesion, leerSesiones } from '@logica/almacen'
+import { useAccion } from '@hooks/useAccion'
+import { SesionGuardada, leerSesiones } from '@logica/almacen'
 import { aDia, aKm, aReloj, uuid } from '@logica/formato'
+import { guardarManual } from '@logica/manual'
 import type { SesionServidor } from '@servicios/casa'
 import { vo2 } from '@sesion'
 import { mensajeDe } from '@utils/errores'
@@ -21,14 +26,15 @@ const Detalle: React.FC<Volver & { id: string; alBorrar: () => void }> = ({ id, 
   const t = useT()
   const [s, setS] = useState<SesionServidor | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [seguro, setSeguro] = useState(false)
+  const { hacer, ocupado, falla: noBorro } = useAccion()
   const falla = (e: unknown) => setError(mensajeDe(e))
   useEffect(() => void api?.sesion(id).then(setS, falla), [api, id])
   const escalones = useMemo(() => (s?.muestras ?? []).map((m) => ({ s: m.s, esfuerzo: vo2(m.v, m.i) })), [s])
   if (!s) {
     return (
       <Pagina titulo={t('perfil.historial', 'Historial')} alVolver={volver}>
-        <Aviso texto={error} />
+        {!error && <Cargando />}
+        <Aviso tipo="error" texto={error} />
       </Pagina>
     )
   }
@@ -54,11 +60,13 @@ const Detalle: React.FC<Volver & { id: string; alBorrar: () => void }> = ({ id, 
           <Fila key={k} texto={k} detalle={v} />
         ))}
       </Panel>
-      <Aviso texto={error} />
-      <Boton
-        texto={seguro ? t('historial.seguro', 'Sí, borrarlo') : t('historial.borrar', 'Borrar este entreno')}
-        clase={seguro ? 'normal' : 'plano'}
-        alTocar={() => (seguro ? void api?.borrarSesion(id).then(alBorrar, falla) : setSeguro(true))}
+      <Aviso tipo="error" texto={noBorro ?? error} />
+      <Confirmar
+        texto={t('historial.borrar', 'Borrar este entreno')}
+        pregunta={t('historial.borrar_seguro', 'Se borra del historial y deja de contar para tu racha.')}
+        confirmar={t('historial.seguro', 'Sí, borrarlo')}
+        inactivo={ocupado}
+        alConfirmar={() => void hacer(() => api?.borrarSesion(id), alBorrar)}
       />
     </Pagina>
   )
@@ -72,26 +80,22 @@ const AMano: React.FC<{ alGuardar: () => Promise<void>; alCerrar: () => void }> 
   const [hace, setHace] = useState(0)
   /* Un solo id por formulario: un doble toque guarda lo mismo dos veces, no dos entrenos. */
   const [id] = useState(uuid)
-  const [ocupado, setOcupado] = useState(false)
-  const guardar = async () => {
-    if (ocupado) return
-    setOcupado(true)
+  const { hacer, ocupado, falla } = useAccion()
+  const guardar = () => {
     const fin = new Date(Date.now() - hace * 86400000)
-    await guardarSesion({
-      id,
-      inicio: new Date(fin.getTime() - minutos * 60000).toISOString(),
-      fin: fin.toISOString(),
-      nombre: t('historial.fuera', 'Entreno a mano'),
-      segundos: minutos * 60,
-      distanciaM: Math.round(km * 1000),
-      desnivelM: 0,
-      kcal: 0,
-      muestras: [],
-      manual: true,
-      usuario: activa?.userId,
-      estado: 'pendiente',
-    })
-    await alGuardar().finally(() => setOcupado(false))
+    void hacer(
+      () =>
+        guardarManual({
+          id,
+          inicio: new Date(fin.getTime() - minutos * 60000),
+          fin,
+          nombre: t('historial.fuera', 'Entreno a mano'),
+          segundos: minutos * 60,
+          distanciaM: Math.round(km * 1000),
+          usuario: activa?.userId,
+        }),
+      alGuardar,
+    )
   }
   return (
     <Panel titulo={t('historial.a_mano', 'Apuntar a mano')}>
@@ -124,12 +128,8 @@ const AMano: React.FC<{ alGuardar: () => Promise<void>; alCerrar: () => void }> 
         paso={0.5}
         alCambiar={setKm}
       />
-      <Boton
-        texto={t('comun.guardar', 'Guardar')}
-        clase="principal"
-        inactivo={ocupado}
-        alTocar={() => void guardar()}
-      />
+      <Boton texto={t('comun.guardar', 'Guardar')} clase="principal" inactivo={ocupado} alTocar={guardar} />
+      <Aviso tipo="error" texto={falla} />
       <Boton texto={t('comun.cancelar', 'Cancelar')} clase="plano" alTocar={alCerrar} />
     </Panel>
   )
@@ -177,8 +177,25 @@ export const Historial: React.FC<Volver & { id?: string; ir: (r: string) => void
   const vacio = filas.length === 0 && aqui.length === 0 && paginas.vistas > 0
   return (
     <Pagina titulo={t('perfil.historial', 'Historial')} alVolver={volver}>
-      <Aviso texto={error} />
-      {vacio && <Texto>{t('historial.vacio', 'Aquí quedarán tus recorridos.')}</Texto>}
+      <Aviso
+        tipo="error"
+        texto={error}
+        accion={{ texto: t('comun.reintentar', 'Reintentar'), alTocar: () => void traer(0) }}
+      />
+      {paginas.vistas === 0 && !error && <Cargando filas={3} />}
+      {vacio && (
+        <Panel>
+          <Vacio
+            pose="corre"
+            titulo={t('historial.vacio', 'Aquí quedarán tus recorridos.')}
+            texto={t(
+              'historial.vacio_texto',
+              'Se guardan solos al terminar. El primero puede ser hoy, aunque sea corto.',
+            )}
+            accion={{ texto: t('historial.vacio_ir', 'Ver qué toca hoy'), alTocar: () => ir('hoy') }}
+          />
+        </Panel>
+      )}
       {aqui.length > 0 && (
         <Panel titulo={t('historial.aqui', 'Solo en este dispositivo')}>
           {aqui.map((s) => (
@@ -187,7 +204,10 @@ export const Historial: React.FC<Volver & { id?: string; ir: (r: string) => void
               texto={`${aDia(s.inicio)}. ${s.nombre}`}
               detalle={
                 s.estado === 'rechazada'
-                  ? t('historial.rechazada', 'No se pudo subir')
+                  ? t(
+                      'historial.rechazada_mas',
+                      'No se pudo subir: tiene más de 30 días o un dato que el servidor no acepta',
+                    )
                   : t('historial.por_subir', 'Por subir')
               }
             />
