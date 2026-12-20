@@ -14,7 +14,7 @@ public interface AuthenticationService {
 
     /**
      * Token nuevo para la sesion del token actual (QA SE-02: tokens cortos con
-     * renovacion). Vacio si la cuenta ya no esta activa.
+     * renovacion). Conserva el sid, para que cerrar la sesion la cierre entera. Vacio si la cuenta ya no esta activa.
      */
-    java.util.Optional<AuthenticationResponse> renovar(Long userId);
+    java.util.Optional<AuthenticationResponse> renovar(Long userId, String sid);
 }

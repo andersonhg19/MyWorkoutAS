@@ -202,6 +202,65 @@ class LaSesionSeRevocaAlMomentoTest {
     }
 
     @Nested
+    @DisplayName("Cerrar sesion y borrar la cuenta (V10)")
+    class Cerrar {
+
+        private boolean salioBien(String ruta, String token, Object cuerpo) throws Exception {
+            return cuerpo(llamar(ruta, token, cuerpo)).get("correct").asBoolean();
+        }
+
+        @Test
+        @DisplayName("salir mata esta sesion, tambien los tokens que renovo, y deja viva la de otro dispositivo")
+        void salir() throws Exception {
+            String telefono = entrar("ana");
+            String tablet = entrar("ana");
+            String renovado = cuerpo(llamar("/v1/auth/renovar", telefono, null)).get("object").get("token").asText();
+            assertThat(JWT.decode(renovado).getClaim("sid").asString())
+                    .isEqualTo(JWT.decode(telefono).getClaim("sid").asString())
+                    .isNotEqualTo(JWT.decode(tablet).getClaim("sid").asString());
+
+            assertThat(salioBien("/v1/auth/salir", renovado, null)).isTrue();
+            yaNoVale(renovado);
+            yaNoVale(telefono);
+            assertThat(llamar("/v1/auth/renovar", telefono, null).getStatus()).isEqualTo(401);
+            sigueValiendo(tablet);
+        }
+
+        @Test
+        @DisplayName("salir de todo cierra todos los dispositivos")
+        void salirDeTodo() throws Exception {
+            String telefono = entrar("ana");
+            String tablet = entrar("ana");
+            assertThat(salioBien("/v1/auth/salir-de-todo", telefono, null)).isTrue();
+            yaNoVale(telefono);
+            yaNoVale(tablet);
+            sigueValiendo(entrar("ana"));
+        }
+
+        @Test
+        @DisplayName("borrar la cuenta exige la contrasena y solo borra la propia")
+        void borrar() throws Exception {
+            String token = entrar("ana");
+            JsonNode mal = cuerpo(llamar("/v1/auth/borrar-cuenta", token, Map.of("clave", "otra-cosa")));
+            assertThat(mal.get("errorCode").asInt()).isEqualTo(101);
+            assertThat(usuarios.findById(idDeAna)).isPresent();
+
+            assertThat(salioBien("/v1/auth/borrar-cuenta", token, Map.of("clave", CLAVE))).isTrue();
+            assertThat(usuarios.findById(idDeAna)).isEmpty();
+            assertThat(usuarios.findById(idDeJefa)).isPresent();
+            yaNoVale(token);
+        }
+
+        @Test
+        @DisplayName("quien es la unica persona que administra no puede borrarse")
+        void ultimoAdmin() throws Exception {
+            JsonNode r = cuerpo(llamar("/v1/auth/borrar-cuenta", entrar("jefa"), Map.of("clave", CLAVE)));
+            assertThat(r.get("errorCode").asInt()).isEqualTo(120);
+            assertThat(usuarios.findById(idDeJefa)).isPresent();
+        }
+    }
+
+    @Nested
     @DisplayName("401 y 403 con el contrato (SE-11)")
     class Contrato {
 

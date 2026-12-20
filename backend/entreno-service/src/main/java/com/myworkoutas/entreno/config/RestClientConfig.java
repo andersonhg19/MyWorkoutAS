@@ -32,6 +32,12 @@ public class RestClientConfig {
         return RestClient.builder().baseUrl(url).requestFactory(fabrica).build();
     }
 
+    /** Borrar la cuenta: espera mas que la vigencia, porque cortar a medias dejaria dudas de si se borro. */
+    @Bean
+    public RestClient clienteDeCuentas(@Value("${mwas.auth-url:http://auth-service:8962}") String url) {
+        return clienteDeAuth(url, 15_000);
+    }
+
     /** ntfy: tiempos cortos, porque el aviso del reloj solo sirve si llega ya. */
     @Bean
     public RestClient clienteDeAvisos(@Value("${mwas.avisos.url}") String url) {

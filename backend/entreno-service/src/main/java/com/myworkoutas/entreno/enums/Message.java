@@ -48,6 +48,7 @@ public final class Message {
         comidaAbierta,
         comidaInvalida,
         comidaEnAyuno,
-        nadaQueDeshacer
+        nadaQueDeshacer,
+        cuentaNoBorrada
     }
 }

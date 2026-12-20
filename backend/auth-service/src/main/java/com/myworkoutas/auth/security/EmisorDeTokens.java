@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * El unico sitio que firma tokens: login, renovacion y cambio de contrasena.
@@ -21,6 +22,8 @@ import java.util.List;
 public class EmisorDeTokens {
 
     public static final String CLAIM_VERSION = "ver";
+    /** Identifica el inicio de sesion (un dispositivo); se conserva al renovar (V10). */
+    public static final String CLAIM_SID = "sid";
 
     private final SecParams secParams;
     private final Clock reloj;
@@ -44,13 +47,20 @@ public class EmisorDeTokens {
                 .toList();
     }
 
+    /** Sesion nueva. */
     public String emitir(User user, List<String> roles) {
+        return emitir(user, roles, null);
+    }
+
+    /** @param sid la sesion que se renueva; null = una nueva */
+    public String emitir(User user, List<String> roles, String sid) {
         return JWT.create()
                 .withSubject(user.getEmail())
                 .withClaim("userId", user.getId())
                 .withClaim("name", user.getName())
                 .withArrayClaim("roles", roles.toArray(new String[0]))
                 .withClaim(CLAIM_VERSION, user.getVersionSesion() == null ? 0 : user.getVersionSesion())
+                .withClaim(CLAIM_SID, sid == null ? UUID.randomUUID().toString() : sid)
                 .withIssuedAt(new Date(reloj.millis()))
                 .withExpiresAt(new Date(reloj.millis() + secParams.getExpiredTime()))
                 .sign(Algorithm.HMAC256(secParams.getSecret()));

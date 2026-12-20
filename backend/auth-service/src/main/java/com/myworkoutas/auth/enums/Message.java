@@ -26,6 +26,8 @@ public class Message {
         // Ola de seguridad (QA SE-02, SE-03, SE-09, SE-11).
         registroCerrado,
         sesionNoVigente,
+        claveIncorrecta,
+        ultimoAdminNoSeBorra,
         claveDebil,
         rutaInvalida,
         rutaNoEncontrada,

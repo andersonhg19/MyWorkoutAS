@@ -17,6 +17,16 @@
         "required" : [ "lineas" ],
         "type" : "object"
       },
+      "BorrarCuentaDTO" : {
+        "properties" : {
+          "clave" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "clave" ],
+        "type" : "object"
+      },
       "CasaDTO" : {
         "properties" : {
           "codigo" : {
@@ -931,7 +941,7 @@
     },
     "/v1/ayuno/delete/{id}" : {
       "post" : {
-        "operationId" : "borrar_3",
+        "operationId" : "borrar_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1313,7 +1323,7 @@
     },
     "/v1/ciclo/dia/delete/{fecha}" : {
       "post" : {
-        "operationId" : "borrar_2",
+        "operationId" : "borrar_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "fecha",
@@ -1366,6 +1376,54 @@
         },
         "summary" : "Guarda la regla, los sintomas y la energia de un dia; el mismo dia se reemplaza",
         "tags" : [ "Ciclo" ]
+      }
+    },
+    "/v1/cuenta/borrar" : {
+      "post" : {
+        "operationId" : "borrar_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BorrarCuentaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Borra mis datos y mi cuenta para siempre. Exige la contrasena",
+        "tags" : [ "Cuenta" ]
+      }
+    },
+    "/v1/cuenta/exportar" : {
+      "post" : {
+        "operationId" : "exportar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Todos mis datos, para llevarmelos. Las fotos van sin imagen: se piden con /cuerpo/foto/get",
+        "tags" : [ "Cuenta" ]
       }
     },
     "/v1/cuerpo/foto/all" : {

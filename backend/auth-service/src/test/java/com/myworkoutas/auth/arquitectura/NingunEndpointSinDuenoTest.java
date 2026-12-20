@@ -80,6 +80,12 @@ class NingunEndpointSinDuenoTest {
                 "no recibe ningun identificador: renueva la sesion del propio token (userId del token)", null));
         EXENTAS.put("/v1/auth/sesion", new Exencion(
                 "no recibe ningun identificador ni devuelve datos: solo confirma que el propio token vale", null));
+        EXENTAS.put("/v1/auth/salir", new Exencion(
+                "no recibe ningun identificador: cierra la sesion del propio token", null));
+        EXENTAS.put("/v1/auth/salir-de-todo", new Exencion(
+                "no recibe ningun identificador: cierra las sesiones de la cuenta del propio token", null));
+        EXENTAS.put("/v1/auth/borrar-cuenta", new Exencion(
+                "no recibe ningun identificador: borra la cuenta del propio token y exige su contrasena", null));
     }
 
     /**

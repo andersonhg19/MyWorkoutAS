@@ -57,6 +57,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
             + "FROM User u WHERE u.id = :id")
     Optional<EstadoDeSesion> estadoDeSesion(@Param("id") Long id);
 
+    /** ¿Esa sesion se cerro (V10)? Va aqui para que el filtro JWT siga dependiendo de un solo repositorio. */
+    @Query("SELECT COUNT(s) > 0 FROM SesionCerrada s WHERE s.sid = :sid")
+    boolean sesionCerrada(@Param("sid") String sid);
+
     @Query("SELECT u FROM User u WHERE u.active = true " +
             "AND (:name IS NULL OR LOWER(CAST(u.name AS string)) LIKE LOWER(CONCAT('%', CAST(:name AS string), '%'))) " +
             "AND (:email IS NULL OR LOWER(CAST(u.email AS string)) LIKE LOWER(CONCAT('%', CAST(:email AS string), '%')))")

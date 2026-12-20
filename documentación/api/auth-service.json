@@ -92,6 +92,18 @@
         ],
         "type" : "object"
       },
+      "BorrarCuentaDTO" : {
+        "properties" : {
+          "clave" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "clave"
+        ],
+        "type" : "object"
+      },
       "EtiquetaSaveDTO" : {
         "properties" : {
           "clave" : {
@@ -794,6 +806,38 @@
         ]
       }
     },
+    "/v1/auth/borrar-cuenta" : {
+      "post" : {
+        "description" : "Exige la contrasena. Lo llama entreno-service despues de borrar los datos de la persona.",
+        "operationId" : "borrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BorrarCuentaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Borra mi cuenta para siempre",
+        "tags" : [
+          "Sesiones"
+        ]
+      }
+    },
     "/v1/auth/login" : {
       "post" : {
         "description" : "Envia 'usuario' (correo o alias) y 'password'. 'email' se acepta como sinonimo retrocompatible de 'usuario'. Usuario inexistente y clave incorrecta dan el mismo mensaje (errorCode 101); 5 fallos en 5 minutos por cuenta y dispositivo o 20 por dispositivo en 10 minutos frenan (errorCode 429); los fallos repetidos desde un dispositivo responden cada vez mas despacio.",
@@ -875,6 +919,48 @@
         "summary" : "Renueva el token de la sesion actual",
         "tags" : [
           "authentication-controller"
+        ]
+      }
+    },
+    "/v1/auth/salir" : {
+      "post" : {
+        "operationId" : "salir",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cierra la sesion de este dispositivo; las demas siguen",
+        "tags" : [
+          "Sesiones"
+        ]
+      }
+    },
+    "/v1/auth/salir-de-todo" : {
+      "post" : {
+        "operationId" : "salirDeTodo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cierra mi sesion en todos los dispositivos, incluido este",
+        "tags" : [
+          "Sesiones"
         ]
       }
     },

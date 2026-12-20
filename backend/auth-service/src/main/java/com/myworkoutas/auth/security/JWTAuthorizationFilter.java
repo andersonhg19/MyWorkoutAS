@@ -33,6 +33,8 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
     private static final String AUTHORIZATION = "Authorization";
     private static final String CLAIM_USER_ID = "userId";
     private static final String CLAIM_ROLES = "roles";
+    /** El sid del token, para renovarlo o cerrarlo sin volver a decodificar. */
+    public static final String ATRIBUTO_SID = "mwas.sid";
     static final String RUTA_RENOVAR = "/v1/auth/renovar";
 
     static final String TOKEN_INVALIDO =
@@ -98,6 +100,9 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
         boolean vigente = userId != null && usuarios.estadoDeSesion(userId)
                 .map(estado -> estado.admite(version))
                 .orElse(false);
+        /* V10: la persona cerro esta sesion (en este dispositivo). */
+        String sid = decodedJWT.getClaim(EmisorDeTokens.CLAIM_SID).asString();
+        if (vigente && sid != null && usuarios.sesionCerrada(sid)) vigente = false;
         if (!vigente) {
             log.warn("Token rechazado en {} {}: sesion revocada o cuenta inactiva (usuario {}, ver {})",
                     request.getMethod(), request.getRequestURI(), userId, version);
@@ -119,6 +124,7 @@ public class JWTAuthorizationFilter extends OncePerRequestFilter {
         /* La identidad sale del token (claim userId) y de ningun otro sitio;
            SecurityUtils la reparte al resto del servicio. */
         authentication.setDetails(userId);
+        request.setAttribute(ATRIBUTO_SID, sid);
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
         filterChain.doFilter(request, response);

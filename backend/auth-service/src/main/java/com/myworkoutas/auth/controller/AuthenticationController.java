@@ -7,6 +7,7 @@ import com.myworkoutas.auth.dto.input.UserRegisterDTO;
 import com.myworkoutas.auth.dto.output.ResultDTO;
 import com.myworkoutas.auth.enums.Message;
 import com.myworkoutas.auth.security.DemasiadosIntentosException;
+import com.myworkoutas.auth.security.JWTAuthorizationFilter;
 import com.myworkoutas.auth.security.OrigenDeLaPeticion;
 import com.myworkoutas.auth.util.SecurityUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,10 +17,12 @@ import com.myworkoutas.auth.service.UserService;
 import com.myworkoutas.auth.util.Mensajes;
 import com.myworkoutas.auth.util.ValidationUtils;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -123,8 +126,9 @@ public class AuthenticationController {
                     + "contada desde ahora). La web lo llama al abrir y cada pocas horas: asi los tokens pueden ser "
                     + "cortos (EXP_TIME) sin pedir la clave a diario. Con la sesion revocada responde 401.")
     @PostMapping(value = "/renovar", produces = "application/json")
-    public ResponseEntity<ResultDTO> renovar() {
-        return authenticationService.renovar(SecurityUtils.getAuthenticatedUserId())
+    public ResponseEntity<ResultDTO> renovar(@Parameter(hidden = true)
+            @RequestAttribute(name = JWTAuthorizationFilter.ATRIBUTO_SID, required = false) String sid) {
+        return authenticationService.renovar(SecurityUtils.getAuthenticatedUserId(), sid)
                 .map(r -> ResponseEntity.ok(new ResultDTO(r)))
                 .orElseGet(() -> ResponseEntity.ok(new ResultDTO(false, mensajes.texto(Message.Msj.sesionNoVigente), 401)));
     }
